@@ -1,5 +1,10 @@
 # Perubahan sejak SRS & SDD v1.1
 
+> **Status 29 November 2026:** semua perubahan di bawah sudah dimasukkan ke **SRS & SDD v1.3**
+> (`docs/srs-sdd/SRS_NaraVisi_v1.3.docx/.pdf`, `SDD_NaraVisi_v1.3.docx/.pdf`). Baris 1–14 = Lampiran B
+> ("v1.1 → v1.2", v1.2 tidak diterbitkan sebagai berkas terpisah), baris 15–20 + PF-10..PF-13 = Lampiran C ("v1.2 → v1.3").
+> PF-12 (perintah suara) tercatat sebagai **belum diimplementasikan**. Sumber diagram: `docs/srs-sdd/diagram/README.md`.
+
 SRS dan SDD v1.1 (`docs/srs-sdd/`, disetujui 9 Oktober 2026) adalah acuan terakhir. Dokumen ini mencatat semua
 yang **berbeda atau bertambah** di prototype versi **1.1.0** (2 November 2026), supaya SRS/SDD bisa direvisi ke v1.2 tanpa
 harus membaca ulang kode. Setiap baris menyebut bagian dokumen yang terdampak, alasannya, keputusan (ADR di

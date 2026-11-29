@@ -1,0 +1,43 @@
+sequenceDiagram
+  autonumber
+  actor U as Pengguna
+  participant CS as Panel NaraVisi
+  participant SW as Service Worker
+  participant OF as Offscreen (lapis lokal)
+  participant API as Backend API
+  participant AI as Layanan AI (rantai)
+  U->>CS: Pilih gambar, tekan Enter
+  CS->>SW: NV_DESCRIBE(src, pageUrl)
+  SW->>SW: unduh gambar, normalisasi (JPEG ≤ 1280 px, SVG → JPEG)
+  par Lapis lokal (PF-05..PF-09, tanpa kirim gambar)
+    SW->>OF: deteksi benda + warna + orientasi, OCR, kode QR
+    OF-->>SW: hasil lokal
+    SW-->>CS: NV_QUICK (benda → tulisan → QR)
+    opt AI belum menjawab setelah 1 detik
+      CS-->>U: "Kemungkinan berisi: …" (dibacakan)
+    end
+  and Deskripsi AI (RF-09..RF-13)
+    SW->>API: POST /descriptions (Bearer JWT)
+    API->>API: validasi format & ukuran, pesan kuota
+    API->>AI: POST /caption
+    AI->>AI: Gemini → OpenRouter → Hugging Face → BLIP (berhenti di yang berhasil)
+  end
+  alt AI berhasil
+    AI-->>API: deskripsi terstruktur + provider
+    API->>API: simpan riwayat (URL + teks)
+    API-->>SW: 201 {text, kuota}
+    SW-->>CS: hasil
+    CS-->>U: deskripsi lengkap diantrekan setelah kilat (tulisan tidak diulang, info QR ditambahkan)
+  else server / AI gagal, kuota habis, atau offline
+    API-->>SW: galat (kuota dikembalikan)
+    SW->>OF: PF-11 AI bawaan Chrome
+    alt tidak tersedia / gagal
+      SW->>OF: PF-10 Florence-2 (hanya bila sudah diunduh)
+    end
+    alt cadangan perangkat berhasil
+      SW-->>CS: "Deskripsi dari AI bawaan Chrome / offline (Florence-2): …"
+    else semua cadangan perangkat gagal
+      SW-->>CS: "Deskripsi sederhana (tanpa AI): …" + alasan galat
+    end
+    CS-->>U: dibacakan (tanpa kuota, tidak masuk riwayat, alt tidak diubah)
+  end

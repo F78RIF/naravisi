@@ -1,0 +1,14 @@
+flowchart TD
+  E([Enter pada gambar]) --> K[Lapis lokal paralel<br/>PF-05..PF-09<br/>kilat bila AI > 1 dtk]
+  E --> S1
+  subgraph SRV["Server NaraVisi (pakai kuota, masuk riwayat)"]
+    S1["Langkah 1: Gemini"] -->|gagal: 429, kunci, 5xx,<br/>timeout, JSON rusak| S2["Langkah 2: OpenRouter"]
+    S2 -->|gagal| S3["Langkah 3: Hugging Face"]
+    S3 -->|gagal| S4["Langkah 4: BLIP + MarianMT<br/>di server"]
+  end
+  S1 -. MODEL_SAFETY: berhenti,<br/>tidak dialihkan .-> X[Pesan: gambar ditahan<br/>filter keamanan]
+  S4 -->|semua gagal, server mati,<br/>kuota habis, offline| D1
+  subgraph DEV["Perangkat pengguna (tanpa kuota, tanpa riwayat)"]
+    D1["Langkah 5: AI bawaan Chrome<br/>PF-11"] -->|tidak tersedia / gagal| D2["Langkah 6: Florence-2 offline<br/>PF-10, bila sudah diunduh"]
+    D2 -->|tidak siap / gagal| D3["Langkah 7: Deskripsi sederhana<br/>tanpa AI dari lapis lokal"]
+  end

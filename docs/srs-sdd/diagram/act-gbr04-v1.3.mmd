@@ -1,0 +1,44 @@
+flowchart TD
+  subgraph P[Pengguna]
+    a0((Mulai)) --> a1[Memilih gambar & menekan Enter]
+  end
+  subgraph S[Extension]
+    s1{Sudah login?}
+    s2[Mengunduh & menormalkan gambar<br/>SVG/AVIF diubah ke JPEG]
+    l1[Lapis lokal paralel:<br/>benda, warna, orientasi, tulisan, QR]
+    l2{AI menjawab<br/>dalam 1 detik?}
+    l3[Membacakan deskripsi kilat]
+    c1[Cadangan perangkat:<br/>AI bawaan Chrome lalu Florence-2]
+    c2{Cadangan<br/>berhasil?}
+    c3[Membacakan deskripsi cadangan]
+    c4[Membacakan 'Deskripsi sederhana<br/>tanpa AI' + alasan]
+    s10[Menampilkan & membacakan<br/>deskripsi lengkap + sisa kuota<br/>mengisi alt gambar]
+    e1[Pesan: silakan masuk]
+    f((Selesai))
+  end
+  subgraph B[Backend]
+    b1{Format & ukuran valid?}
+    b2{Kuota tersedia<br/>atau Premium?}
+    b3[Memesan kuota]
+    b4[Mengembalikan kuota]
+    b5[Menyimpan riwayat URL + teks]
+  end
+  subgraph AI[Layanan AI]
+    ai1[Rantai: Gemini, OpenRouter,<br/>Hugging Face, BLIP]
+    ai2{Ada provider<br/>yang berhasil?}
+  end
+  a1 --> s1
+  s1 -- tidak --> e1 --> f
+  s1 -- ya --> s2
+  s2 --> l1 --> l2
+  l2 -- tidak --> l3
+  s2 --> b1
+  b1 -- tidak --> c1
+  b1 -- ya --> b2
+  b2 -- tidak --> c1
+  b2 -- ya --> b3 --> ai1 --> ai2
+  ai2 -- tidak --> b4 --> c1
+  ai2 -- ya --> b5 --> s10 --> f
+  c1 --> c2
+  c2 -- ya --> c3 --> f
+  c2 -- tidak --> c4 --> f

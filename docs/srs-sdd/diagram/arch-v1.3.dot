@@ -1,0 +1,46 @@
+// Arsitektur NaraVisi v1.3 — lapis lokal di extension (PF-05..PF-11) dan rantai AI di server (PF-04, PF-13).
+// Render: Graphviz `dot -Tpng arch-v1.3.dot -o arsitektur-v1.3.png` (PNG di repo dirender dengan @viz-js/viz 3.11).
+digraph A {
+  graph [rankdir=TB, fontname="Arial", pad=0.3, nodesep=0.35, ranksep=0.55, compound=true];
+  node [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#0b57d0", penwidth=1.6];
+  edge [fontname="Arial", fontsize=10, color="#333333"];
+
+  subgraph cluster_client { label="Perangkat Pengguna (Chrome, Manifest V3)"; style="rounded,dashed"; color="#555555"; fontsize=12;
+    page [label="Halaman Web\n(situs yang dikunjungi)", fillcolor="#ffffff", color="#777777"];
+    cs [label="Content Script\nPanel NaraVisi (Shadow DOM)\n• pindai, urutkan & tandai gambar\n• satu antrean suara (Web Speech API)\n• isi alt gambar asli"];
+    sw [label="Service Worker\n• ambil & normalisasi gambar (≤ 1280 px)\n• token JWT · panggil REST API\n• pemandu suara (chrome.tts)\n• urutan cadangan perangkat"];
+    ui [label="Popup & Halaman Extension\nLogin · Riwayat · Pengaturan\nPremium · Profil"];
+    subgraph cluster_off { label="Dokumen Offscreen — LAPIS LOKAL (tanpa kirim gambar)"; style="rounded,filled"; fillcolor="#f3faf3"; color="#2e7d32"; fontsize=11;
+      lok [label="PF-05 Benda: MediaPipe EfficientDet-Lite0\nPF-08 Warna dominan · PF-09 Orientasi\nPF-06 Tulisan: Tesseract.js (ind+eng)\nPF-07 Kode QR: BarcodeDetector / jsQR\nSVG → JPEG", fillcolor="#e6f4ea", color="#2e7d32"];
+      dev [label="Cadangan offline di perangkat\n1. PF-11 AI bawaan Chrome (Prompt API)\n2. PF-10 Florence-2 (Transformers.js)\n   bobot diunduh hanya setelah izin", fillcolor="#e6f4ea", color="#2e7d32"];
+    }
+  }
+
+  subgraph cluster_server { label="Server NaraVisi"; style="rounded,dashed"; color="#555555"; fontsize=12;
+    api [label="Backend REST API\nNode.js 22 + Express 5\n/api/v1 · /admin · /pay\nkuota · riwayat · pembayaran"];
+    db [label="MySQL 8.4 LTS\n8 tabel", shape=cylinder];
+    ai [label="Layanan AI (Python + FastAPI)\nCaptionRouter — CAPTION_CHAIN\nGemini → OpenRouter → Hugging Face → BLIP\n(provider tanpa kunci dilewati)"];
+  }
+
+  gem [label="Pihak ketiga AI\nGoogle Gemini · OpenRouter\nHugging Face Inference", fillcolor="#fff4d6", color="#b07800"];
+  hf [label="huggingface.co\n(unduh bobot Florence-2,\nhanya atas izin pengguna)", fillcolor="#fff4d6", color="#b07800"];
+  admin [label="Dashboard Admin\n(browser)", fillcolor="#fff4d6", color="#b07800"];
+  mt [label="Midtrans Snap SANDBOX\n(QRIS, e-wallet, VA)", fillcolor="#fff4d6", color="#b07800"];
+
+  page -> cs [label="DOM gambar", dir=both];
+  cs -> sw [label="pesan runtime"];
+  ui -> sw [label="pesan runtime"];
+  sw -> page [label="unduh byte gambar\n(cookie situs)", style=dashed];
+  sw -> lok [label="gambar ternormalisasi\n(paralel dengan API)"];
+  lok -> cs [label="NV_QUICK: kilat /\ncadangan sederhana", style=dashed];
+  sw -> dev [label="bila server/AI gagal"];
+  dev -> hf [label="unduh sekali\n(izin)", style=dotted];
+  sw -> api [label="HTTPS + JSON\nBearer JWT"];
+  ui -> api [label="HTTPS + JSON"];
+  admin -> api [label="HTTPS + JSON"];
+  api -> db [label="SQL (mysql2)"];
+  api -> ai [label="POST /caption\n(127.0.0.1)"];
+  ai -> gem [label="gambar terpilih\n(bila kunci diisi)"];
+  api -> mt [label="Snap API · Status API"];
+  mt -> api [label="webhook: tanda tangan →\nnominal DB → Status API", style=dashed];
+}
