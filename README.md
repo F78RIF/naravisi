@@ -1,23 +1,115 @@
 # NaraVisi
 
-Browser extension berbasis AI yang mendeskripsikan gambar di halaman web dan membacakannya dengan suara, untuk pengguna tunanetra. Tugas mata kuliah IPPL — Rifat Arifaldo (11241078).
+Browser extension berbasis AI yang mendeskripsikan gambar di halaman web dan membacakannya dengan suara, untuk pengguna
+tunanetra. Pengguna menekan **Alt+Shift+K**, memilih gambar dengan panah, menekan **Enter**, lalu mendengar deskripsinya.
+Tugas mata kuliah IPPL — Rifat Arifaldo (11241078).
 
 ```
-Halaman web ──Alt+Shift+K──▶ Extension (scan, pilih, panel, TTS)
-                                   │ gambar (base64) + token JWT
-                                   ▼
+Halaman web ──Alt+Shift+K──▶ Extension (pindai, pilih, panel, satu antrean suara)
+                               │  ├─ Lapis lokal di perangkat (benda, warna, tulisan, kode QR) — tanpa kirim gambar
+                               │  └─ Cadangan offline: AI bawaan Chrome → Florence-2 → deskripsi sederhana
+                               │ gambar (base64) + token JWT
+                               ▼
                     Backend Express 5 ── MySQL 8.4
                     /api/v1  (akun, kuota, riwayat, pengaturan, laporan, Premium, Admin)
                        │                      │
                        ▼                      ▼
-          Layanan AI FastAPI            Midtrans Snap (Sandbox)
-          Gemini (utama)                atau mode simulasi
-          BLIP + terjemahan ID (cadangan)
+          Layanan AI FastAPI            Midtrans Snap SANDBOX
+          Gemini → OpenRouter →         (atau halaman SIMULASI lokal)
+          Hugging Face → BLIP
 ```
 
-**Versi 1.1.0** · Progres **30/30 RF (100%)** · Dokumen pendukung: alur sistem bergambar `docs/ALUR.md`, pengujian
-`docs/PENGUJIAN.md`, perubahan sejak SRS/SDD v1.1 `docs/PERUBAHAN_SRS_SDD.md`, keputusan desain `docs/KEPUTUSAN.md`,
-API `docs/API.md`, peta kode (fitur → file & fungsi, penanda `[RF-xx]`) `docs/PETA_KODE.md`.
+**Versi 1.1.0** · Progres **30/30 RF (100%)** + fitur tambahan **PF-01..PF-13** (PF-12 belum dibuat) · SRS & SDD **v1.3**.
+
+### Tautan dokumen
+
+| Untuk | Dokumen |
+|---|---|
+| Kebutuhan & desain | `docs/srs-sdd/SRS_NaraVisi_v1.3.pdf`, `docs/srs-sdd/SDD_NaraVisi_v1.3.pdf` (+ `.docx`), sumber diagram `docs/srs-sdd/diagram/` |
+| Pengujian black box & white box | [`docs/testing/BLACKBOX_NaraVisi.md`](docs/testing/BLACKBOX_NaraVisi.md), [`docs/testing/WHITEBOX_NaraVisi.md`](docs/testing/WHITEBOX_NaraVisi.md) (+ `.docx`), log & coverage `docs/testing/LAMPIRAN/`, uji manual [`docs/testing/PANDUAN_UJI_MANUAL.md`](docs/testing/PANDUAN_UJI_MANUAL.md) |
+| Keterlacakan RF/PF → kode → tes | [`docs/MATRIKS_KETERLACAKAN.md`](docs/MATRIKS_KETERLACAKAN.md), peta kode [`docs/PETA_KODE.md`](docs/PETA_KODE.md) |
+| Demo | [`docs/CONTEKAN_DEMO.md`](docs/CONTEKAN_DEMO.md) (satu halaman), naskah lengkap `docs/NASKAH_DEMO.md` |
+| Pengumpulan | [`docs/CHECKLIST_100.md`](docs/CHECKLIST_100.md) |
+| Lainnya | alur bergambar `docs/ALUR.md`, rencana & bukti RNF `docs/PENGUJIAN.md`, keputusan desain `docs/KEPUTUSAN.md`, API `docs/API.md`, privasi `docs/KEBIJAKAN_PRIVASI.md`, perubahan SRS/SDD `docs/PERUBAHAN_SRS_SDD.md` |
+
+### Fitur
+
+**30 kebutuhan fungsional SRS (RF-01..RF-30)**, semuanya punya tes otomatis:
+
+| Modul | RF | Ringkasan |
+|---|---|---|
+| Akun & profil | RF-01..05 | daftar, masuk (10 gagal → dikunci 15 menit), lihat/ubah profil, hapus akun (ketik "HAPUS" + sandi) |
+| Gambar & AI | RF-06..12 | pindai gambar (termasuk SVG & latar CSS), daftar sesuai urutan baca, pilih dengan keyboard, kirim ke AI, tampilkan & bacakan (putar/jeda/ulang/berhenti) |
+| Riwayat | RF-13..16 | simpan otomatis, daftar (Gratis 7 hari), detail + putar ulang, hapus satu/semua |
+| Aksesibilitas | RF-17..19 | bahasa, pintasan, kecepatan suara; nada & jenis suara untuk Premium |
+| Laporan | RF-20..22 | laporkan deskripsi keliru; Admin meninjau (status `baru`/`ditinjau`) |
+| Premium | RF-23..26 | paket Rp15.000/30 hari, pembayaran Midtrans **Sandbox** terverifikasi tiga lapis, status & masa aktif |
+| Admin | RF-27..30 | tambah/daftar/ubah/hapus pengguna; Admin aktif terakhir dilindungi |
+
+**Fitur tambahan (PF)** — di luar 30 RF, dicatat di SRS v1.3 bagian 4.3:
+
+| PF | Fitur | Status |
+|---|---|---|
+| PF-01 | Pemandu suara (sambutan, jumlah gambar, sisa kuota) | ✅ |
+| PF-02 | Baca berurutan (bawaan mati, wajib persetujuan) | ✅ |
+| PF-03 | Deskripsi disuntikkan ke `alt` gambar asli | ✅ |
+| PF-04 | Cadangan AI server Gemini → BLIP | ✅ |
+| PF-05 | Deteksi benda lokal (MediaPipe) + deskripsi kilat | ✅ |
+| PF-06 | Tulisan di gambar (OCR Tesseract.js, offline) | ✅ |
+| PF-07 | Kode QR & barcode (hanya domain dibacakan, buka dengan konfirmasi) | ✅ |
+| PF-08 | Warna dominan | ✅ |
+| PF-09 | Orientasi gambar (bawaan nonaktif) | ✅ |
+| PF-10 | Florence-2 offline (unduh ±384 MB hanya atas izin) | ✅ otomatis · ⏳ uji manual unduhan asli |
+| PF-11 | AI bawaan Chrome (Prompt API) sebagai cadangan offline pertama | ✅ otomatis · ⏳ uji manual Gemini Nano asli |
+| PF-12 | Perintah suara (Whisper) | ❌ **belum diimplementasikan** (hanya data paket model) |
+| PF-13 | Rantai AI cloud gratis (`CAPTION_CHAIN`: Gemini → OpenRouter → Hugging Face → BLIP) | ✅ |
+
+**Urutan cadangan deskripsi:** server mencoba Gemini → OpenRouter → Hugging Face → BLIP. Bila server/AI gagal, kuota
+habis, atau offline, extension mencoba AI bawaan Chrome → Florence-2 (bila sudah diunduh) → "Deskripsi sederhana (tanpa
+AI)" dari lapis lokal. Cadangan di perangkat tidak memakai kuota dan tidak masuk Riwayat. Diagram:
+`docs/srs-sdd/diagram/cadangan-v1.3.png`.
+
+### Cara cepat (Windows)
+
+Setelah persiapan sekali jalan di bagian [Menjalankan di laptop](#menjalankan-di-laptop) (venv ai-service, `npm install`,
+berkas `.env`, `npm run db:setup`, `npm install && npm run vendor`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -Contoh
+```
+
+Skrip membuka layanan AI (port 8000) dan backend (port 3000) di jendela masing-masing, menunggu `/health` siap, dan
+dengan `-Contoh` menyajikan halaman uji di `http://127.0.0.1:8080/halaman-uji.html`. Skrip tidak membaca atau
+menampilkan isi `.env`. Lalu muat `extension/` di `chrome://extensions` (Load unpacked).
+
+### Pintasan keyboard
+
+| Tombol | Fungsi |
+|---|---|
+| **Alt+Shift+K** | pindai gambar & buka Panel NaraVisi |
+| **Alt+Shift+V** | buka popup NaraVisi |
+| ↑ / ↓ · Home / End | pilih gambar |
+| **Enter** | deskripsikan gambar terpilih |
+| Spasi · R · S | jeda/lanjut · ulang · berhenti |
+| L | laporkan deskripsi |
+| Esc | tutup panel, fokus kembali ke halaman |
+
+Bila pintasan "belum diatur" (bentrok dengan extension lain), atur di `chrome://extensions/shortcuts`.
+
+### Akun demo
+
+- **Admin:** dibuat oleh `npm run db:setup` dari `ADMIN_EMAIL` / `ADMIN_PASSWORD` di `backend/.env` (contoh email di
+  `.env.example`: `admin@naravisi.local`; kata sandinya Anda tentukan sendiri, tidak pernah ditulis di repo). Masuk di
+  `http://localhost:3000/admin/`.
+- **Pengguna:** daftarkan akun baru dari popup (mis. `demo@naravisi.id`) — otomatis Gratis, 10 deskripsi per hari. Hapus
+  lewat Dashboard Admin setelah demo.
+
+### Catatan Midtrans Sandbox
+
+Pembayaran Premium **hanya** memakai **Midtrans Sandbox** (tidak ada uang sungguhan). Isi `MIDTRANS_SERVER_KEY` dengan
+Server Key **Sandbox** di `backend/.env`; tanpa kunci, tombol beli membuka halaman berlabel **SIMULASI**. Di
+production pun `MIDTRANS_IS_PRODUCTION=true` ditolak. Langkah uji QRIS Sandbox: `docs/testing/PANDUAN_UJI_MANUAL.md`
+bagian 3.
 
 | Folder | Isi | Stack (SRS 2.4) |
 |---|---|---|
@@ -79,17 +171,20 @@ Ke-30 RF di SRS v1.1 sudah diterapkan dan masing-masing punya tes otomatis. Urut
   hapus pengguna dikonfirmasi dengan mengetik email lalu dijalankan dalam satu transaksi.
 
 Ada dua RF yang masih menunggu konfirmasi manusia, karena bergantung pada perangkat suara (RF-12) dan akun Midtrans
-Sandbox (RF-25). Langkah ujinya ada di `docs/PENGUJIAN.md` bagian 4 dengan kolom hasil yang masih kosong.
+Sandbox (RF-25). Langkahnya ada di `docs/testing/PANDUAN_UJI_MANUAL.md` dengan kolom hasil yang masih kosong.
 
-| Bukti | Hasil (2 November 2026) |
+| Bukti | Hasil |
 |---|---|
-| Tes backend | 121/121 lulus, cakupan baris 94% |
-| Tes layanan AI | 85/85 lulus |
-| Tes end-to-end (extension asli di Chromium) | 113/113 lulus, termasuk alur manual Alt+Shift+K |
+| Tes backend (29 Nov 2026) | 192/192 lulus · coverage statement 94,49%, branch 90,64%, function 93,50% |
+| Tes layanan AI (29 Nov 2026) | 121/121 lulus (+22 subtes) · coverage baris ≈ 90% (`python -m trace`) |
+| Tes unit logika extension (29 Nov 2026) | 52/52 lulus · coverage 99,69% / 91,76% / 100% |
+| Tes end-to-end, extension asli di Chromium (29 Nov 2026) | 131/131 lulus, termasuk alur manual Alt+Shift+K |
+| Black box (`docs/testing/`) | 150 kasus: 140 lulus, 0 gagal, 9 menunggu uji manual, 1 belum diuji (PF-12) |
+| White box (`docs/testing/`) | 7 fungsi, V(G) 4–15, 53 jalur layak semuanya lulus |
 | Audit aksesibilitas axe-core (WCAG 2.x A/AA) | 15 audit di 9 tampilan, 0 pelanggaran |
-| Kinerja non-AI (RNF-05) | p95 ≤ 68 ms (batas 2 dtk) |
-| Kinerja AI (RNF-04, ≤ 5 dtk) | BLIP p50 2,8 dtk ✅ · Gemini p50 10,2 dtk ❌ (lihat Keterbatasan) |
-| `npm audit` / `pip-audit` / pindai rahasia | 0 / hanya `transformers` (risiko diterima) / 0 |
+| Kinerja non-AI (RNF-05, 2 Nov 2026) | p95 ≤ 68 ms (batas 2 dtk) |
+| Kinerja AI (RNF-04, ≤ 5 dtk, 1 Nov 2026) | BLIP p50 2,8 dtk ✅ · Gemini p50 10,2 dtk ❌ (lihat Keterbatasan) |
+| `npm audit` / `pip-audit` / pindai rahasia | lihat `docs/CHECKLIST_100.md` (pemeriksaan akhir) |
 
 | RF | Fitur | Status | File & fungsi utama | Cara uji |
 |---|---|---|---|---|
@@ -98,7 +193,7 @@ Sandbox (RF-25). Langkah ujinya ada di `docs/PENGUJIAN.md` bagian 4 dengan kolom
 | RF-06 | Pindai gambar | ✅ | `extension/content/content.js` (`scanImages`), `background.js` (`handleScanCommand`, `togglePanel`) | Alt+Shift+K di halaman berita · e2e "5 gambar ditemukan" |
 | RF-07 | Daftar gambar | ✅ | `content.js` (`renderList`, `markImages`) | panel menyebut "Gambar 1 dari 5", teks alternatif |
 | RF-08 | Pilih gambar | ✅ | `content.js` (`select`, `onKeyDown`) | panah ↑/↓, Home/End, klik |
-| RF-09 | Kirim ke AI | ✅ | `background.js` (`requestDescription`, `imageToBase64`) → `descriptionService.js` (`describe`) → `aiClient.js` → `ai-service/app/main.py` (`/caption`) | Enter pada gambar · `descriptionService.test.js` |
+| RF-09 | Kirim ke AI | ✅ | `background.js` (`requestDescription`, `normalizedImage`) → `descriptionService.js` (`describe`) → `aiClient.js` → `ai-service/app/main.py` (`/caption`) | Enter pada gambar · `descriptionService.test.js` |
 | RF-10 | Terima & simpan deskripsi | ✅ | `descriptionService.js` (`describe`) + `historyService.js` | `describeQuotaHistory.test.js` |
 | RF-11 | Tampilkan teks | ✅ | `content.js` (`showResult`, area `aria-live`) | teks muncul di panel |
 | RF-12 | Bacakan + kontrol | ✅ otomatis · ⏳ dengar manual | `content.js` (`speak`, `togglePause`, `play`, `stopSpeech`) | tombol Putar/Jeda/Ulang/Berhenti, tombol Spasi/R/S |
@@ -386,10 +481,11 @@ Detail keputusan: `docs/KEPUTUSAN.md`.
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1   # ketiga bagian sekaligus + ringkasan
-cd backend && npm test                         # 121 tes unit + integrasi API (SQLite di memori)
-cd ai-service && python -m pytest              # (butuh requirements-dev.txt) 85 tes (Gemini dengan klien palsu, metrik & dataset evaluasi; tanpa internet)
+cd backend && npm test                         # 192 tes unit + integrasi API + nilai batas + jalur white box (SQLite di memori)
+cd ai-service && python -m pytest              # (butuh requirements-dev.txt) 121 tes (Gemini & rantai dengan klien palsu, metrik & dataset evaluasi; tanpa internet)
 npm install && npm run vendor                  # sekali: dependensi e2e + salin pustaka ke extension/vendor
 cd e2e && npm test                             # 131 skenario + audit axe-core (pretest menjalankan npm run vendor)
+cd e2e && npm run test:unit                    # 52 tes unit logika extension (lapis lokal, OCR, QR, warna, white box)
 cd e2e && npm run demo                         # rekam video demo → e2e/demo/naravisi-demo.mp4
 cd backend && node --no-warnings scripts/bench.js   # ukur p50/p95 waktu respons (RNF-05)
 cd backend && npm run cek:penanda                   # setiap RF punya penanda [RF-xx] di kode & tes (docs/PETA_KODE.md)
@@ -401,7 +497,7 @@ python -I plotting/buat_grafik.py              # grafik evaluasi → docs/gambar
 
 Coba cepat tanpa situs nyata: `examples/README.md` (halaman uji + `scripts/start-demo.ps1 -Contoh`).
 
-Matriks RF/RNF → tes dan rencana uji manual: `docs/PENGUJIAN.md`. `pip-audit` dijalankan dari venv terpisah, lihat
+Dokumen black box & white box, log, dan coverage: `docs/testing/`. Matriks RF/PF → kode → tes: `docs/MATRIKS_KETERLACAKAN.md`. Bukti RNF: `docs/PENGUJIAN.md`. `pip-audit` dijalankan dari venv terpisah, lihat
 `docs/PENGUJIAN.md` bagian 3b.
 
 ## Status
@@ -416,9 +512,18 @@ Matriks RF/RNF → tes dan rencana uji manual: `docs/PENGUJIAN.md`. `pip-audit` 
 - [x] Fase 7 — Evaluasi (`docs/EVALUASI.md`), perbaikan keamanan, video demo, naskah demo & checklist gladi (`docs/NASKAH_DEMO.md`), laporan akhir & slide
 - [x] Tahap 70% — verifikasi RF-02..04, RF-18, RF-20, RF-23; uji privasi Baca berurutan; dataset evaluasi & few-shot (`docs/DATASET.md`)
 - [x] Tahap 100% — Langkah 0: uji ulang & evaluasi Gemini vs BLIP · Langkah 1: Premium aman (RF-24..26) · Langkah 2: Admin aman (RF-21, 22, 27..30) · Langkah 3: bukti RNF (axe-core, p50/p95, audit dependensi, pindai rahasia) · Langkah 4: dokumentasi final, versi 1.1.0, paket ZIP
-- [ ] Uji manual oleh manusia: M-02..M-06 di `docs/PENGUJIAN.md` bagian 4 (NVDA, Midtrans Sandbox, pengguna tunanetra, MySQL asli). Kolom hasilnya masih kosong.
+- [x] Tahap 100% lanjutan — lapis lokal & cadangan (PF-05..PF-11, PF-13), dokumen black/white box (`docs/testing/`), SRS & SDD v1.3, matriks keterlacakan
+- [ ] PF-12 perintah suara — belum dibuat
+- [ ] Uji manual oleh manusia: 9 kasus [UJI MANUAL] di `docs/testing/PANDUAN_UJI_MANUAL.md` dan M-02..M-07 di `docs/PENGUJIAN.md` bagian 4 (NVDA, Midtrans Sandbox, pengguna tunanetra, MySQL asli). Kolom hasilnya masih kosong.
 
 ## Batasan yang diketahui
+
+- **PF-12 (perintah suara) belum dibuat.** Yang ada hanya data paket model Whisper di `extension/shared/paket-model.js`.
+- **Uji manual belum dijalankan** (NVDA, suara nyata, Midtrans Sandbox, Gemini/Florence-2/Gemini Nano asli, pengguna
+  tunanetra). Semua bukti di repo berasal dari tes otomatis; lihat `docs/testing/PANDUAN_UJI_MANUAL.md`.
+- AI bawaan Chrome (PF-11) hanya tersedia di Chrome/perangkat yang mendukung Prompt API dengan input gambar; Florence-2
+  (PF-10) butuh unduhan ±384 MB dan lambat di perangkat tanpa WebGPU.
+- Lapis lokal bisa keliru: tulisan putih di latar berwarna kadang tidak terbaca, dan deteksi benda hanya mengenal 80 kelas COCO.
 
 - **RNF-04 (≤ 5 detik) belum tercapai dengan Gemini.** Pada dataset evaluasi, Gemini p50 10,2 dtk dan p95 20,3 dtk karena
   model "berpikir" dulu; infografis padat teks paling lama. BLIP memenuhi target (p50 2,8 dtk), tetapi kalimatnya pendek,
