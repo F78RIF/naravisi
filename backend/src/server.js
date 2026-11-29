@@ -7,6 +7,7 @@ import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createServices } from './container.js';
 import { createDb } from './db/index.js';
+import { schemaVersion } from './db/migrate.js';
 import { seedPlans } from './db/seed.js';
 import { createAiClient } from './services/aiClient.js';
 
@@ -25,6 +26,7 @@ if (!process.env.JWT_SECRET) {
 }
 const db = await createDb(config.db);
 await seedPlans(db);
+const skema = await schemaVersion(db);
 
 const aiClient = createAiClient({ baseUrl: config.aiServiceUrl, timeoutMs: config.aiTimeoutMs });
 const services = createServices({ db, config, aiClient });
@@ -35,6 +37,7 @@ app.listen(config.port, () => {
   console.log(`NaraVisi API      : ${config.publicUrl}/api/v1`);
   console.log(`Dashboard Admin   : ${config.publicUrl}/admin/`);
   console.log(`Basis data        : ${config.db.driver === 'mysql' ? `MySQL ${config.db.host}:${config.db.port}/${config.db.database}` : `SQLite ${config.db.sqlitePath}`}`);
+  console.log(`Versi skema DB    : ${skema}`);
   console.log(`Layanan AI        : ${config.aiServiceUrl}`);
   console.log(`Pembayaran        : ${services.payments.mode}`);
 });

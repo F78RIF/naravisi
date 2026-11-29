@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { createSqliteDb } from '../src/db/index.js';
-import { migrate } from '../src/db/migrate.js';
+import { migrate, schemaVersion, SCHEMA_VERSION } from '../src/db/migrate.js';
 
 describe('Migrasi aman (Tahap 1)', () => {
   it('berkas SQLite lama tanpa kolom jenis_gambar/provider → kolom ditambah, data lama tetap', async () => {
@@ -34,6 +34,31 @@ describe('Migrasi aman (Tahap 1)', () => {
   it('skema baru sudah memuat kolom → tidak ada yang ditambah', async () => {
     const db = await createSqliteDb(':memory:');
     assert.deepEqual(await migrate(db), []);
+    await db.close();
+  });
+
+  it('versi skema dicatat di skema_versi; menjalankan ulang tidak menambah baris', async () => {
+    const db = await createSqliteDb(':memory:');
+    assert.equal(await schemaVersion(db), SCHEMA_VERSION);
+    const rows = await db.all('SELECT versi, nama FROM skema_versi ORDER BY versi');
+    assert.deepEqual(rows.map((r) => Number(r.versi)), [1, 2]);
+    await migrate(db);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM skema_versi')).n), 2);
+    await db.close();
+  });
+
+  it('basis data dengan versi lebih baru dari aplikasi → start ditolak dengan pesan jelas, data tidak diubah', async () => {
+    const db = await createSqliteDb(':memory:');
+    await db.run("INSERT INTO skema_versi (versi, nama, diterapkan) VALUES (?, 'masa depan', '2027-01-01 00:00:00')", [SCHEMA_VERSION + 1]);
+    await assert.rejects(migrate(db), /lebih baru daripada aplikasi/);
+    await db.close();
+  });
+
+  it('basis data lama tanpa skema_versi (sebelum versi dicatat) → ditandai versi terbaru tanpa mengubah data', async () => {
+    const db = await createSqliteDb(':memory:');
+    await db.run('DROP TABLE skema_versi');
+    assert.deepEqual(await migrate(db), []);
+    assert.equal(await schemaVersion(db), SCHEMA_VERSION);
     await db.close();
   });
 });

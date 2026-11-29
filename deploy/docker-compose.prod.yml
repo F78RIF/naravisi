@@ -1,70 +1,113 @@
 # NaraVisi · deploy/docker-compose.prod.yml
 # Fungsi   : Menjalankan NaraVisi di VM Oracle Cloud Always Free (ARM64 Ubuntu): nginx HTTPS → backend → ai-service, MySQL.
 # Kebutuhan: RNF-07 (HTTPS Let's Encrypt), semua RF lewat backend
-# Terkait  : deploy/ORACLE_FREE.md (langkah demi langkah), deploy/.env.example, deploy/*.prod.env.example
+# Terkait  : deploy/README.md (langkah demi langkah), .env.production.example (semua variabel), deploy/scripts/
 #
-# Pemakaian (di VM, dari folder naravisi):
-#   docker compose -f deploy/docker-compose.prod.yml up -d --build
+# Pemakaian (di VM, dari /srv/naravisi):
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
+# (deploy/scripts/compose.sh menyingkat perintah ini.)
 #
-# Hanya nginx yang membuka port (80, 443). backend, ai-service, dan mysql TIDAK punya "ports:", jadi tidak bisa
-# dijangkau dari internet; mereka hanya saling bicara di jaringan internal Docker.
-# Semua layanan: restart otomatis (unless-stopped) + healthcheck.
+# Keamanan jaringan:
+#   - Hanya nginx yang membuka port ke luar (80, 443).
+#   - mysql hanya di jaringan "data" (internal: tidak bisa keluar ke internet, tidak bisa dijangkau dari luar).
+#   - ai-service tidak punya "ports:" (tidak bisa dijangkau dari luar); ia tetap boleh keluar ke internet untuk Gemini.
+#   - Setiap layanan hanya menerima variabel yang ia butuhkan (bukan seluruh .env.production).
 
 name: naravisi
 
-x-restart: &restart
+x-common: &common
   restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }   # log tidak memenuhi disk
 
 services:
   mysql:
-    <<: *restart
+    <<: *common
     image: mysql:8.4
+    mem_limit: ${MYSQL_MEM_LIMIT:-1g}
+    command: ["--innodb-buffer-pool-size=256M", "--performance-schema=OFF"]
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di deploy/.env}
-      MYSQL_DATABASE: naravisi
-      MYSQL_USER: naravisi
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?isi MYSQL_PASSWORD di deploy/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di .env.production}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-naravisi}
+      MYSQL_USER: ${MYSQL_USER:-naravisi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?isi MYSQL_PASSWORD di .env.production}
     volumes:
       - mysql-data:/var/lib/mysql
+    networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 30s
+      start_period: 40s
 
   ai-service:
-    <<: *restart
+    <<: *common
     build:
       context: ../ai-service
       dockerfile: ../deploy/docker/ai-service.Dockerfile
-    env_file: ai.prod.env
+      args:
+        ENABLE_BLIP_FALLBACK: ${ENABLE_BLIP_FALLBACK:-true}
+    image: naravisi/ai-service:latest
+    mem_limit: ${AI_MEM_LIMIT:-3g}
     environment:
       APP_ENV: production
       HF_HOME: /models
+      ENABLE_BLIP_FALLBACK: ${ENABLE_BLIP_FALLBACK:-true}
+      CAPTION_PROVIDER: gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?isi GEMINI_API_KEY di .env.production}
+      GEMINI_MODEL: ${GEMINI_MODEL:?isi GEMINI_MODEL di .env.production}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-15}
+      GEMINI_MAX_OUTPUT_TOKENS: ${GEMINI_MAX_OUTPUT_TOKENS:-4096}
+      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:-}
+      CAPTION_CHAIN: ${CAPTION_CHAIN:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_MODEL: ${HF_MODEL:-}
+      BLIP_MODEL: ${BLIP_MODEL:-Salesforce/blip-image-captioning-base}
+      TRANSLATION_MODEL: ${TRANSLATION_MODEL:-Helsinki-NLP/opus-mt-en-id}
+      MAX_IMAGE_SIDE: ${MAX_IMAGE_SIDE:-768}
     volumes:
-      - ai-models:/models                          # model BLIP/MarianMT diunduh sekali, tidak hilang saat rebuild
-      - ../ai-service/eval/data:/app/eval/data:ro  # few-shot opsional (eval/data/fewshot.json bila ada)
+      - ai-models:/models                           # model BLIP/MarianMT diunduh sekali, tidak hilang saat rebuild
+      - ../ai-service/eval/data:/app/eval/data:ro   # few-shot opsional (eval/data/fewshot.json bila ada)
+    networks: [app]
 
   backend:
-    <<: *restart
+    <<: *common
     build:
       context: ../backend
       dockerfile: ../deploy/docker/backend.Dockerfile
-    env_file: backend.prod.env
+    image: naravisi/backend:latest
+    mem_limit: ${BACKEND_MEM_LIMIT:-512m}
     environment:
       APP_ENV: production
+      NODE_ENV: production
       PORT: "3000"
-      PUBLIC_URL: https://${DOMAIN:?isi DOMAIN di deploy/.env}
-      TRUST_PROXY: "1"                 # di belakang nginx: IP asli dari X-Forwarded-For
+      PUBLIC_URL: https://${DOMAIN:?isi DOMAIN di .env.production}
+      TRUST_PROXY: "1"                  # di belakang nginx: IP asli dari X-Forwarded-For
       DB_DRIVER: mysql
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
-      MYSQL_USER: naravisi
+      MYSQL_USER: ${MYSQL_USER:-naravisi}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      MYSQL_DATABASE: naravisi
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-naravisi}
       AI_SERVICE_URL: http://ai-service:8000
-      MIDTRANS_IS_PRODUCTION: "false"  # Midtrans Sandbox
+      JWT_SECRET: ${JWT_SECRET:?isi JWT_SECRET di .env.production}
+      JWT_EXPIRES_DAYS: ${JWT_EXPIRES_DAYS:-7}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?isi ALLOWED_ORIGINS di .env.production (chrome-extension://<ID>)}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin NaraVisi}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?isi ADMIN_EMAIL di .env.production}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?isi ADMIN_PASSWORD di .env.production}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:?isi MIDTRANS_SERVER_KEY (Sandbox) di .env.production}
+      MIDTRANS_IS_PRODUCTION: "false"   # selalu Midtrans SANDBOX
+      APP_TZ: ${APP_TZ:-Asia/Makassar}
+      FREE_DAILY_QUOTA: ${FREE_DAILY_QUOTA:-10}
+      FREE_HISTORY_DAYS: ${FREE_HISTORY_DAYS:-7}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-25000}
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-5242880}
+    networks: [edge, app, data]
     depends_on:
       mysql:
         condition: service_healthy
@@ -72,8 +115,9 @@ services:
         condition: service_healthy
 
   nginx:
-    <<: *restart
+    <<: *common
     image: nginx:1.27-alpine
+    mem_limit: ${NGINX_MEM_LIMIT:-128m}
     ports:
       - "80:80"
       - "443:443"
@@ -84,6 +128,7 @@ services:
       - ./nginx:/etc/naravisi-nginx:ro
       - certbot-www:/var/www/certbot:ro
       - letsencrypt:/etc/letsencrypt:ro
+    networks: [edge]
     depends_on:
       backend:
         condition: service_healthy
@@ -93,36 +138,23 @@ services:
       timeout: 5s
       retries: 3
 
-  # Perpanjang sertifikat Let's Encrypt (berlaku 90 hari) — dicek tiap 12 jam; nginx memuat ulang sendiri.
+  # Perpanjang sertifikat Let's Encrypt (berlaku 90 hari) — dicek tiap 12 jam; nginx memuat ulang sendiri tiap 12 jam.
+  # Sertifikat PERTAMA dibuat dengan deploy/scripts/certbot-init.sh.
   certbot:
-    <<: *restart
+    <<: *common
     image: certbot/certbot:v2.11.0
+    mem_limit: 128m
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 43200 & wait $${!}; done"]
     volumes:
       - certbot-www:/var/www/certbot
       - letsencrypt:/etc/letsencrypt
+    networks: [edge]
 
-  # Menjaga nama DuckDNS tetap menunjuk ke IP publik VM (dicek tiap 5 menit).
-  duckdns:
-    <<: *restart
-    image: curlimages/curl:8.10.1
-    environment:
-      DUCKDNS_SUBDOMAIN: ${DUCKDNS_SUBDOMAIN:?isi DUCKDNS_SUBDOMAIN di deploy/.env}
-      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?isi DUCKDNS_TOKEN di deploy/.env}
-    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do curl -fsS \"https://www.duckdns.org/update?domains=$${DUCKDNS_SUBDOMAIN}&token=$${DUCKDNS_TOKEN}&ip=\" -o /dev/null || echo 'DuckDNS gagal diperbarui'; sleep 300 & wait $${!}; done"]
-
-  # Cadangan MySQL harian ke deploy/backups/ (disimpan 7 hari). Pulihkan: lihat ORACLE_FREE.md bagian 11.
-  backup:
-    <<: *restart
-    image: mysql:8.4
-    environment:
-      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD}
-    volumes:
-      - ./backups:/backups
-    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do f=/backups/naravisi-$$(date +%Y%m%d-%H%M).sql.gz; if mysqldump -h mysql -uroot --single-transaction --routines --databases naravisi | gzip > $$f; then echo \"Cadangan dibuat: $$f\"; else echo 'Cadangan GAGAL'; rm -f $$f; fi; find /backups -name 'naravisi-*.sql.gz' -mtime +7 -delete; sleep 86400 & wait $${!}; done"]
-    depends_on:
-      mysql:
-        condition: service_healthy
+networks:
+  edge: {}                 # nginx ↔ backend (+ certbot keluar ke Let's Encrypt)
+  app: {}                  # backend ↔ ai-service (ai-service boleh keluar ke Gemini)
+  data:
+    internal: true         # backend ↔ mysql saja; tanpa akses internet
 
 volumes:
   mysql-data:
