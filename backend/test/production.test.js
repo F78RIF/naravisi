@@ -15,7 +15,16 @@ const PROD = {
   ALLOWED_ORIGINS: 'chrome-extension://pkkfgojmmeddfaagcajmgamghbienlhh',
   MIDTRANS_SERVER_KEY: 'kunci-sandbox-palsu-uji',
   MIDTRANS_IS_PRODUCTION: 'false',
+  DB_DRIVER: 'mysql',
+  MYSQL_HOST: 'mysql',
+  MYSQL_USER: 'naravisi',
+  MYSQL_PASSWORD: 'sandi-mysql-uji-panjang',
+  MYSQL_DATABASE: 'naravisi',
+  ADMIN_EMAIL: 'admin@naravisi.example',
+  ADMIN_PASSWORD: 'sandi-admin-uji-panjang',
 };
+const WAJIB = ['JWT_SECRET', 'PUBLIC_URL', 'ALLOWED_ORIGINS', 'MIDTRANS_SERVER_KEY', 'MYSQL_HOST', 'MYSQL_USER',
+  'MYSQL_PASSWORD', 'MYSQL_DATABASE', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'];
 const without = (key) => Object.fromEntries(Object.entries(PROD).filter(([k]) => k !== key));
 const problemsOf = (env) => {
   try {
@@ -36,13 +45,13 @@ describe('APP_ENV=production: konfigurasi wajib lengkap', () => {
 
   it('tanpa kunci sama sekali → SEMUA masalah dilaporkan sekaligus', () => {
     const problems = problemsOf({ APP_ENV: 'production' });
-    assert.equal(problems.length, 4);
-    for (const name of ['JWT_SECRET', 'PUBLIC_URL', 'ALLOWED_ORIGINS', 'MIDTRANS_SERVER_KEY']) {
+    assert.equal(problems.length, WAJIB.length);
+    for (const name of WAJIB) {
       assert.ok(problems.some((p) => p.startsWith(name)), `${name} disebut`);
     }
   });
 
-  for (const key of ['JWT_SECRET', 'PUBLIC_URL', 'ALLOWED_ORIGINS', 'MIDTRANS_SERVER_KEY']) {
+  for (const key of WAJIB) {
     it(`${key} kosong → ditolak dengan pesan yang menyebut ${key}`, () => {
       const problems = problemsOf(without(key));
       assert.equal(problems.length, 1);
@@ -60,6 +69,17 @@ describe('APP_ENV=production: konfigurasi wajib lengkap', () => {
 
   it('MIDTRANS_IS_PRODUCTION=true ditolak (wajib Sandbox)', () => {
     assert.match(problemsOf({ ...PROD, MIDTRANS_IS_PRODUCTION: 'true' })[0], /MIDTRANS_IS_PRODUCTION harus false/);
+  });
+
+  it('DB_DRIVER=sqlite ditolak di production (SQLite hanya untuk pengembangan)', () => {
+    const problems = problemsOf({ ...PROD, DB_DRIVER: 'sqlite' });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^DB_DRIVER harus mysql di production/);
+  });
+
+  it('ADMIN_PASSWORD < 12 karakter dan ADMIN_EMAIL tidak valid ditolak', () => {
+    assert.match(problemsOf({ ...PROD, ADMIN_PASSWORD: 'pendek123' })[0], /ADMIN_PASSWORD terlalu pendek \(9 karakter\)/);
+    assert.match(problemsOf({ ...PROD, ADMIN_EMAIL: 'bukan-email' })[0], /ADMIN_EMAIL tidak valid/);
   });
 
   it('APP_ENV selain development/production ditolak', () => {
@@ -86,7 +106,7 @@ describe('APP_ENV=production: server gagal start dengan pesan jelas', () => {
     const res = run({ APP_ENV: 'production' });
     assert.equal(res.status, 1, res.stderr);
     assert.match(res.stderr, /NaraVisi tidak dapat dijalankan \(APP_ENV=production\)/);
-    for (const name of ['JWT_SECRET', 'PUBLIC_URL', 'ALLOWED_ORIGINS', 'MIDTRANS_SERVER_KEY']) {
+    for (const name of WAJIB) {
       assert.match(res.stderr, new RegExp(`- ${name}`));
     }
     assert.match(res.stderr, /Perbaiki berkas backend\/\.env/);

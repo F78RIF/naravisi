@@ -10,7 +10,8 @@ from unittest import mock
 from app.config import ConfigError, load_settings
 
 AI_DIR = Path(__file__).resolve().parent.parent
-KEYS = ("APP_ENV", "CAPTION_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "FALLBACK_PROVIDER", "GEMINI_THINKING_BUDGET")
+KEYS = ("APP_ENV", "CAPTION_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "FALLBACK_PROVIDER", "GEMINI_THINKING_BUDGET",
+        "ENABLE_BLIP_FALLBACK", "CAPTION_CHAIN")
 PROD = {"APP_ENV": "production", "CAPTION_PROVIDER": "gemini", "GEMINI_API_KEY": "kunci-palsu", "GEMINI_MODEL": "model-palsu", "FALLBACK_PROVIDER": "blip"}
 
 
@@ -51,6 +52,22 @@ class TestProductionConfig(unittest.TestCase):
 
     def test_tanpa_cadangan_ditolak(self):
         self.assertRegex(self.problems(**{**PROD, "FALLBACK_PROVIDER": "none"})[0], r"FALLBACK_PROVIDER harus 'blip'")
+
+    def test_tanpa_blip_vm_kecil_cadangan_none_diterima(self):
+        with env(**{**PROD, "ENABLE_BLIP_FALLBACK": "false", "FALLBACK_PROVIDER": ""}):
+            cfg = load_settings()
+        self.assertEqual(cfg.fallback_provider, "none")
+
+    def test_tanpa_blip_tetapi_fallback_blip_ditolak(self):
+        self.assertRegex(self.problems(**{**PROD, "ENABLE_BLIP_FALLBACK": "false"})[0],
+                         r"FALLBACK_PROVIDER harus 'none' bila ENABLE_BLIP_FALLBACK=false")
+        self.assertRegex(self.problems(**{**PROD, "ENABLE_BLIP_FALLBACK": "false", "CAPTION_CHAIN": "gemini,blip"})[0],
+                         r"CAPTION_CHAIN memuat 'blip' padahal ENABLE_BLIP_FALLBACK=false")
+
+    def test_tanpa_blip_rantai_cloud_diterima(self):
+        with env(**{**PROD, "ENABLE_BLIP_FALLBACK": "false", "FALLBACK_PROVIDER": "", "CAPTION_CHAIN": "gemini,openrouter,hf"}):
+            cfg = load_settings()
+        self.assertNotIn("blip", cfg.effective_chain)
 
     def test_app_env_salah_ditolak(self):
         with env(**{**PROD, "APP_ENV": "staging"}):

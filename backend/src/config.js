@@ -66,6 +66,21 @@ function productionProblems(env) {
   if (env.MIDTRANS_IS_PRODUCTION === 'true') {
     problems.push('MIDTRANS_IS_PRODUCTION harus false — NaraVisi memakai Midtrans Sandbox (tanpa penagihan uang sungguhan).');
   }
+  // Basis data: production wajib MySQL dengan koneksi lengkap. SQLite hanya untuk pengembangan/tes.
+  const driver = (env.DB_DRIVER || 'mysql').trim().toLowerCase();
+  if (driver !== 'mysql') {
+    problems.push(`DB_DRIVER harus mysql di production (didapat "${driver}") — SQLite hanya untuk pengembangan.`);
+  }
+  for (const name of ['MYSQL_HOST', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE']) {
+    if (!(env[name] || '').trim()) problems.push(`${name} kosong — isi koneksi MySQL.`);
+  }
+  // Akun Admin awal dibuat dari env (scripts/setup-db.js) — Dashboard Admin terbuka di internet, jadi sandi wajib kuat.
+  const adminEmail = (env.ADMIN_EMAIL || '').trim();
+  if (!adminEmail) problems.push('ADMIN_EMAIL kosong — isi email akun Admin awal.');
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) problems.push(`ADMIN_EMAIL tidak valid (didapat "${adminEmail}").`);
+  const adminPassword = env.ADMIN_PASSWORD || '';
+  if (!adminPassword) problems.push('ADMIN_PASSWORD kosong — isi kata sandi Admin minimal 12 karakter.');
+  else if (adminPassword.length < 12) problems.push(`ADMIN_PASSWORD terlalu pendek (${adminPassword.length} karakter) — minimal 12 karakter.`);
   return problems;
 }
 

@@ -51,6 +51,11 @@ def app_env() -> str:
     return raw
 
 
+def blip_enabled() -> bool:
+    """ENABLE_BLIP_FALLBACK=false: image Docker tanpa torch/transformers (VM kecil) — BLIP tidak bisa dimuat."""
+    return os.getenv("ENABLE_BLIP_FALLBACK", "").strip().lower() not in ("false", "0", "no", "tidak")
+
+
 # [PF-04] Cadangan AI Gemini → BLIP — production wajib Gemini + kunci + cadangan BLIP; provider mock hanya untuk development/tes
 def production_problems() -> list[str]:
     problems = []
@@ -65,10 +70,19 @@ def production_problems() -> list[str]:
     if chain:
         if chain[0] != "gemini":
             problems.append(f"CAPTION_CHAIN harus diawali 'gemini' di production (didapat '{','.join(chain)}').")
-        if "blip" not in chain:
-            problems.append("CAPTION_CHAIN harus memuat 'blip' agar tetap menjawab saat semua AI cloud gagal.")
+        if blip_enabled() and "blip" not in chain:
+            problems.append("CAPTION_CHAIN harus memuat 'blip' agar tetap menjawab saat semua AI cloud gagal "
+                            "(atau set ENABLE_BLIP_FALLBACK=false untuk image tanpa BLIP).")
+        if not blip_enabled() and "blip" in chain:
+            problems.append("CAPTION_CHAIN memuat 'blip' padahal ENABLE_BLIP_FALLBACK=false (image tanpa BLIP) — hapus 'blip'.")
         if "mock" in chain:
             problems.append("CAPTION_CHAIN tidak boleh memuat 'mock' di production.")
+        return problems
+    if not blip_enabled():
+        fallback = os.getenv("FALLBACK_PROVIDER", "").strip().lower() or "none"
+        if fallback != "none":
+            problems.append(f"FALLBACK_PROVIDER harus 'none' bila ENABLE_BLIP_FALLBACK=false (didapat '{fallback}'); "
+                            "pakai CAPTION_CHAIN=gemini,openrouter,hf untuk cadangan cloud.")
         return problems
     fallback = os.getenv("FALLBACK_PROVIDER", "").strip().lower() or "blip"
     if fallback != "blip":
@@ -146,7 +160,7 @@ def load_settings() -> Settings:
     if provider not in PROVIDERS:
         raise ValueError(f"CAPTION_PROVIDER harus 'gemini', 'blip', atau 'mock', didapat '{provider}'")
 
-    fallback = os.getenv("FALLBACK_PROVIDER", "").strip().lower() or "blip"
+    fallback = os.getenv("FALLBACK_PROVIDER", "").strip().lower() or ("blip" if blip_enabled() else "none")
     if fallback not in FALLBACKS:
         raise ValueError(f"FALLBACK_PROVIDER harus 'blip', 'mock', atau 'none', didapat '{fallback}'")
     if provider != "gemini":
