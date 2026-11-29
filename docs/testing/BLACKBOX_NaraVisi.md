@@ -1,0 +1,272 @@
+# Dokumen Pengujian Black Box — NaraVisi
+
+## 1. Identitas dokumen
+
+| Butir | Keterangan |
+|---|---|
+| Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
+| Versi | 1.1.0 (`extension/manifest.json`), commit dasar `8904872` |
+| Tanggal pengujian | 29 November 2026 |
+| Penguji | Ahmad Rafif Rafi |
+| Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
+| Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
+
+### 1.1 Lingkungan uji
+
+| Komponen | Versi / keterangan |
+|---|---|
+| Sistem operasi | Windows 11 Home Single Language 10.0.26200, Intel i5-11400H, RAM 8 GB |
+| Peramban (uji otomatis) | Chromium 156.0.8078.4 lewat Playwright 1.64.1 (extension asli dimuat, `e2e/run.mjs`) |
+| Peramban (uji manual) | Google Chrome versi stabil terbaru — diisi penguji saat uji manual |
+| Node.js | v26.13.0 (backend mensyaratkan ≥ 22.9) |
+| Python | 3.12.10 (venv `ai-service/.venv`, pytest 9.1.1) |
+| Basis data | Uji otomatis: SQLite di memori dengan skema yang sama seperti MySQL. Uji manual: MySQL 8.x (Laragon) |
+| Model AI | Uji otomatis: model AI dipalsukan (teks tetap). Uji manual: Google Gemini (`gemini-3.5-flash`) dengan cadangan BLIP base + MarianMT |
+| Pembayaran | **Midtrans SANDBOX** (bukan produksi; tidak ada uang sungguhan). Uji otomatis memakai klien Midtrans asli dengan HTTP palsu; uji manual memakai akun Sandbox + simulator QRIS |
+| Pembaca layar (uji manual) | NVDA versi terbaru |
+
+## 2. Teknik pengujian
+
+**Equivalence Partitioning (EP).** Masukan dibagi menjadi kelas-kelas yang diperlakukan sama oleh sistem, lalu satu
+wakil dari tiap kelas diuji. Contoh: email dibagi menjadi kelas *valid* (`rina@contoh.id`), *tanpa @*, *tanpa domain*,
+*sudah terdaftar*; gambar dibagi menjadi *format didukung* (JPEG/PNG/GIF/WebP/BMP), *bukan gambar* (SVG/teks),
+*base64 rusak*, *kosong*.
+
+**Boundary Value Analysis (BVA).** Kesalahan paling sering terjadi di tepi batas, jadi nilai tepat di batas dan satu
+langkah di luar batas diuji. Batas yang diuji di dokumen ini:
+
+| Batas | Nilai di dalam | Nilai di luar |
+|---|---|---|
+| Panjang kata sandi | 8 dan 72 karakter | 7 dan 73 karakter |
+| Login gagal | percobaan ke-10 (masih 401) | percobaan ke-11 (429, dikunci 15 menit) |
+| Kuota harian Gratis | permintaan ke-10 | permintaan ke-11 |
+| Reset kuota 00.00 WITA | 23.59.59 WITA (masih hari lama) | 00.00.00 WITA (hari baru) |
+| Riwayat Gratis 7 hari | umur 7 hari − 1 menit | umur 7 hari + 1 menit (hari ke-8) |
+| Ukuran gambar 5 MB | tepat 5.242.880 byte | 5.242.881 byte |
+| Masa token 7 hari | 1 detik sebelum habis | tepat saat habis |
+| Kecepatan suara | 0,5 dan 2,0 | 0,49 dan 2,01 |
+| Catatan laporan | 500 karakter | 501 karakter |
+
+**Sumber Hasil Aktual.** Setiap Hasil Aktual di bawah berasal dari tes otomatis yang **benar-benar dijalankan pada
+29 November 2026**. Log mentahnya ada di `docs/testing/LAMPIRAN/`. Nama tes ditulis sebagai bukti dengan kode:
+
+| Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 |
+|---|---|---|---|
+| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 151/151 lulus |
+| **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 151 di atas) | idem | 10/10 lulus |
+| **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 lulus |
+| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 47/47 lulus |
+| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 113/113 lulus (+22 subtes) |
+
+Kasus yang hanya dapat dibuktikan dengan perangkat sungguhan (suara nyata, NVDA, Chrome biasa, Midtrans Sandbox,
+model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikosongkan** dan langkahnya ada di
+`docs/testing/PANDUAN_UJI_MANUAL.md`.
+
+## 3. Kasus uji kebutuhan fungsional (RF-01..RF-30)
+
+### 3.1 Akun (RF-01..RF-05)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-01-01 | RF-01 / UC-AKUN-01 | Registrasi valid (EP valid) | nama "Rina", email `Rina@Contoh.ID`, sandi `sandiku123` | POST `/auth/register` | 201, akun Gratis, token terbit, email disimpan huruf kecil | Sesuai. B:auth "UC-AKUN-01: registrasi membuat akun Gratis dan mengembalikan token"; E "registrasi dari popup → langsung masuk sebagai Gratis, kuota 10" | Lulus |
+| BB-01-02 | RF-01 | Sandi 7 vs 8 karakter (BVA) | `1234567`, `12345678` | daftar dua akun | 7 karakter → 400 `kata_sandi`; 8 karakter → 201 | 400 lalu 201. BVA "BVA-01: kata sandi 7 karakter ditolak, 8 karakter diterima" | Lulus |
+| BB-01-03 | RF-01 | Sandi 72 vs 73 karakter (BVA) | `a`×72, `a`×73 | daftar dua akun | 72 → 201; 73 → 400 `kata_sandi` | 201 lalu 400. BVA "BVA-02" | Lulus |
+| BB-01-04 | RF-01 | Email tidak valid (EP tidak valid) | `rina@`, `rina.contoh.id`, `rina@contoh`, `ri na@contoh.id`, `bukan-email` | daftar | 400, field `email` | Semua 400 `email`. BVA "BVA-03"; B:auth "UC-AKUN-01 gagal: data tidak valid → 400 dengan nama field" | Lulus |
+| BB-01-05 | RF-01 | Email duplikat (beda huruf besar/kecil) | `Ganda@Uji.id` lalu `ganda@uji.ID` | daftar dua kali | kedua → 409 `EMAIL_TAKEN` | 409 `EMAIL_TAKEN`. BVA "BVA-03"; B:auth "UC-AKUN-01 alt: email sudah terdaftar → 409" | Lulus |
+| BB-01-06 | RF-01 | Nama terlalu pendek | nama `A` | daftar | 400 field `nama` | 400 `nama`. B:auth "UC-AKUN-01 gagal: data tidak valid…" | Lulus |
+| BB-01-07 | RF-01 | Form kosong di popup | semua kolom kosong | klik Daftar | pesan galat per kolom, `aria-invalid`, fokus ke Nama | Sesuai. E "Daftar dengan kolom kosong → error per kolom, aria-invalid, fokus ke Nama" | Lulus |
+| BB-02-01 | RF-02 / UC-AKUN-02 | Lihat profil | token pengguna sah | GET `/me` | 200, nama, email, jenis pengguna, kuota | Sesuai. B:auth "UC-AKUN-02: melihat profil"; E "UC-AKUN-02: profil menampilkan status Premium" | Lulus |
+| BB-02-02 | RF-02 | Tanpa token / token palsu / kedaluwarsa | header kosong, token acak, token lewat 7 hari | GET `/me` | 401 | 401 ketiganya. B:auth "RNF-09: endpoint terlindungi menolak tanpa token / token palsu / kedaluwarsa" | Lulus |
+| BB-02-03 | RF-02 | Masa token 7 hari (BVA) | token dibuat 20 Okt 03.00 UTC | GET `/me` pada 27 Okt 02.59.59 dan 03.00.00 | 200 lalu 401 `SESSION_EXPIRED` | 200 lalu 401 `SESSION_EXPIRED`. BVA "BVA-06" | Lulus |
+| BB-03-01 | RF-03 / UC-AKUN-03 | Ubah nama valid | nama baru | PATCH `/me` / halaman Profil | nama berubah | Sesuai. B:auth "UC-AKUN-03: ubah nama; ubah sandi wajib sandi lama"; E "UC-AKUN-03: ubah nama" | Lulus |
+| BB-03-02 | RF-03 | Sandi baru terlalu pendek | sandi baru `pendek` | simpan di Profil | ditolak, pesan dibacakan | Ditolak. E "UC-AKUN-03 alt: sandi baru terlalu pendek ditolak" | Lulus |
+| BB-03-03 | RF-03 | Ubah sandi tanpa / dengan sandi lama salah | sandi lama kosong / salah | PATCH `/me` | ditolak | Ditolak. B:auth "UC-AKUN-03: ubah nama; ubah sandi wajib sandi lama" | Lulus |
+| BB-03-04 | RF-03 | Ubah email: tanpa sandi, email dipakai orang lain, format salah | 3 variasi | PATCH `/me` | 400 / 409 / 400 | Sesuai. B:auth "RF-03: ubah email wajib sandi saat ini; email dipakai orang lain → 409; format salah → 400"; E "RF-03: ubah email wajib kata sandi saat ini" | Lulus |
+| BB-03-05 | RF-03 | Data bukan teks / tanpa perubahan | `nama: 123`, body `{}` | PATCH `/me` | 400 pesan Indonesia | Sesuai. B:auth "RF-03: nama/sandi bukan teks → 400 berbahasa Indonesia; tanpa perubahan → 400" | Lulus |
+| BB-04-01 | RF-04 / UC-AKUN-04 | Hapus akun valid | ketik `HAPUS` + sandi benar | DELETE `/me` | akun, riwayat, laporan, pengaturan, kuota terhapus; token dicabut; akun lain utuh | Sesuai. B:auth "UC-AKUN-04: hapus akun wajib ketik "HAPUS" + sandi…", "RF-04: laporan, pengaturan, dan kuota ikut terhapus…"; E "RF-04: hapus akun permanen…" | Lulus |
+| BB-04-02 | RF-04 | Konfirmasi salah | sandi `keliru123`; konfirmasi bukan teks | DELETE `/me` | ditolak, akun tetap ada | Ditolak. B:auth "UC-AKUN-04…", "RF-04: … konfirmasi bukan teks → 400" | Lulus |
+| BB-05-01 | RF-05 / UC-AKUN-05 | Login benar | email + sandi benar | POST `/auth/login` | 200 + token | Sesuai. B:auth "UC-AKUN-05: login benar → token; salah → 401 pesan generik"; E "login benar" | Lulus |
+| BB-05-02 | RF-05 | Sandi salah / email tak terdaftar | `salah12345`; `tidakada@contoh.id` | login | 401 dengan pesan generik yang sama (tidak membocorkan email terdaftar) | Sesuai. B:auth "UC-AKUN-05…"; E "login dengan sandi salah → pesan jelas" | Lulus |
+| BB-05-03 | RF-05 / RNF-09 | Login gagal ke-10 vs ke-11 (BVA) | 10× sandi salah, lalu sandi **benar** | login 11 kali | ke-1..10 → 401; ke-11 → 429 `TOO_MANY_ATTEMPTS` "15 menit"; setelah 16 menit → 200 | Sesuai. B:security "E-01: 10 login gagal berturut-turut → dikunci 15 menit, lalu bisa lagi" | Lulus |
+| BB-05-04 | RF-05 | 9 gagal lalu benar → hitungan diatur ulang | 9× salah + 1× benar, diulang | login | selalu 200 pada percobaan benar | Sesuai. B:security "E-01: login berhasil mengatur ulang hitungan gagal" | Lulus |
+| BB-05-05 | RF-05 | Akun dinonaktifkan Admin | akun `nonaktif` | login | ditolak; token lama juga ditolak | Sesuai. B:premiumAdmin "UC-ADM-03: nonaktifkan akun → login & token lama ditolak" | Lulus |
+| BB-05-06 | RF-05 | Penguncian per IP di belakang proxy | `TRUST_PROXY=1`, IP penyerang berbeda | 10× salah dari IP lain | akun korban tetap bisa login dari IP-nya | Sesuai. B:production "TRUST_PROXY=1: penyerang dari IP lain tidak bisa mengunci akun korban" | Lulus |
+
+### 3.2 Gambar & deskripsi (RF-06..RF-12)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-06-01 | RF-06 / UC-GBR-01 | Halaman berisi gambar konten + ikon, tersembunyi, duplikat | halaman uji 5 gambar konten | Alt+Shift+K | 5 gambar ditemukan; ikon/tersembunyi/duplikat diabaikan | Sesuai. E "UC-GBR-01/02: 5 gambar ditemukan & ditandai (ikon, tersembunyi, duplikat diabaikan)" | Lulus |
+| BB-06-02 | RF-06 | SVG inline dan gambar latar CSS | 2 SVG inline, latar foto, latar SVG, ikon sprite | pindai | 4 gambar; sprite & gradien diabaikan | Sesuai. E "4 gambar ditemukan dalam urutan DOM: 2 SVG inline, latar foto, latar SVG…" | Lulus |
+| BB-06-03 | RF-06 | Filter gambar dekoratif | ikon 50×50, `alt=""`, logo situs | pindai | dibuang dari daftar | Sesuai. E "filter: ikon 50×50, alt="", logo situs dibuang…" | Lulus |
+| BB-06-04 | RF-06 | Halaman tanpa gambar (EP kosong) | halaman teks saja | Alt+Shift+K | "Tidak ada gambar" dibacakan | Sesuai. E "halaman tanpa gambar → "Tidak ada gambar"" | Lulus |
+| BB-06-05 | RF-06 | Halaman terlarang | `chrome://` | Alt+Shift+K | pesan, tidak crash | Sesuai. E "halaman chrome:// → pesan, tidak crash" | Lulus |
+| BB-07-01 | RF-07 / UC-GBR-02 | Daftar gambar berlabel | 5 gambar | buka panel | label "Gambar n dari N · keterangan", gambar ditandai | Sesuai. E "filter: … label "Gambar n dari N · keterangan""; E "UC-GBR-01/02…" | Lulus |
+| BB-07-02 | RF-07 | Urutan baca | halaman biasa; halaman grid dengan `order` CSS | pindai | urutan DOM; bila CSS menyusun ulang → atas→bawah, kiri→kanan | Sesuai. E "urutan baca = urutan DOM (bukan ukuran, bukan posisi absolut)"; E "layout grid dengan order CSS → urutan visual (atas→bawah, kiri→kanan)" | Lulus |
+| BB-07-03 | RF-07 | Aksesibilitas panel | axe-core WCAG 2.x A/AA | audit | 0 pelanggaran | 0 pelanggaran. E "panel lolos audit aksesibilitas" | Lulus |
+| BB-08-01 | RF-08 / UC-GBR-03 | Memilih dengan keyboard | panah, Enter, Esc | Alt+Shift+K → panah → Enter → Esc | gambar terpilih dideskripsikan; Esc menutup & fokus kembali | Sesuai. E "ALUR MANUAL: Alt+Shift+K → panel → panah → Enter → dibacakan → Esc"; E "Esc menutup panel & mengembalikan fokus" | Lulus |
+| BB-08-02 | RF-08 | Memilih dengan NVDA aktif | situs berita, NVDA | M-03 langkah 1–5 | NVDA mengumumkan dialog, jumlah gambar, dan gambar terpilih | | [UJI MANUAL] |
+| BB-09-01 | RF-09 / UC-GBR-04 | Kirim gambar valid | PNG 1×1 | POST `/descriptions` | 201, deskripsi, kuota berkurang 1 | Sesuai. B:describeQuotaHistory "deskripsi tersimpan ke riwayat dan kuota berkurang" | Lulus |
+| BB-09-02 | RF-09 | Belum login | tanpa token | Enter di panel / POST | 401; panel meminta login | Sesuai. B:describeQuotaHistory "wajib login"; E "belum masuk → panel meminta login & menawarkan tombol Masuk" | Lulus |
+| BB-09-03 | RF-09 | Kuota ke-10 vs ke-11 (BVA) | akun Gratis | 11 permintaan | ke-10 → 201; ke-11 → 429 `QUOTA_EXCEEDED`, AI tidak dipanggil | Sesuai. B:describeQuotaHistory "UC-GBR-04 alt: kuota Gratis 10/hari, permintaan ke-11 ditolak tanpa memanggil AI"; E "setelah 10 deskripsi, panel menolak & menawarkan Premium" | Lulus |
+| BB-09-04 | RF-09 | Reset kuota 00.00 WITA (BVA) | 10 permintaan pukul 23.00 WITA | coba lagi 23.59.59 dan 00.00.00 WITA | 23.59.59 → 429; 00.00.00 → 201, tanggal kuota hari baru, sisa 9 | Sesuai. BVA "BVA-04"; B:describeQuotaHistory "kuota direset pukul 00.00 WITA (bukan UTC)" | Lulus |
+| BB-09-05 | RF-09 | Permintaan serentak | 15 permintaan bersamaan | Promise.all | tepat 10 berhasil, 5 ditolak | 10 / 5. B:describeQuotaHistory "permintaan serentak tidak bisa melewati batas kuota" | Lulus |
+| BB-09-06 | RF-09 | Gambar 5 MB vs 5 MB + 1 byte (BVA) | PNG 5.242.880 dan 5.242.881 byte | POST `/descriptions` | 201; lalu 413 `IMAGE_TOO_LARGE`, kuota tidak terpakai | Sesuai (terpakai tetap 1). BVA "BVA-07", "BVA-09" | Lulus |
+| BB-09-07 | RF-09 | Format SVG mentah ditolak server | `<svg …>` base64 | POST `/descriptions` | 415 `IMAGE_UNSUPPORTED`, kuota tidak terpakai | Sesuai. BVA "BVA-08"; B:image "menolak format bukan gambar (mis. teks/SVG)" | Lulus |
+| BB-09-08 | RF-09 | SVG/AVIF di halaman diubah ke JPEG oleh extension | `<img src=*.svg>`, AVIF, SVG inline | Enter | dikirim sebagai JPEG, dideskripsikan | Sesuai. E "SVG (<img>) diubah ke JPEG oleh extension lalu dideskripsikan"; E "AVIF dikonversi ke JPEG oleh extension"; E "SVG inline dikirim sebagai JPEG…" | Lulus |
+| BB-09-09 | RF-09 | Gambar kosong / base64 rusak / bukan gambar | `""`, `@@@`, teks | POST | 400 / 400 / 415; kuota tidak terpakai | Sesuai. B:image "menolak gambar kosong", "menolak base64 rusak"; B:describeQuotaHistory "gambar tidak valid → 400, kuota tidak terpakai" | Lulus |
+| BB-09-10 | RF-09 | Bahasa tidak didukung | `lang: "fr"` | describe | 400 tanpa memanggil AI | Sesuai. B:descriptionService "menolak bahasa yang tidak didukung tanpa memanggil AI" | Lulus |
+| BB-09-11 | RF-09 | Gambar data: URL | `data:image/png;base64,…` | Enter | dideskripsikan; riwayat tanpa URL gambar | Sesuai. E "gambar data: URL dideskripsikan; tersimpan di riwayat tanpa URL gambar…" | Lulus |
+| BB-10-01 | RF-10 / UC-GBR-05 | AI menjawab | jawaban AI palsu | describe | teks + metadata (jenis, provider) dikembalikan & disimpan | Sesuai. B:descriptionService "mengembalikan deskripsi beserta metadata"; B:describeQuotaHistory "Tahap 1: jenis gambar & provider disimpan di riwayat…" | Lulus |
+| BB-10-02 | RF-10 / RNF-12 | AI mati | AI_UNAVAILABLE | describe | 503, kuota dikembalikan, riwayat tidak dibuat | Sesuai. B:describeQuotaHistory "AI gagal → kuota dikembalikan & riwayat tidak dibuat (RNF-06)" | Lulus |
+| BB-10-03 | RF-10 | AI lambat / gagal / jawaban kosong | timeout, 5xx, teks kosong | describe | `AI_TIMEOUT` / `AI_FAILED` dengan pesan Indonesia | Sesuai. B:aiClient "AI_TIMEOUT saat waktu habis", "AI_FAILED bila deskripsi kosong", "AI_UNAVAILABLE saat koneksi gagal" | Lulus |
+| BB-10-04 | RF-10 | Gambar ditahan filter keamanan | `MODEL_SAFETY` | describe | 422 jelas, kuota dikembalikan | Sesuai. B:describeQuotaHistory "Tahap 1: AI ditahan filter keamanan → 422 jelas, kuota dikembalikan" | Lulus |
+| BB-10-05 | RF-10 | Gemini gagal + BLIP belum siap | jawaban asli ai-service | describe | galat jelas (bukan 500), kuota dikembalikan | Sesuai. B:describeQuotaHistory "Gemini gagal + BLIP tidak siap (jawaban asli ai-service) → galat jelas bukan 500, kuota dikembalikan" | Lulus |
+| BB-10-06 | RF-10 | Deskripsi model AI asli (kualitas & waktu) | 10 gambar dari 3 situs berita | M-01 | ≥ 70% akurat (Y/Sebagian); rata-rata ≤ 5 dtk | | [UJI MANUAL] |
+| BB-11-01 | RF-11 / UC-GBR-06 | Deskripsi tampil di panel | 1 gambar | Enter | teks tampil, sisa kuota diumumkan | Sesuai. E "UC-GBR-04..07: Enter → deskripsi tampil, dibacakan, sisa kuota diumumkan" | Lulus |
+| BB-11-02 | RF-11 / RNF-12 | Server mati | backend dimatikan | Enter | pesan koneksi dibacakan | Sesuai. E "server mati → pesan koneksi dibacakan" | Lulus |
+| BB-12-01 | RF-12 / UC-GBR-07 | Teks dikirim ke Web Speech API + tombol kontrol | 1 deskripsi | Enter | ucapan dimulai; tombol Putar/Jeda/Ulang/Berhenti ada | Sesuai. E "UC-GBR-04..07…"; E "ALUR MANUAL…" | Lulus |
+| BB-12-02 | RF-12 | Suara nyata & kontrol Spasi/R/S dengan NVDA | Chrome + NVDA | M-03 langkah 3–4 | suara terdengar tanpa bertabrakan dengan NVDA; jeda, ulang, berhenti berfungsi | | [UJI MANUAL] |
+
+### 3.3 Riwayat (RF-13..RF-16)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-13-01 | RF-13 / UC-RWY-01 | Riwayat tersimpan otomatis | 1 deskripsi berhasil | describe | 1 baris riwayat dengan URL halaman & teks (byte gambar tidak disimpan) | Sesuai. B:describeQuotaHistory "deskripsi tersimpan ke riwayat dan kuota berkurang" | Lulus |
+| BB-13-02 | RF-13 | AI gagal → tidak ada riwayat | AI_UNAVAILABLE | describe | jumlah riwayat 0 | 0. B:describeQuotaHistory "AI gagal → kuota dikembalikan & riwayat tidak dibuat" | Lulus |
+| BB-14-01 | RF-14 / UC-RWY-02 | Daftar riwayat | 4 riwayat | buka Riwayat | 4 item + info batas 7 hari (Gratis) + jenis gambar | Sesuai. E "UC-RWY-02: 4 riwayat tampil + info batas 7 hari untuk Gratis + jenis gambar" | Lulus |
+| BB-14-02 | RF-14 | Hari ke-7 vs ke-8 untuk Gratis (BVA) | riwayat dibuat 10 Okt 03.00 UTC | GET `/history` pada 17 Okt 02.59 dan 03.01 | 02.59 → tampil (total 1); 03.01 → tersembunyi (total 0, tersembunyi 1), data tidak dihapus | Sesuai. BVA "BVA-05"; B:describeQuotaHistory "UC-RWY-02: Gratis hanya melihat 7 hari terakhir; data lama disembunyikan, bukan dihapus" | Lulus |
+| BB-14-03 | RF-14 | Riwayat kosong | akun baru | GET `/history` | daftar kosong | `[]`. B:describeQuotaHistory "UC-RWY-02 alt: riwayat kosong" | Lulus |
+| BB-14-04 | RF-14 | Paginasi | banyak riwayat | `?page=` | halaman terpisah benar | Sesuai. B:describeQuotaHistory "paginasi riwayat" | Lulus |
+| BB-14-05 | RF-14 / RF-26 | Premium habis → batas 7 hari berlaku lagi | Premium lalu masa habis | GET `/history` | riwayat lama tersembunyi lagi | Sesuai. B:premiumAdmin "masa Premium habis → otomatis kembali Gratis dan riwayat lama tersembunyi lagi (ADR-09)" | Lulus |
+| BB-15-01 | RF-15 / UC-RWY-03 | Detail + putar ulang | 1 riwayat | Detail → Putar ulang | detail (jenis, sumber) tampil; dibacakan ulang | Sesuai. E "RF-15: detail riwayat — jenis gambar, sumber, putar ulang, kembali ke daftar"; E "UC-RWY-03: putar ulang deskripsi" | Lulus |
+| BB-15-02 | RF-15 | Riwayat milik orang lain | ID riwayat pengguna A, token B | GET `/history/:id` | 404 | 404. B:describeQuotaHistory "UC-RWY-03/04: tidak bisa melihat/menghapus riwayat milik orang lain…" | Lulus |
+| BB-16-01 | RF-16 / UC-RWY-04 | Hapus satu riwayat (dengan konfirmasi) | 1 riwayat | Hapus → Ya | terhapus | Sesuai. E "UC-RWY-04: hapus riwayat (dengan konfirmasi)" | Lulus |
+| BB-16-02 | RF-16 | Hapus semua | `{semua: true}` vs tanpa | DELETE `/history` | tanpa `semua: true` ditolak; dengan → hanya milik sendiri terhapus | Sesuai. B:describeQuotaHistory "RF-16: hapus semua riwayat wajib {semua: true}, hanya milik sendiri…"; E "… RF-16: hapus SEMUA riwayat (dengan konfirmasi) — hanya milik sendiri" | Lulus |
+| BB-16-03 | RF-16 | Hapus riwayat orang lain | token B | DELETE `/history/:id` | 404 | 404. B:describeQuotaHistory "UC-RWY-03/04…" | Lulus |
+
+### 3.4 Pengaturan & laporan (RF-17..RF-22)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-17-01 | RF-17 / UC-AKS-01 | Nilai bawaan pengaturan | akun baru | GET `/settings` / buka Pengaturan | bahasa id, kecepatan 1, nada & suara terkunci untuk Gratis | Sesuai. B:settingsReports "UC-AKS-01: nilai bawaan"; E "UC-AKS-01: pengaturan tampil; nada & jenis suara terkunci untuk Gratis" | Lulus |
+| BB-17-02 | RF-17 | Pengaturan milik masing-masing; tanpa login | 2 akun; tanpa token | PUT/GET | pengaturan A tidak mengubah B; tanpa login 401 | Sesuai. B:settingsReports "RF-17: pengaturan milik masing-masing pengguna; tanpa login → 401" | Lulus |
+| BB-18-01 | RF-18 / UC-AKS-02 | Ubah bahasa & pintasan valid | `en`, `shift+alt+y` | simpan | tersimpan, pintasan dinormalkan | Sesuai. B:settingsReports "UC-AKS-02: ubah bahasa & pintasan (dinormalkan)"; E "RF-18: bahasa English disimpan → deskripsi berikutnya diminta dalam bahasa Inggris" | Lulus |
+| BB-18-02 | RF-18 | Pintasan bentrok / format salah | `Ctrl+T`; `abc` | simpan | 409 / 400 | Sesuai. B:settingsReports "UC-AKS-02 alt: pintasan bentrok → 409; format salah → 400"; E "UC-AKS-02 alt: pintasan bentrok Ctrl+T ditolak" | Lulus |
+| BB-18-03 | RF-18 | Pintasan belum diatur di Chrome | pintasan kosong | buka Pengaturan | "Pintasan belum diatur" + tautan `chrome://extensions/shortcuts` | Sesuai. E "RF-18: pintasan kosong → "Pintasan belum diatur"…" | Lulus |
+| BB-19-01 | RF-19 / UC-AKS-03 | Gratis ubah kecepatan | 1,5 | simpan | tersimpan | Sesuai. B:settingsReports "UC-AKS-03…"; E "UC-AKS-02/03: simpan pintasan & kecepatan suara 1.5" | Lulus |
+| BB-19-02 | RF-19 | Kecepatan 0,5 / 2,0 vs 0,49 / 2,01 / 5 (BVA) | lima nilai | PUT `/settings` | 0,5 & 2,0 → 200; 0,49, 2,01, 5 → 400 | Sesuai. BVA "BVA-10"; B:settingsReports "UC-AKS-03…" (nilai 5) | Lulus |
+| BB-19-03 | RF-19 | Gratis mengubah nada / jenis suara | nada 1,3; suara "Google Bahasa Indonesia" | PUT | 403 `PREMIUM_REQUIRED`; kembali ke suara bawaan tetap boleh | Sesuai. B:settingsReports "UC-AKS-03: Gratis boleh atur kecepatan; nada & jenis suara khusus Premium" | Lulus |
+| BB-19-04 | RF-19 | Premium: nada & suara terbuka; tombol Coba suara | akun Premium | Pengaturan | kontrol terbuka; contoh dibacakan | Sesuai. E "setelah Premium: nada & jenis suara terbuka di pengaturan"; E "tombol "Coba suara" membacakan contoh" | Lulus |
+| BB-20-01 | RF-20 / UC-LAP-01 | Kirim laporan valid | alasan `objek_salah` + catatan | tombol L di panel | laporan tersimpan berstatus `baru` | Sesuai. B:settingsReports "UC-LAP-01: kirim laporan"; E "RF-20: kirim laporan dari panel — pilih alasan + catatan" | Lulus |
+| BB-20-02 | RF-20 | Tanpa alasan / "Lainnya" tanpa catatan / kategori asing | 3 variasi | kirim | ditolak dengan field yang tepat | Sesuai. B:settingsReports "UC-LAP-01 alt: alasan wajib dipilih", "RF-20: pilih alasan + catatan; "lainnya" wajib catatan; kategori tak dikenal ditolak"; E "UC-LAP-01 alt…" | Lulus |
+| BB-20-03 | RF-20 | Catatan 500 vs 501 karakter (BVA) | `a`×500, `a`×501 | kirim | 500 → diterima; 501 → 400 `catatan` | Sesuai. B:settingsReports "RF-20: catatan opsional maks. 500 karakter; bukan teks → 400"; E "RF-20: catatan dibatasi 500 karakter (maxlength)…" | Lulus |
+| BB-20-04 | RF-20 | Melaporkan riwayat orang lain | ID riwayat milik A | kirim dengan token B | 404 (tidak membocorkan keberadaan) | 404. B:settingsReports "tidak bisa melaporkan riwayat milik orang lain…" | Lulus |
+| BB-21-01 | RF-21 / UC-LAP-02 | Admin melihat daftar laporan | token Admin | dashboard → Laporan | laporan + deskripsi + alasan tampil | Sesuai. B:settingsReports "UC-LAP-02: Admin melihat laporan beserta gambar, deskripsi, alasan"; E "UC-LAP-02: laporan tampil dengan deskripsi & alasan" | Lulus |
+| BB-21-02 | RF-21 / RNF-10 | Pengguna biasa / tanpa login | token pengguna; tanpa token | GET `/admin/reports` | 403 / 401 | Sesuai. B:settingsReports "RNF-10: pengguna biasa tidak bisa membuka daftar laporan Admin"; B:premiumAdmin "RNF-10: SETIAP rute /api/v1/admin dicek peran di server…" | Lulus |
+| BB-22-01 | RF-22 / UC-LAP-03 | Tandai ditinjau | status `ditinjau` + tindak lanjut | simpan | status berubah, peninjau & waktu tercatat | Sesuai. B:settingsReports "UC-LAP-03: tandai ditinjau wajib tindak lanjut; peninjau tercatat"; E "UC-LAP-03: tandai sudah ditinjau dengan tindak lanjut" | Lulus |
+| BB-22-02 | RF-22 | Status di luar SRS / laporan tidak ada | `selesai`; ID 999999 | PATCH | 400 / 404 | Sesuai. B:premiumAdmin "RF-22: status laporan hanya "baru" atau "ditinjau" sesuai SRS; status lain ditolak" | Lulus |
+
+### 3.5 Premium & pembayaran (RF-23..RF-26)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-23-01 | RF-23 / UC-PRM-01 | Daftar paket | – | GET `/plans` / halaman Premium | paket Bulanan Rp15.000 / 30 hari | Sesuai. B:premiumAdmin "UC-PRM-01: paket Bulanan Rp15.000 / 30 hari"; E "UC-PRM-01: paket Bulanan Rp15.000 / 30 hari tampil" | Lulus |
+| BB-23-02 | RF-23 | Paket nonaktif & efek samping | paket `aktif = 0` | GET `/plans` | paket nonaktif tidak tampil; tidak ada transaksi terbuat | Sesuai. B:premiumAdmin "RF-23: daftar paket publik (tanpa login), hanya paket aktif, tidak membuat transaksi" | Lulus |
+| BB-24-01 | RF-24 / UC-PRM-02 | Pilih paket (mode simulasi) | `paket_id` Bulanan | Beli | 201, jumlah 15000, halaman bayar berlabel "SIMULASI" di judul, h1, tiap tombol | Sesuai. B:premiumAdmin "UC-PRM-02/03: bayar (simulasi) → akun Premium…"; E "UC-PRM-02/03 + RF-24: beli → halaman bayar SIMULASI berlabel jelas…" | Lulus |
+| BB-24-02 | RF-24 | Harga kiriman klien dimanipulasi | `jumlah: 1`, `harga: 1` di body | POST `/payments` | harga tetap dari database (15000) | Sesuai. B:premiumAdmin "harga selalu dari database server: jumlah/harga kiriman klien diabaikan" | Lulus |
+| BB-24-03 | RF-24 | Paket tidak ada | `paket_id: 9999` | POST `/payments` | 404 | 404. B:premiumAdmin "UC-PRM-04: transaksi orang lain tidak dapat dilihat; paket tidak ada → 404" | Lulus |
+| BB-25-01 | RF-25 / UC-PRM-03 | Bayar berhasil (simulasi) | hasil `berhasil` | halaman SIMULASI | akun Premium, kuota tanpa batas | Sesuai. B:premiumAdmin "UC-PRM-02/03…"; E "setelah Premium: kuota tanpa batas di panel" | Lulus |
+| BB-25-02 | RF-25 | Bayar gagal (simulasi) | hasil `gagal` | halaman SIMULASI | tetap Gratis | Sesuai. B:premiumAdmin "UC-PRM-03 alt: pembayaran gagal → tetap Gratis" | Lulus |
+| BB-25-03 | RF-25 | Notifikasi Midtrans settlement valid (+ notifikasi ganda) | tanda tangan SHA-512 sah, Status API settlement | POST `/payments/notification` 2× | Premium; notifikasi kedua tidak menambah masa aktif | Sesuai. B:premiumAdmin "notifikasi settlement valid → Premium (dan notifikasi ganda aman)" | Lulus |
+| BB-25-04 | RF-25 | Signature salah | `signature_key` diubah | POST notifikasi | 403 `INVALID_SIGNATURE`, status tidak berubah | 403. B:premiumAdmin "notifikasi dengan tanda tangan salah → 403" | Lulus |
+| BB-25-05 | RF-25 | Nominal dimanipulasi | tanda tangan sah, `gross_amount` 1000.00 ≠ 15000 | POST notifikasi | ditolak `PAYMENT_MISMATCH`, tetap Gratis | Sesuai. B:premiumAdmin "RF-25: nominal dimanipulasi ditolak (tanda tangan sah, nominal ≠ database) → tetap Gratis" | Lulus |
+| BB-25-06 | RF-25 | Status API berbeda dengan notifikasi | notifikasi settlement; Status API pending / nominal beda / tidak dikenal | POST notifikasi | tidak diaktifkan (pending diabaikan; beda → 400; tidak dikenal → 409) | Sesuai. B:premiumAdmin "RF-25: notifikasi "settlement" tetapi Status API masih pending → tidak diaktifkan", "RF-25: nominal notifikasi cocok tetapi Status API Midtrans berbeda → ditolak", "RF-25: transaksi tidak dikenal Status API Midtrans → 409, tidak diaktifkan" | Lulus |
+| BB-25-07 | RF-25 | `order_id` tidak ada di database | order acak | POST notifikasi | 404 | 404. B:premiumAdmin "RF-25: order_id yang tidak ada di database → 404" | Lulus |
+| BB-25-08 | RF-25 | Notifikasi expire | `transaction_status: expire` | POST notifikasi | transaksi `kedaluwarsa`, tetap Gratis | Sesuai. B:premiumAdmin "notifikasi expire → kedaluwarsa" | Lulus |
+| BB-25-09 | RF-25 | Webhook saat mode simulasi | tanpa server key | POST notifikasi | ditolak (403) | Sesuai. B:premiumAdmin "webhook Midtrans ditolak saat mode simulasi" | Lulus |
+| BB-25-10 | RF-25 | Server key tidak bocor | semua respons API | periksa body | server key tidak pernah muncul | Sesuai. B:premiumAdmin "server key Midtrans tidak pernah ikut dalam respons API" | Lulus |
+| BB-25-11 | RF-25 | Pembayaran nyata di Midtrans **Sandbox** (QRIS simulator) | akun Sandbox, Rp15.000 | M-04 langkah 1–4 | Snap Sandbox terbuka dengan Rp15.000; setelah bayar di simulator QRIS → Premium; `order_id` & nominal sama di dashboard Sandbox | | [UJI MANUAL] |
+| BB-25-12 | RF-25 | Transaksi Sandbox kedaluwarsa / dibatalkan | transaksi dibiarkan expire | M-04 langkah 5 | tetap Gratis / masa aktif tidak bertambah | | [UJI MANUAL] |
+| BB-26-01 | RF-26 / UC-PRM-04 | Status & masa aktif | Premium aktif | halaman Premium | status Premium + "Berlaku hingga" | Sesuai. E "UC-PRM-04: status & masa aktif langganan tampil" | Lulus |
+| BB-26-02 | RF-26 | Perpanjangan | Premium dibeli lagi saat masih aktif | bayar | masa aktif disambung +30 hari | Sesuai. B:premiumAdmin "W2: Premium memperpanjang → masa aktif disambung 30 hari" | Lulus |
+| BB-26-03 | RF-26 | Masa habis | jam dimajukan melewati tanggal berakhir | GET `/me` | kembali Gratis | Sesuai. B:premiumAdmin "masa Premium habis → otomatis kembali Gratis…" | Lulus |
+| BB-26-04 | RF-26 | Idempoten | proses ulang pembayaran yang sama | applyStatus 2× | masa aktif tidak bertambah | Sesuai. B:premiumAdmin "memproses ulang pembayaran yang sama tidak menambah masa aktif (idempoten)" | Lulus |
+
+### 3.6 Admin pengguna (RF-27..RF-30)
+
+| ID Uji | RF/UC | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-27-01 | RF-27 / UC-ADM-01 | Tambah pengguna valid | nama, email baru, sandi ≥ 8 | dashboard → Tambah | 201, pengguna tampil di daftar | Sesuai. B:premiumAdmin "UC-ADM-01: tambah pengguna; email ganda ditolak"; E "UC-ADM-01: tambah pengguna" | Lulus |
+| BB-27-02 | RF-27 | Email ganda | email yang sudah ada | Tambah | 409 | 409. B:premiumAdmin "UC-ADM-01…" | Lulus |
+| BB-28-01 | RF-28 / UC-ADM-02 | Daftar & cari | kata kunci | dashboard → Pengguna | daftar & hasil pencarian benar, status Premium tampil | Sesuai. B:premiumAdmin "UC-ADM-02: daftar & pencarian"; E "UC-ADM-02: daftar pengguna menampilkan pengguna Premium", "UC-ADM-02 alt: pencarian" | Lulus |
+| BB-28-02 | RF-28 / RNF-10 | Pengguna biasa membuka rute Admin | token pengguna | GET `/admin/users` | 403, data tidak berubah | 403. B:premiumAdmin "RNF-10: pengguna biasa ditolak", "RNF-10: SETIAP rute /api/v1/admin dicek peran di server (pengguna → 403, tanpa login → 401)" | Lulus |
+| BB-29-01 | RF-29 / UC-ADM-03 | Nonaktifkan akun | `status_akun: nonaktif` | dashboard | login & token lama pengguna ditolak | Sesuai. B:premiumAdmin "UC-ADM-03: nonaktifkan akun → login & token lama ditolak"; E "UC-ADM-03: nonaktifkan akun" | Lulus |
+| BB-29-02 | RF-29 | Admin menonaktifkan / menurunkan diri sendiri | ID diri sendiri | PATCH | 400 | 400. B:premiumAdmin "Admin tidak bisa menonaktifkan / menghapus diri sendiri" | Lulus |
+| BB-29-03 | RF-29 | Admin aktif terakhir diturunkan / dinonaktifkan | 1 Admin aktif | PATCH `peran: pengguna` / `nonaktif` | 409 `LAST_ADMIN`; mengubah nama tetap boleh | Sesuai. B:premiumAdmin "RF-30: Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan (409 LAST_ADMIN)" | Lulus |
+| BB-29-04 | RF-29 | Dua Admin saling menurunkan / menonaktifkan bersamaan | 2 Admin, permintaan paralel | PATCH serentak | satu berhasil, satu `LAST_ADMIN`; tersisa 1 Admin aktif | Sesuai. B:premiumAdmin "saling menurunkan → satu berhasil, satu LAST_ADMIN…", "saling menonaktifkan → satu berhasil, satu LAST_ADMIN" | Lulus |
+| BB-29-05 | RF-29 / RNF-10 | Admin yang baru diturunkan | token lama Admin B | PATCH Admin lain | 403 (peran dibaca dari database) | 403. B:premiumAdmin "RNF-10: peran dibaca dari database, bukan dari token…", "RF-30: Admin yang baru diturunkan tidak bisa lagi menurunkan Admin lain (403)…" | Lulus |
+| BB-30-01 | RF-30 / UC-ADM-04 | Hapus pengguna dengan konfirmasi email benar | ketik email pengguna | dashboard → Hapus | pengguna & riwayat terhapus; transaksi dianonimkan | Sesuai. B:premiumAdmin "UC-ADM-04: hapus pengguna → riwayat terhapus, transaksi tetap tanpa identitas (ADR-13)"; E "UC-ADM-04: hapus pengguna dengan konfirmasi (ketik email)" | Lulus |
+| BB-30-02 | RF-30 | Konfirmasi email kosong / salah | `""`, email lain | Hapus | 400; data tetap; pesan dibacakan, fokus kembali ke kolom | Sesuai. B:premiumAdmin "RF-30: hapus wajib konfirmasi dengan mengetik email pengguna (kosong/salah → 400, data tetap ada)"; E "RF-30: hapus tanpa mengetik email yang benar ditolak; fokus kembali ke kolom, pesan dibacakan" | Lulus |
+| BB-30-03 | RF-30 | Admin terakhir tidak bisa dihapus | 1 Admin aktif | DELETE | 409 `LAST_ADMIN` | 409. B:premiumAdmin "RF-30: Admin aktif terakhir tidak bisa dihapus…"; "saling menghapus → satu berhasil, satu LAST_ADMIN; tersisa tepat 1 Admin aktif" | Lulus |
+| BB-30-04 | RF-30 | Hapus Admin lain selama masih ada Admin aktif | 2 Admin | DELETE Admin kedua | berhasil | Sesuai. B:premiumAdmin "RF-30: Admin lain boleh dihapus selama masih ada Admin aktif" | Lulus |
+| BB-30-05 | RF-30 | Gagal di tengah → semua dibatalkan | langkah terakhir dibuat gagal ("disk penuh") | DELETE | riwayat & transaksi tidak berubah (ROLLBACK) | Sesuai. B:premiumAdmin "RF-30: hapus dalam SATU transaksi — bila langkah terakhir gagal, riwayat & transaksi tidak berubah" | Lulus |
+| BB-30-06 | RF-30 | Admin menghapus diri sendiri | ID diri sendiri | DELETE | 400 | 400. B:premiumAdmin "Admin tidak bisa menonaktifkan / menghapus diri sendiri" | Lulus |
+
+## 4. Kasus uji fitur tambahan (PF-01..PF-13)
+
+Fitur ini tidak ada di SRS v1.1; dicatat di `docs/PERUBAHAN_SRS_SDD.md`.
+
+| ID Uji | PF | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-PF01-01 | PF-01 Pemandu suara | Pertama dipasang | profil Chrome baru | pasang extension | tab sambutan terbuka, fokus di judul, sambutan dibacakan | Sesuai. E "tab sambutan terbuka, fokus di judul, sambutan dibacakan; Tab → kolom Email" | Lulus |
+| BB-PF01-02 | PF-01 | Sapaan saat Chrome dibuka & pengumuman jumlah gambar | sesi masuk; halaman 5 gambar | buka Chrome / halaman | sisa kuota disapa; "Ada 5 gambar" sekali saja | Sesuai. E "Chrome dibuka: sapaan sisa kuota…"; E "halaman dengan gambar → "Ada 5 gambar" diumumkan sekali saja" | Lulus |
+| BB-PF01-03 | PF-01 | Sakelar dimatikan | sapaan & pengumuman mati | buka halaman | tidak ada ucapan | Sesuai. E "sapaan saat Chrome dibuka bisa dimatikan"; E "sakelar pengumuman dimatikan di Pengaturan → tidak ada pengumuman" | Lulus |
+| BB-PF01-04 | PF-01 | Suara pemandu terdengar nyata | Chrome + speaker | pasang & buka Chrome | sambutan terdengar jelas | | [UJI MANUAL] |
+| BB-PF02-01 | PF-02 Baca berurutan | Bawaan mati; persetujuan | Pengaturan | aktifkan: Batal lalu Ya | mati → tanpa permintaan; Batal → tetap mati; Ya → aktif, jumlah 1–10 | Sesuai. E "mode otomatis mati (bawaan) → tidak ada permintaan ke server"; E "Pengaturan "Baca berurutan": persetujuan dibacakan…" | Lulus |
+| BB-PF02-02 | PF-02 | Batas jumlah & urutan | N = 3 | buka halaman | maks. N, satu per satu, yang terlihat dulu | Sesuai. E "mode otomatis hidup → maks. 3 permintaan berurutan…"; E "baca berurutan: maks. N gambar, SATU PER SATU…" | Lulus |
+| BB-PF02-03 | PF-02 | Halaman terlarang (EP tidak valid) | `<input type=password>`, `chrome://`, `file://`, Incognito, domain dikecualikan | buka halaman | tidak jalan | Sesuai. E "halaman dengan <input type="password"> → mode otomatis tidak jalan"; E "baca berurutan TIDAK jalan di chrome://, halaman extension, file://, Incognito, domain dikecualikan" | Lulus |
+| BB-PF02-04 | PF-02 | Kuota tersisa sedikit (BVA) | sisa 2; sisa 4 | buka halaman | sisa 2 → tidak jalan + alasan; sisa 4 → berhenti setelah 2 (sisa 2) | Sesuai. E "kuota tersisa 2 → tidak jalan & alasan dibacakan"; E "kuota tersisa 4 → berhenti setelah 2 gambar (sisa 2)…" | Lulus |
+| BB-PF03-01 | PF-03 Deskripsi ke `alt` | Alt asli bermakna / generik / kosong | tiga gambar | dideskripsikan | bermakna tidak ditimpa; generik digabung; kosong diisi; terbaca di pohon aksesibilitas | Sesuai. E "setelah dideskripsikan: alt asli bermakna tidak ditimpa, alt generik digabung, tanpa alt diisi…" | Lulus |
+| BB-PF04-01 | PF-04 Gemini → BLIP | Gemini 429 / JSON rusak / skema salah | galat Gemini palsu | `/caption` | otomatis pindah ke cadangan, provider tercatat | Sesuai. P "test_429_model_busy_otomatis_ke_cadangan_dan_provider_tercatat", "test_json_rusak_memakai_cadangan", "test_json_tidak_sesuai_skema_memakai_cadangan" | Lulus |
+| BB-PF04-02 | PF-04 | Ditahan filter keamanan (tidak dialihkan) | `MODEL_SAFETY` | `/caption` | galat jelas tanpa cadangan | Sesuai. P "test_diblokir_filter_keamanan_pesan_jelas_tanpa_cadangan" | Lulus |
+| BB-PF04-03 | PF-04 | Cadangan belum siap | BLIP gagal dimuat | `/caption` | galat asli diteruskan, bukan 500; `/health` menyebut alasan | Sesuai. P "test_cadangan_belum_siap_galat_asli_diteruskan", "test_gemini_gagal_blip_gagal_dimuat_respons_jelas_dan_health_menyebut_alasan" | Lulus |
+| BB-PF04-04 | PF-04 | Gemini asli gagal → BLIP asli | kunci Gemini sah, gangguan jaringan | M-01 / uji cadangan | deskripsi BLIP dengan tanda cadangan | | [UJI MANUAL] |
+| BB-PF05-01 | PF-05 Deteksi objek lokal | Logika label & ambang | skor 0,49 / 0,5; label `???` | unit | 0,49 dibuang, 0,5 diambil; label asing tidak disebut | Sesuai. U "PF-05 ambang skor: < 0,5 dibuang, tepat 0,5 diambil…", "PF-05 terjemahan: label tak dikenal…" | Lulus |
+| BB-PF05-02 | PF-05 | AI lambat vs cepat | AI 1,3 dtk; AI < 1 dtk | Enter | lambat → "Kemungkinan berisi: …" dulu; cepat → kilat dilewati | Sesuai. E "PF-05: AI lambat → "Kemungkinan berisi: …" dulu…"; E "PF-05: AI menjawab < 1 detik → deskripsi kilat dilewati" | Lulus |
+| BB-PF05-03 | PF-05 | AI gagal / server mati | `AI_UNAVAILABLE`; backend mati | Enter | "Deskripsi sederhana (tanpa AI)"; kuota & riwayat tidak berubah | Sesuai. E "PF-05: AI gagal → "Deskripsi sederhana (tanpa AI)"…"; E "PF-05: server mati → cadangan dibacakan…" | Lulus |
+| BB-PF05-04 | PF-05 | Detektor asli MediaPipe | model lokal | offscreen | model dimuat sekali lalu dipakai ulang | Sesuai. E "PF-05: MediaPipe lokal berjalan di offscreen; model dimuat sekali lalu dipakai ulang" | Lulus |
+| BB-PF06-01 | PF-06 Teks di gambar (OCR) | Ambang keyakinan & jumlah kata (BVA) | keyakinan 59/60; 2 vs 3 kata; 300 karakter | unit | < 60 dibuang; < 3 kata diam; > 300 dipotong "dan teks lainnya" | Sesuai. U "PF-06: keyakinan < 60 dibuang; kurang dari 3 kata bermakna → tidak dibacakan", "PF-06: maks. 300 karakter…" | Lulus |
+| BB-PF06-02 | PF-06 | Tesseract asli | gambar teks 1 baris, 3 baris, tanpa teks | unit + e2e | terbaca persis atas→bawah; tanpa teks diam; tanpa CDN | Sesuai. U "PF-06: Tesseract.js lokal pada gambar teks buatan kode"; E "PF-06: teks di gambar dibaca lokal (Tesseract ind+eng, tanpa CDN)…" | Lulus |
+| BB-PF07-01 | PF-07 Kode QR | QR URL / teks | `https://example.com/…`; teks | unit + e2e | URL → hanya domain; teks ≤ 100 karakter | Sesuai. U "PF-07: QR berisi URL → hanya nama domain yang dibacakan", "PF-07: QR berisi teks → dibacakan maks. 100 karakter"; E "PF-07: kode QR dibaca lokal…" | Lulus |
+| BB-PF07-02 | PF-07 | QR berbahaya (EP tidak valid) | `javascript:`, `data:`, `file:`, disamarkan | unit + e2e | "Ada kode QR berisi teks."; tanpa tombol buka | Sesuai. U "PF-07: QR berbahaya → "kode QR berisi teks"…"; E "Lapis lokal: QR berbahaya bukan tautan; "Buka" hanya setelah konfirmasi…" | Lulus |
+| BB-PF08-01 | PF-08 Warna dominan | Porsi 15% (BVA), maks. 2 warna | 60/40 biru-putih; 10% merah | unit | "biru dan putih"; 10% tidak disebut | Sesuai. U "PF-08: dua warna (biru 60% + putih 40%)…", "PF-08: warna dengan porsi < 15% tidak disebut; paling banyak 2 warna" | Lulus |
+| BB-PF08-02 | PF-08 | Sakelar warna/tulisan/QR dimatikan | tiga sakelar mati | Enter | bagian itu tidak dibacakan | Sesuai. E "Lapis lokal: "Sebutkan warna", "Baca tulisan di gambar (offline)", "Baca kode QR" (bawaan aktif) dimatikan → tidak dibacakan" | Lulus |
+| BB-PF09-01 | PF-09 Orientasi | Bawaan mati vs dinyalakan | gambar mendatar | Enter | mati → tidak disebut; nyala → "Gambar mendatar." | Sesuai. U "PF-09: orientasi dari rasio lebar-tinggi…"; E "PF-09: "Sebutkan orientasi" (bawaan nonaktif) dinyalakan → "Gambar mendatar." ikut dibacakan" | Lulus |
+| BB-PF10-01 | PF-10 Florence-2 offline | Tanpa izin tidak mengunduh; konfirmasi; urutan cadangan | model belum diunduh | Pengaturan → unduh | tidak ada unduhan tanpa izin; konfirmasi dibacakan; dipakai setelah AI bawaan Chrome | Sesuai. E "PF-10: Florence-2 — tanpa izin tidak mengunduh; konfirmasi dibacakan sebelum unduh; cadangan setelah AI bawaan Chrome"; U "PF-10: paket model memakai revisi yang dipatok…" | Lulus |
+| BB-PF10-02 | PF-10 | Unduh model asli & deskripsi offline | internet lalu offline | unduh, putus internet, Enter | deskripsi Florence-2 dibacakan | | [UJI MANUAL] |
+| BB-PF11-01 | PF-11 AI bawaan Chrome | Tersedia vs tidak tersedia | status tiruan | server gagal → Enter | tersedia → cadangan pertama; tidak → lapis lokal | Sesuai. E "PF-11: AI bawaan Chrome — status di Pengaturan; tersedia → cadangan pertama setelah server gagal; tidak tersedia → lapis lokal"; U "PF-11: jawaban JSON … diurai…" | Lulus |
+| BB-PF11-02 | PF-11 | Gemini Nano sungguhan | Chrome dengan Prompt API & model terunduh | server mati → Enter | deskripsi dari AI bawaan Chrome | | [UJI MANUAL] |
+| BB-PF12-01 | PF-12 Perintah suara | – | – | – | – | Fitur belum diimplementasikan (hanya entri paket model Whisper di `shared/paket-model.js`); tidak ada yang bisa diuji | Belum diuji |
+| BB-PF13-01 | PF-13 Rantai AI cloud | 429 Gemini → OpenRouter → HF | galat HTTP palsu | `/caption` | pindah berurutan; provider berikutnya tidak dipanggil bila sudah berhasil | Sesuai. P "test_429_gemini_lanjut_ke_openrouter_lalu_hf_tidak_dipanggil", "test_429_openrouter_lanjut_ke_hf" | Lulus |
+| BB-PF13-02 | PF-13 | Provider tanpa kunci & semua gagal | kunci kosong; semua 5xx | start / `/caption` | dilewati otomatis; semua gagal → respons jelas bukan 500; kunci tidak tercetak | Sesuai. P "test_provider_tanpa_kunci_dilewati_otomatis", "test_semua_gagal_respons_jelas_bukan_500", "test_load_settings_rantai_dan_kunci_tidak_tercetak" | Lulus |
+
+## 5. Ringkasan
+
+Dihitung dari tabel di atas (bagian 3 dan 4).
+
+| Bagian | Jumlah kasus | Lulus | Gagal | [UJI MANUAL] (belum diuji) | Belum diuji (fitur belum ada) |
+|---|---|---|---|---|---|
+| RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
+| PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
+| **Total** | **150** | **140** | **0** | **9** | **1** |
+
+- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026.
+- 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).
+  Setelah dijalankan, isi kolom Hasil Aktual dan ubah Status menjadi Lulus/Gagal, lalu perbarui tabel ini.
+- 1 kasus (PF-12 perintah suara) tidak dapat diuji karena fiturnya belum dibuat.
+- Tes nilai batas yang sebelumnya belum ada (BVA-01..BVA-10) ditambahkan di `backend/test/batasNilai.test.js` tanpa
+  mengubah kode aplikasi; semuanya lulus pada percobaan pertama setelah perbaikan jalur field di tes itu sendiri
+  (tes awalnya membaca `error.field`, padahal API menaruhnya di `error.details.field`).
+
+Log: `docs/testing/LAMPIRAN/backend-test-coverage.log`, `ai-service-pytest.log`, `extension-unit.log`, `e2e.log`.
