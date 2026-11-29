@@ -18,3 +18,9 @@ Bukti uji manual (screenshot, rekaman) disimpan di `manual/` mengikuti nama berk
 
 Catatan baris "Error: disk penuh (simulasi)" di `backend-test-coverage.log` adalah galat yang **sengaja** dipicu tes
 "RF-30: hapus dalam SATU transaksi…" untuk membuktikan ROLLBACK; tes itu lulus.
+
+## Pemeriksaan akhir (`pemeriksaan-akhir/`, 29 November 2026 sore)
+
+Jalan ulang semua tes setelah SRS/SDD v1.3 dan README akhir: backend 192/192, ai-service 121/121, unit extension 52/52,
+e2e 131/131; ditambah `npm-audit.log`, `pip-audit.log`, `pindai-rahasia.log`, `cek-penanda.log`, `cek-teks-ui.log`.
+Ringkasan dan penjelasan temuan: `docs/CHECKLIST_100.md` bagian 1.

@@ -184,7 +184,7 @@ Sandbox (RF-25). Langkahnya ada di `docs/testing/PANDUAN_UJI_MANUAL.md` dengan k
 | Audit aksesibilitas axe-core (WCAG 2.x A/AA) | 15 audit di 9 tampilan, 0 pelanggaran |
 | Kinerja non-AI (RNF-05, 2 Nov 2026) | p95 ≤ 68 ms (batas 2 dtk) |
 | Kinerja AI (RNF-04, ≤ 5 dtk, 1 Nov 2026) | BLIP p50 2,8 dtk ✅ · Gemini p50 10,2 dtk ❌ (lihat Keterbatasan) |
-| `npm audit` / `pip-audit` / pindai rahasia | lihat `docs/CHECKLIST_100.md` (pemeriksaan akhir) |
+| `npm audit` / `pip-audit` / pindai rahasia (29 Nov 2026) | 0 / `transformers` (risiko diterima) + `tornado` (dev-only) / berkas 0, riwayat 1 nilai palsu tes — rincian `docs/CHECKLIST_100.md` |
 
 | RF | Fitur | Status | File & fungsi utama | Cara uji |
 |---|---|---|---|---|

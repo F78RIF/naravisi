@@ -1,0 +1,50 @@
+Memindai 84 file kode dan 33 file tes.
+
+Kode   Penanda  Tes    Nama · file tes
+RF-01  6x       ya     Registrasi akun · auth.test.js, batasNilai.test.js, run.mjs
+RF-02  6x       ya     Lihat profil · auth.test.js, run.mjs
+RF-03  3x       ya     Ubah profil · auth.test.js, run.mjs
+RF-04  3x       ya     Hapus akun · auth.test.js, run.mjs
+RF-05  10x      ya     Login · auth.test.js, run.mjs
+RF-06  10x      ya     Memindai gambar · run.mjs
+RF-07  6x       ya     Menampilkan gambar terdeteksi · run.mjs
+RF-08  2x       ya     Memilih gambar · run.mjs
+RF-09  23x      ya     Mengirim gambar ke AI · batasNilai.test.js, describeQuotaHistory.test.js, descriptionService.test.js, run.mjs
+RF-10  13x      ya     Menerima & menyimpan deskripsi · describeQuotaHistory.test.js, run.mjs
+RF-11  3x       ya     Menampilkan deskripsi teks · run.mjs
+RF-12  5x       ya     Membacakan deskripsi · run.mjs
+RF-13  2x       ya     Menyimpan riwayat · describeQuotaHistory.test.js
+RF-14  6x       ya     Daftar riwayat · batasNilai.test.js, describeQuotaHistory.test.js, run.mjs
+RF-15  5x       ya     Detail riwayat · describeQuotaHistory.test.js, run.mjs
+RF-16  6x       ya     Hapus riwayat · describeQuotaHistory.test.js, run.mjs
+RF-17  6x       ya     Halaman pengaturan · settingsReports.test.js, run.mjs
+RF-18  9x       ya     Ubah bahasa & pintasan · settingsReports.test.js, run.mjs
+RF-19  6x       ya     Ubah kecepatan, nada & suara · batasNilai.test.js, settingsReports.test.js
+RF-20  8x       ya     Melaporkan deskripsi · settingsReports.test.js, run.mjs
+RF-21  5x       ya     Admin: daftar laporan · premiumAdmin.test.js, settingsReports.test.js, run.mjs
+RF-22  5x       ya     Admin: ubah status laporan · premiumAdmin.test.js, settingsReports.test.js, run.mjs
+RF-23  6x       ya     Daftar paket Premium · premiumAdmin.test.js, run.mjs
+RF-24  3x       ya     Memilih paket · premiumAdmin.test.js, run.mjs
+RF-25  20x      ya     Pembayaran & aktivasi Premium · premiumAdmin.test.js
+RF-26  12x      ya     Status & masa aktif langganan · premiumAdmin.test.js, run.mjs
+RF-27  5x       ya     Admin: tambah pengguna · premiumAdmin.test.js, run.mjs
+RF-28  7x       ya     Admin: daftar pengguna · premiumAdmin.test.js, run.mjs
+RF-29  6x       ya     Admin: ubah pengguna · premiumAdmin.test.js, run.mjs
+RF-30  5x       ya     Admin: hapus pengguna · premiumAdmin.test.js, run.mjs
+PF-01  8x       ya     Pemandu suara · run.mjs
+PF-02  11x      ya     Baca berurutan · run.mjs
+PF-03  1x       ya     Deskripsi ke alt gambar · run.mjs
+PF-04  10x      ya     Cadangan AI Gemini → BLIP · describeQuotaHistory.test.js, test_chain.py, test_gemini.py, test_whitebox.py, run.mjs
+PF-05  25x      ya     Deteksi objek lokal · run.mjs, deteksi.test.mjs, lapis-lokal.test.mjs
+PF-06  17x      ya     Teks di gambar (OCR) · run.mjs, lapis-lokal.test.mjs, ocr.test.mjs, whitebox-urutan.test.mjs
+PF-07  19x      ya     Kode QR & barcode · run.mjs, lapis-lokal.test.mjs, qr.test.mjs
+PF-08  10x      ya     Warna dominan · run.mjs, lapis-lokal.test.mjs, warna.test.mjs
+PF-09  5x       ya     Orientasi · run.mjs, lapis-lokal.test.mjs
+PF-10  14x      ya     Florence-2 offline · run.mjs, deskripsi-ai.test.mjs
+PF-11  11x      ya     Chrome Built-in AI · run.mjs, deskripsi-ai.test.mjs
+PF-12  1x       -      Perintah suara · -
+PF-13  12x      ya     Cadangan AI cloud gratis · test_chain.py, test_whitebox.py
+
+RNF yang diberi penanda: RNF-02 (2x), RNF-03 (2x), RNF-06 (5x), RNF-07 (1x), RNF-08 (2x), RNF-09 (10x), RNF-10 (3x), RNF-12 (5x), RNF-13 (2x)
+
+OK: 30/30 RF punya penanda di kode dan tes otomatis; semua penanda berformat benar.
