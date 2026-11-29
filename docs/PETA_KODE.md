@@ -54,7 +54,7 @@ naravisi/
 │   └── tests/              tes otomatis ai-service (pytest)
 ├── e2e/                  uji ujung ke ujung dengan Chromium sungguhan (Playwright): run.mjs; unit/ = tes unit extension (PF-05)
 ├── docs/                 dokumentasi: ALUR, API, PENGUJIAN, KEPUTUSAN, SRS/SDD, peta kode ini
-├── deploy/               online: CLOUDFLARE_TUNNEL.md (laptop), ORACLE_FREE.md + docker-compose.prod.yml (server), nginx/, docker/, oracle/
+├── deploy/               online: CLOUDFLARE_TUNNEL.md (laptop), README.md + docker-compose.prod.yml (server), nginx/, docker/, scripts/, oracle/
 ├── scripts/              run-all-tests.ps1, start-demo.ps1, start-online.ps1, cek-penanda.js, paket_extension.py, pindai_rahasia.py,
 │                         salin-vendor.mjs (`npm run vendor`: isi extension/vendor dari e2e/node_modules, ADR-28) →
 │                         salin-mediapipe.mjs (MediaPipe + periksa model, PF-05) + salin-lapis-lokal.mjs (jsQR, Tesseract, Transformers.js)

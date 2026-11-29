@@ -463,9 +463,13 @@ extension, dan batasannya: `deploy/CLOUDFLARE_TUNNEL.md`.
 ### 8. Server tetap gratis (Oracle Cloud Always Free)
 
 Alamat tetap `https://<nama>.duckdns.org`, menyala 24 jam tanpa laptop: VM ARM64 Ubuntu + Docker Compose
-(`deploy/docker-compose.prod.yml`: nginx HTTPS Let's Encrypt → backend → ai-service, MySQL; hanya port 80/443 terbuka;
-cadangan MySQL harian; restart otomatis; healthcheck). Langkah demi langkah dan peringatan agar tetap di batas
-"Always Free": `deploy/ORACLE_FREE.md`.
+(`deploy/docker-compose.prod.yml`: nginx HTTPS Let's Encrypt + header keamanan + rate limit → backend → ai-service,
+MySQL di jaringan internal; hanya port 80/443 terbuka; batas memori; restart otomatis; healthcheck; migrasi skema
+berversi). Semua variabel di satu berkas `.env.production` (contoh: `.env.production.example`). Server: ufw/iptables,
+fail2ban, swap, cron DuckDNS & cadangan MySQL harian (`deploy/scripts/`). Extension dirilis sebagai ZIP ber-ID tetap
+(`npm run build:extension -- --api https://<domain> --key <kunci di luar repo>`, `docs/PASANG_EXTENSION.md`), halaman
+publik di GitHub Pages (`site/`, `docs/GITHUB_PAGES.md`). Langkah demi langkah + peringatan "Always Free":
+**`deploy/README.md`**; daftar centang: `docs/CHECKLIST_DEPLOY.md`.
 
 ## Aturan bisnis (ringkas)
 

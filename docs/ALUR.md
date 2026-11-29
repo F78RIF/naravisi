@@ -1092,7 +1092,7 @@ yang mendengarkan di antarmuka publik VM.
 | `.gitattributes` | `*.sh`, template nginx, Dockerfile tetap LF walau di-clone di Windows |
 
 Docker tidak tersedia di laptop pengembangan, jadi build image dan jalannya compose **belum diuji di sini**. Uji di VM
-mengikuti `deploy/ORACLE_FREE.md` langkah 7–9.
+mengikuti `deploy/README.md` langkah 6–8 (panduan lama `ORACLE_FREE.md` digantikan 29 November 2026).
 
 ---
 
