@@ -1,9 +1,18 @@
 # NaraVisi · deploy/nginx/https.conf.template — HTTPS dengan sertifikat Let's Encrypt (RNF-07).
 # ${DOMAIN} diisi start-nginx.sh. Semua permintaan diteruskan ke backend:3000 (jaringan internal Docker).
 
+# Pembatas laju per alamat IP (berkas ini di-include di konteks http nginx).
+#   /api/v1/auth/*         : 10 permintaan/menit (+10 sekaligus) — menahan tebakan kata sandi (backend juga mengunci 15 menit)
+#   /api/v1/descriptions   : 30 permintaan/menit (+10 sekaligus) — melindungi layanan AI & kuota Gemini
+limit_req_zone $binary_remote_addr zone=nv_auth:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=nv_ai:10m rate=30r/m;
+limit_req_status 429;
+limit_req_log_level warn;
+
 server {
     listen 80;
     server_name ${DOMAIN};
+    server_tokens off;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -24,28 +33,56 @@ server {
     listen 443 ssl;
     http2 on;
     server_name ${DOMAIN};
+    server_tokens off;
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 1d;
+    ssl_session_tickets off;
 
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    server_tokens off;
+    # Gambar maks. 5 MB (MAX_IMAGE_BYTES) dikirim sebagai base64 ≈ 6,7 MB JSON; backend menolak yang lebih besar (413).
+    client_max_body_size 8m;
 
-    # Gambar base64 maks. 5 MB (MAX_IMAGE_BYTES) ≈ 6,7 MB JSON; backend tetap menolak yang lebih besar (413).
-    client_max_body_size 10m;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    # Backend menunggu AI maks. 25 dtk (AI_TIMEOUT_MS); beri ruang.
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
 
-    location / {
+    location /api/v1/auth/ {
+        limit_req zone=nv_auth burst=10 nodelay;
+        include /etc/naravisi-nginx/security-headers.conf;
+        add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
         proxy_pass http://backend:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        # Backend menunggu AI maks. 25 dtk (AI_TIMEOUT_MS); beri ruang.
-        proxy_read_timeout 60s;
-        proxy_send_timeout 60s;
+    }
+
+    location = /api/v1/descriptions {
+        limit_req zone=nv_ai burst=10 nodelay;
+        include /etc/naravisi-nginx/security-headers.conf;
+        add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+        proxy_pass http://backend:3000;
+    }
+
+    # API JSON lain (termasuk webhook Midtrans /api/v1/payments/notification).
+    location /api/ {
+        include /etc/naravisi-nginx/security-headers.conf;
+        add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+        proxy_pass http://backend:3000;
+    }
+
+    # Halaman HTML (Dashboard Admin /admin/, halaman selesai bayar). CSP sama dengan backend HTML_SECURITY_HEADERS
+    # (backend/src/http/routes.js); salinan backend disembunyikan agar header tidak ganda.
+    location / {
+        include /etc/naravisi-nginx/security-headers.conf;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Frame-Options;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" always;
+        proxy_pass http://backend:3000;
     }
 }

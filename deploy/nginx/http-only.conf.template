@@ -16,6 +16,6 @@ server {
 
     location / {
         default_type text/plain;
-        return 503 "NaraVisi: sertifikat HTTPS belum dibuat. Lihat deploy/ORACLE_FREE.md bagian 9.\n";
+        return 503 "NaraVisi: sertifikat HTTPS belum dibuat. Jalankan deploy/scripts/certbot-init.sh (deploy/README.md langkah 7).\n";
     }
 }

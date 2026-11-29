@@ -82,7 +82,7 @@ for path in list((ROOT / 'deploy').rglob('*')) + [ROOT / '.env.production.exampl
         cek(not pola.search(path.read_text(encoding='utf-8', errors='ignore')), f'{path.relative_to(ROOT).as_posix()}: berisi pola rahasia')
 
 # 5. nginx
-nginx = (ROOT / 'deploy/nginx/https.conf.template').read_text(encoding='utf-8')
+nginx = (ROOT / 'deploy/nginx/https.conf.template').read_text(encoding='utf-8') + (ROOT / 'deploy/nginx/security-headers.conf').read_text(encoding='utf-8')
 for kata in ('Strict-Transport-Security', 'Content-Security-Policy', 'X-Content-Type-Options', 'Referrer-Policy',
              'client_max_body_size', 'limit_req_zone', 'location /api/v1/auth/', 'location = /api/v1/descriptions'):
     cek(kata in nginx, f'nginx https.conf.template belum memuat {kata}')

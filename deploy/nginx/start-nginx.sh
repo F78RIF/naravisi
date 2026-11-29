@@ -5,7 +5,7 @@
 # Terkait  : http-only.conf.template, https.conf.template, deploy/docker-compose.prod.yml (layanan nginx & certbot)
 set -eu
 
-: "${DOMAIN:?DOMAIN kosong - isi di deploy/.env}"
+: "${DOMAIN:?DOMAIN kosong - isi di .env.production}"
 DIR=/etc/naravisi-nginx
 CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
 
@@ -14,7 +14,7 @@ if [ -f "$CERT" ]; then
   echo "NaraVisi: sertifikat ditemukan, HTTPS aktif untuk ${DOMAIN}."
 else
   TEMPLATE="$DIR/http-only.conf.template"
-  echo "NaraVisi: sertifikat BELUM ada. Hanya HTTP (untuk verifikasi Let's Encrypt). Lihat ORACLE_FREE.md bagian 9."
+  echo "NaraVisi: sertifikat BELUM ada. Hanya HTTP (untuk verifikasi Let's Encrypt). Jalankan deploy/scripts/certbot-init.sh."
 fi
 
 # Hanya ${DOMAIN} yang diganti; variabel nginx seperti $host tetap utuh.
