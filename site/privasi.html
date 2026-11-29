@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Kebijakan Privasi — NaraVisi</title>
+  <meta name="description" content="Kebijakan privasi NaraVisi: data yang diproses, pihak ketiga, riwayat, dan hapus akun.">
+  <link rel="icon" href="ikon.png">
+  <link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+  <a class="lewati" href="#isi">Lewati ke isi utama</a>
+  <header class="situs">
+    <div class="wadah kepala">
+      <a class="merek" href="index.html"><img src="ikon.png" alt="" width="40" height="40">NaraVisi</a>
+      <nav aria-label="Menu utama">
+        <ul>
+        <li><a href="index.html">Beranda</a></li>
+        <li><a href="cara-pakai.html">Cara pakai</a></li>
+        <li><a href="harga.html">Harga</a></li>
+        <li><a href="privasi.html" aria-current="page">Privasi</a></li>
+        <li><a href="syarat.html">Syarat & Ketentuan</a></li>
+        <li><a href="kontak.html">Kontak</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="isi" class="wadah" tabindex="-1">
+    <h1>Kebijakan Privasi</h1>
+    <p>Berlaku untuk extension NaraVisi 1.1.0 dan servernya. Ringkas: gambar hanya dikirim ke server bila Anda memilihnya,
+      file gambar tidak pernah disimpan, dan Anda bisa menghapus riwayat maupun akun kapan saja.</p>
+
+    <h2>1. Diproses di perangkat Anda (tidak dikirim ke mana pun)</h2>
+    <p>Deteksi benda, warna dominan, orientasi, tulisan di gambar (OCR), dan kode QR berjalan di dalam extension di
+      komputer Anda. Gambar tidak dikirim ke server NaraVisi, Google, atau pihak lain untuk fitur ini. Pustaka dan
+      modelnya sudah ada di dalam extension. Hasilnya hanya dibacakan, tidak disimpan dan tidak masuk Riwayat.</p>
+    <p>Cadangan offline: <strong>AI bawaan Chrome</strong> (bila tersedia di Chrome Anda) dan <strong>Florence-2</strong>
+      juga berjalan di perangkat. Model Florence-2 (sekitar 384 MB) hanya diunduh dari huggingface.co setelah Anda
+      menyetujuinya, dan bisa dihapus di Pengaturan.</p>
+
+    <h2>2. Dikirim ke server NaraVisi</h2>
+    <ul>
+      <li><strong>Gambar yang Anda pilih</strong> (tekan <kbd>Enter</kbd>, atau Baca berurutan bila Anda menyalakannya) untuk dideskripsikan. Server <strong>tidak menyimpan file gambar</strong>.</li>
+      <li><strong>Akun</strong>: nama, email, kata sandi dalam bentuk hash (tidak bisa dibaca kembali), pengaturan suara, kuota harian, dan laporan deskripsi yang Anda kirim.</li>
+      <li><strong>Riwayat</strong>: teks deskripsi, alamat halaman, dan alamat gambar. Akun Gratis melihat 7 hari terakhir; data yang lebih lama disembunyikan (belum dihapus) sampai Anda menghapusnya.</li>
+      <li><strong>Pembayaran</strong>: nomor pesanan, paket, dan status. Data kartu/e-wallet ditangani Midtrans, tidak pernah melewati server NaraVisi.</li>
+    </ul>
+
+    <h2>3. Penyedia AI dan pihak ketiga</h2>
+    <ul>
+      <li><strong>Google Gemini</strong> (penyedia utama): gambar yang Anda pilih diteruskan server ke Google untuk dideskripsikan. Pada tingkat gratis Google AI Studio, data tersebut <strong>dapat dipakai Google untuk meningkatkan produknya</strong>.</li>
+      <li><strong>Penyedia cadangan</strong>: bila Gemini gagal (mis. kuota habis), gambar yang sama dapat dikirim ke <strong>OpenRouter</strong> atau <strong>Hugging Face Inference Providers</strong> beserta penyedia model di belakangnya, hanya bila pengelola server mengaktifkannya. Ketentuan data masing-masing penyedia berlaku.</li>
+      <li><strong>BLIP</strong>: cadangan terakhir yang berjalan di server NaraVisi sendiri.</li>
+      <li><strong>Midtrans</strong> (mode Sandbox): hanya untuk pembayaran Premium.</li>
+    </ul>
+
+    <h2>4. Mikrofon</h2>
+    <p>NaraVisi <strong>tidak memakai mikrofon</strong> dan tidak meminta izin mikrofon. Fitur perintah suara masih
+      direncanakan; bila kelak ditambahkan, mikrofon hanya aktif setelah Anda mengizinkannya dan suara diproses di
+      perangkat Anda.</p>
+
+    <h2>5. Izin extension</h2>
+    <table>
+      <thead><tr><th scope="col">Izin</th><th scope="col">Untuk apa</th></tr></thead>
+      <tbody>
+        <tr><td>Membaca data di semua situs</td><td>Mengambil gambar dari halaman yang sedang Anda baca (gambar sering berada di situs/CDN lain), mengumumkan jumlah gambar, dan Baca berurutan. Isi halaman tidak dikirim ke server.</td></tr>
+        <tr><td>Penyimpanan</td><td>Sesi masuk dan pengaturan, tidak bisa dibaca situs web.</td></tr>
+        <tr><td>Suara (tts)</td><td>Pemandu suara.</td></tr>
+        <tr><td>Dokumen tersembunyi (offscreen)</td><td>Fitur di perangkat: benda, warna, tulisan, kode QR, AI offline.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>6. Hak Anda</h2>
+    <ul>
+      <li><strong>Hapus riwayat</strong>: satu per satu atau semuanya, dari halaman Riwayat.</li>
+      <li><strong>Hapus akun</strong>: di halaman Profil, ketik HAPUS dan kata sandi. Akun, riwayat, laporan, pengaturan, dan kuota dihapus permanen; catatan transaksi disimpan tanpa identitas sebagai bukti pembayaran.</li>
+      <li><strong>Matikan fitur</strong>: Baca berurutan, pemandu suara, dan setiap fitur di perangkat bisa dimatikan di Pengaturan.</li>
+    </ul>
+    <p>Pertanyaan tentang privasi: lihat halaman <a href="kontak.html">Kontak</a>.</p>
+
+  </main>
+  <footer class="situs">
+    <div class="wadah">
+      <ul>
+        <li><a href="privasi.html">Kebijakan Privasi</a></li>
+        <li><a href="syarat.html">Syarat &amp; Ketentuan</a></li>
+        <li><a href="https://github.com/F78RIF/naravisi">Kode sumber (GitHub)</a></li>
+        <li><a href="https://github.com/F78RIF/naravisi/releases/latest">Unduh extension</a></li>
+      </ul>
+      <p>NaraVisi — proyek mata kuliah IPPL. Pembayaran Premium masih <strong>mode uji Midtrans Sandbox</strong>: tidak ada uang sungguhan yang ditagih.</p>
+    </div>
+  </footer>
+</body>
+</html>

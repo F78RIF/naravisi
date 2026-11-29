@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Cara pakai — NaraVisi</title>
+  <meta name="description" content="Cara memasang NaraVisi dari ZIP dan memakainya dengan Alt+Shift+K.">
+  <link rel="icon" href="ikon.png">
+  <link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+  <a class="lewati" href="#isi">Lewati ke isi utama</a>
+  <header class="situs">
+    <div class="wadah kepala">
+      <a class="merek" href="index.html"><img src="ikon.png" alt="" width="40" height="40">NaraVisi</a>
+      <nav aria-label="Menu utama">
+        <ul>
+        <li><a href="index.html">Beranda</a></li>
+        <li><a href="cara-pakai.html" aria-current="page">Cara pakai</a></li>
+        <li><a href="harga.html">Harga</a></li>
+        <li><a href="privasi.html">Privasi</a></li>
+        <li><a href="syarat.html">Syarat & Ketentuan</a></li>
+        <li><a href="kontak.html">Kontak</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="isi" class="wadah" tabindex="-1">
+    <h1>Cara pakai NaraVisi</h1>
+
+    <h2>1. Memasang dari ZIP</h2>
+    <ol>
+      <li>Unduh <code>naravisi-extension-&lt;versi&gt;.zip</code> dari <a href="https://github.com/F78RIF/naravisi/releases/latest">halaman rilis terbaru</a> (bagian <em>Assets</em>).</li>
+      <li>Ekstrak ZIP (pilih berkas, tekan <kbd>Shift</kbd>+<kbd>F10</kbd>, pilih <em>Extract All</em>). Simpan foldernya di tempat tetap, misalnya <code>Dokumen\NaraVisi</code>, dan jangan dihapus.</li>
+      <li>Di Chrome tekan <kbd>Ctrl</kbd>+<kbd>L</kbd>, ketik <code>chrome://extensions</code>, tekan <kbd>Enter</kbd>.</li>
+      <li>Nyalakan <em>Developer mode</em> (tekan <kbd>Tab</kbd> sampai tombolnya terbaca, lalu <kbd>Spasi</kbd>).</li>
+      <li>Pilih <em>Load unpacked</em>, lalu pilih folder hasil ekstrak (yang berisi <code>manifest.json</code>).</li>
+      <li>Tab sambutan terbuka dan dibacakan. Tekan <kbd>Tab</kbd> untuk <em>Daftar</em> atau <em>Masuk</em>.</li>
+    </ol>
+
+    <h2>2. Mendengarkan gambar</h2>
+    <table>
+      <caption class="lewati-visual">Pintasan keyboard NaraVisi</caption>
+      <thead><tr><th scope="col">Tombol</th><th scope="col">Fungsi</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>Pindai gambar di halaman dan buka Panel NaraVisi</td></tr>
+        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Pilih gambar (urutan sama dengan urutan baca pembaca layar)</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Dengarkan deskripsi gambar terpilih</td></tr>
+        <tr><td><kbd>Spasi</kbd> · <kbd>R</kbd> · <kbd>S</kbd></td><td>Jeda/lanjut · ulang · berhenti</td></tr>
+        <tr><td><kbd>L</kbd></td><td>Laporkan deskripsi yang keliru</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Tutup panel, fokus kembali ke halaman</td></tr>
+        <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>Buka menu NaraVisi: Profil, Riwayat, Pengaturan, Premium</td></tr>
+      </tbody>
+    </table>
+    <p>Bila <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> tidak bereaksi, buka <code>chrome://extensions/shortcuts</code> dan atur ulang pintasan NaraVisi.</p>
+
+    <h2>3. Pengaturan yang berguna</h2>
+    <ul>
+      <li><strong>Kecepatan suara</strong> untuk semua akun; nada dan jenis suara untuk Premium.</li>
+      <li><strong>Baca berurutan</strong> (bawaan mati): mendeskripsikan beberapa gambar satu per satu. Dinyalakan hanya setelah persetujuan yang dibacakan, karena memakai kuota dan mengirim gambar ke server.</li>
+      <li><strong>Deskripsi kilat, warna, tulisan, kode QR</strong>: dibaca di perangkat Anda tanpa memakai kuota; masing-masing bisa dimatikan.</li>
+    </ul>
+
+  </main>
+  <footer class="situs">
+    <div class="wadah">
+      <ul>
+        <li><a href="privasi.html">Kebijakan Privasi</a></li>
+        <li><a href="syarat.html">Syarat &amp; Ketentuan</a></li>
+        <li><a href="https://github.com/F78RIF/naravisi">Kode sumber (GitHub)</a></li>
+        <li><a href="https://github.com/F78RIF/naravisi/releases/latest">Unduh extension</a></li>
+      </ul>
+      <p>NaraVisi — proyek mata kuliah IPPL. Pembayaran Premium masih <strong>mode uji Midtrans Sandbox</strong>: tidak ada uang sungguhan yang ditagih.</p>
+    </div>
+  </footer>
+</body>
+</html>
