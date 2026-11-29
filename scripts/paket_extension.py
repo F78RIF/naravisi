@@ -1,25 +1,49 @@
-"""Membuat paket ZIP extension NaraVisi untuk dipasang / diunggah ke Chrome Web Store.
+"""Membuat paket ZIP extension NaraVisi untuk dipasang / dirilis di GitHub Releases / diunggah ke Chrome Web Store.
 
-Hasil: dist/naravisi-extension-<versi manifest>.zip
-- manifest.json berada di akar ZIP (syarat Chrome Web Store),
-- jalur memakai garis miring "/" (Compress-Archive bawaan Windows PowerShell 5.1 memakai "\\" yang ditolak),
-- hanya berkas yang dipakai extension; berkas sumber ikon (*.svg di icons/ selain yang dirujuk) tetap ikut karena kecil.
-Setelah dibuat, isi ZIP diperiksa: setiap berkas yang dirujuk manifest harus ada.
+Hasil: dist/naravisi-extension-<versi>.zip  (+ dist/RILIS-<versi>.md berisi SHA-256, ID, dan alamat API)
+- manifest.json berada di akar ZIP (syarat Chrome Web Store); jalur memakai "/" (bukan "\\").
+- Hanya berkas yang dipakai extension: sumber ikon SVG, berkas tes/contoh/dokumen internal tidak ikut.
+  Lisensi pihak ketiga (vendor/**/LICENSE*, fonts/OFL.txt) tetap ikut.
+- Isi ZIP diperiksa: setiap berkas yang dirujuk manifest harus ada.
 
-Pemakaian (dari folder repo):  npm run build:extension   (= npm run vendor + skrip ini)
-                               python -I scripts/paket_extension.py   (bila extension/vendor sudah diisi)
+Opsi untuk server production:
+  --api https://<domain>   alamat server; ditulis sebagai alamat API bawaan (…/api/v1) di shared/config.js.
+                           Wajib https:// (kecuali http://localhost / 127.0.0.1 untuk uji lokal).
+  --key <berkas.pem>       kunci extension (dibuat scripts/kunci-extension.mjs, disimpan DI LUAR repo) → field "key"
+                           di manifest sehingga ID extension tetap; ID dicetak untuk ALLOWED_ORIGINS.
+                           Bisa juga lewat variabel NARAVISI_EXTENSION_KEY.
+  --tanpa-florence         (opsional) tanpa pustaka Transformers.js (PF-10 dimatikan; ZIP ±20 MB lebih kecil).
+
+Izin host tetap "<all_urls>": dibutuhkan untuk mengunduh byte gambar dari situs/CDN mana pun (RF-09) dan menyuntik
+pengumuman jumlah gambar & Baca berurutan saat halaman dibuka (PF-01, PF-02). Alamat API dan huggingface.co (unduhan
+bobot Florence-2 atas izin pengguna, PF-10) sudah tercakup.
+
+Pemakaian (dari folder repo):
+  npm run build:extension                                                    # pengembangan (localhost)
+  npm run build:extension -- --api https://naravisi-saya.duckdns.org --key "%USERPROFILE%\\naravisi-rahasia\\naravisi-extension.pem"
+  python -I scripts/paket_extension.py --api https://… --key …              # bila extension/vendor sudah diisi
 """
+import argparse
 import hashlib
 import json
+import os
 import pathlib
+import re
+import subprocess
 import sys
 import zipfile
+from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXT = ROOT / "extension"
 DIST = ROOT / "dist"
-SKIP_NAMES = {".DS_Store", "Thumbs.db"}
-SKIP_SUFFIXES = {".map", ".tmp"}
+SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
+SKIP_SUFFIXES = {".map", ".tmp", ".md", ".ts"}
+# Lisensi tetap ikut walau berakhiran .md/.txt.
+KEEP_PATTERN = re.compile(r"(^|/)(LICEN[CS]E[^/]*|OFL\.txt|NOTICE[^/]*)$", re.I)
+# Berkas sumber / internal yang tidak dipakai saat extension berjalan.
+SKIP_PATTERN = re.compile(r"^icons/.*\.svg$|(^|/)(test|tests|__tests__|contoh|examples?)(/|$)|\.test\.[cm]?js$", re.I)
 # Pustaka yang tidak masuk git; disalin dari e2e/node_modules dengan `npm run vendor` (scripts/salin-vendor.mjs).
 VENDOR_WAJIB = [
     "vendor/mediapipe/vision_bundle.mjs",
@@ -30,6 +54,7 @@ VENDOR_WAJIB = [
     "vendor/transformers/transformers.min.js",
     "vendor/transformers/ort-wasm-simd-threaded.asyncify.wasm",
 ]
+API_DEFAULT = "apiBase: 'http://localhost:3000/api/v1',"
 
 
 def referenced_files(manifest):
@@ -41,23 +66,80 @@ def referenced_files(manifest):
     return refs
 
 
-def main():
+def api_base(raw):
+    """https://domain[/] → https://domain/api/v1 ; menolak http:// kecuali localhost."""
+    url = raw.strip().rstrip("/")
+    u = urlparse(url)
+    lokal = u.hostname in ("localhost", "127.0.0.1")
+    if u.scheme != "https" and not (u.scheme == "http" and lokal):
+        raise SystemExit(f"GAGAL: --api harus diawali https:// (didapat {raw!r}).")
+    if not u.hostname or u.query or u.fragment:
+        raise SystemExit(f"GAGAL: --api tidak valid: {raw!r}. Contoh: --api https://naravisi-saya.duckdns.org")
+    return url if url.endswith("/api/v1") else f"{url}/api/v1"
+
+
+def kunci_info(path):
+    """Panggil scripts/kunci-extension.mjs → {"key": base64 publik, "id": ID}. Kunci privat tidak pernah dibaca Python."""
+    hasil = subprocess.run(["node", str(ROOT / "scripts" / "kunci-extension.mjs"), "json", "--key", path],
+                           capture_output=True, text=True, check=False)
+    if hasil.returncode != 0:
+        raise SystemExit(f"GAGAL membaca kunci extension: {hasil.stderr.strip()}")
+    return json.loads(hasil.stdout)
+
+
+def pilih_berkas(tanpa_florence):
+    for p in sorted(EXT.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(EXT).as_posix()
+        if p.name in SKIP_NAMES:
+            continue
+        if KEEP_PATTERN.search(rel):
+            yield p, rel
+            continue
+        if p.suffix in SKIP_SUFFIXES or SKIP_PATTERN.search(rel):
+            continue
+        if tanpa_florence and rel.startswith("vendor/transformers/"):
+            continue
+        yield p, rel
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Membuat ZIP extension NaraVisi.")
+    ap.add_argument("--api", help="alamat server production, mis. https://naravisi-saya.duckdns.org")
+    ap.add_argument("--key", default=os.environ.get("NARAVISI_EXTENSION_KEY"), help="berkas kunci extension (.pem) di luar repo")
+    ap.add_argument("--tanpa-florence", action="store_true", help="tanpa Transformers.js (PF-10 tidak tersedia)")
+    a = ap.parse_args(argv)
+
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
-    kurang = [v for v in VENDOR_WAJIB if not (EXT / v).is_file()]
+    vendor = [v for v in VENDOR_WAJIB if not (a.tanpa_florence and v.startswith("vendor/transformers/"))]
+    kurang = [v for v in vendor if not (EXT / v).is_file()]
     if kurang:
         print(f"GAGAL: pustaka vendor belum disalin ({', '.join(kurang)}). Jalankan: npm install && npm run vendor")
         return 1
+
+    info = kunci_info(a.key) if a.key else None
+    if info:
+        manifest["key"] = info["key"]
+    base = api_base(a.api) if a.api else None
+    config_js = (EXT / "shared" / "config.js").read_text(encoding="utf-8")
+    if base:
+        if config_js.count(API_DEFAULT) != 1:
+            print("GAGAL: alamat API bawaan di extension/shared/config.js tidak ditemukan tepat satu kali.")
+            return 1
+        config_js = config_js.replace(API_DEFAULT, f"apiBase: '{base}',")
+
     version = manifest["version"]
     DIST.mkdir(exist_ok=True)
     out = DIST / f"naravisi-extension-{version}.zip"
-
-    files = sorted(
-        p for p in EXT.rglob("*")
-        if p.is_file() and p.name not in SKIP_NAMES and p.suffix not in SKIP_SUFFIXES
-    )
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for p in files:
-            zf.write(p, p.relative_to(EXT).as_posix())
+        for p, rel in pilih_berkas(a.tanpa_florence):
+            if rel == "manifest.json":
+                zf.writestr(rel, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+            elif rel == "shared/config.js":
+                zf.writestr(rel, config_js)
+            else:
+                zf.write(p, rel)
 
     with zipfile.ZipFile(out) as zf:
         names = set(zf.namelist())
@@ -67,13 +149,39 @@ def main():
             print(f"GAGAL: manifest di akar={('manifest.json' in names)}, jalur '\\'={bad}, hilang={missing}")
             return 1
         packed = json.loads(zf.read("manifest.json"))
+        packed_api = re.search(r"apiBase: '([^']+)'", zf.read("shared/config.js").decode("utf-8")).group(1)
+        terlarang = sorted(n for n in names if n.endswith(".pem") or n.endswith(".key") or ".env" in n)
+        if terlarang:
+            print(f"GAGAL: berkas rahasia ikut terbungkus: {terlarang}")
+            return 1
 
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    ukuran = out.stat().st_size / 1024 / 1024
     print(f"Paket   : {out.relative_to(ROOT).as_posix()}")
     print(f"Versi   : {packed['version']}")
+    print(f"API     : {packed_api}")
     print(f"Berkas  : {len(names)}")
-    print(f"Ukuran  : {out.stat().st_size / 1024:.1f} KB")
+    print(f"Ukuran  : {ukuran:.1f} MB")
     print(f"SHA-256 : {digest}")
+    if info:
+        print(f"ID      : {info['id']}")
+        print(f"Isi di server (.env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}")
+    else:
+        print("ID      : (tanpa --key: ID berbeda di tiap komputer; untuk rilis production pakai --key)")
+
+    if base or info:
+        tag = f"v{version}"
+        rilis = DIST / f"RILIS-{version}.md"
+        rilis.write_text(
+            f"# NaraVisi {version}\n\n"
+            f"Dibuat: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}\n\n"
+            f"| | |\n|---|---|\n| Berkas | `{out.name}` |\n| Ukuran | {ukuran:.1f} MB |\n| SHA-256 | `{digest}` |\n"
+            f"| Server API | {packed_api} |\n| ID extension | {info['id'] if info else '-'} |\n\n"
+            "Cara memasang: docs/PASANG_EXTENSION.md. Pembayaran Premium masih **Midtrans Sandbox** (tanpa uang sungguhan).\n",
+            encoding="utf-8")
+        print(f"Catatan : {rilis.relative_to(ROOT).as_posix()}")
+        print("Unggah ke GitHub Releases (dijalankan SENDIRI, butuh GitHub CLI `gh` yang sudah login):")
+        print(f'  gh release create {tag} "{out.relative_to(ROOT).as_posix()}" --title "NaraVisi {version}" --notes-file "{rilis.relative_to(ROOT).as_posix()}"')
     return 0
 
 

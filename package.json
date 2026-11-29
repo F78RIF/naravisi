@@ -6,6 +6,8 @@
     "postinstall": "npm --prefix e2e install",
     "vendor": "node scripts/salin-vendor.mjs",
     "build:extension": "npm run vendor && python -I scripts/paket_extension.py",
-    "test:e2e": "npm --prefix e2e test"
+    "test:e2e": "npm --prefix e2e test",
+    "extension:kunci": "node scripts/kunci-extension.mjs buat --out",
+    "extension:id": "node scripts/kunci-extension.mjs id --key"
   }
 }
