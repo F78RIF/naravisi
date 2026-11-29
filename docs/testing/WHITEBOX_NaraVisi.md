@@ -1,0 +1,1469 @@
+# Dokumen Pengujian White Box — NaraVisi
+
+## 1. Identitas dokumen
+
+| Butir | Keterangan |
+|---|---|
+| Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
+| Versi | 1.1.0, commit dasar `8904872` |
+| Tanggal pengujian | 29 November 2026 |
+| Penguji | Ahmad Rafif Rafi |
+| Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
+| Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
+| Lingkungan | Windows 11 Home Single Language 10.0.26200 · Node.js v26.13.0 (`node --test`) · Python 3.12.10 + pytest 9.1.1 · SQLite di memori (skema sama dengan MySQL) · Midtrans **Sandbox** (dipalsukan di tingkat HTTP/klien untuk tes unit) |
+
+Dokumen pasangan: `docs/testing/BLACKBOX_NaraVisi.md`. Log mentah: `docs/testing/LAMPIRAN/`.
+
+## 2. Metode
+
+**Basis path testing.** Untuk setiap fungsi:
+
+1. Kode dipecah menjadi **node** (kumpulan pernyataan berurutan yang diakhiri satu keputusan atau satu aksi) dan
+   **edge** (perpindahan kendali). Kondisi majemuk (`a || b`, `a && b`) dipecah menjadi satu node per kondisi
+   sederhana, sesuai aturan Pressman. `throw`/`return` diarahkan ke satu node "Selesai".
+2. Digambar **flowchart** (bentuk) dan **flow graph** (lingkaran bernomor) dengan Mermaid.
+3. **Cyclomatic Complexity** dihitung dengan tiga cara:
+   - V(G) = E − N + 2 (E = jumlah edge, N = jumlah node),
+   - V(G) = P + 1 (P = jumlah node predikat/keputusan),
+   - V(G) = jumlah region (area tertutup pada flow graph + 1 area luar; setiap node keputusan biner menutup satu region).
+4. Disusun **jalur independen** sebanyak V(G). Independensi diperiksa dengan menghitung rank vektor-edge jalur
+   (eliminasi Gauss); rank harus sama dengan V(G).
+5. Setiap jalur diberi **kasus uji**. Jalur yang belum punya tes dibuatkan tes unit baru **tanpa mengubah kode
+   aplikasi**. Jalur yang secara logika tidak mungkin dicapai ditandai *tidak layak (infeasible)* beserta alasannya.
+
+**Aturan yang dipakai saat menggambar graf** (agar konsisten):
+- Ekspresi yang hanya **memilih nilai** (operator `?:` untuk mengisi variabel, `??`, `?.`) tidak dihitung sebagai
+  node keputusan karena tidak mengubah alur; cabangnya tetap ikut terukur di *branch coverage* bagian 5.
+- Pemanggilan fungsi lain (mis. `v.email`, `verifyPassword`) dianggap satu pernyataan, kecuali bila disebut
+  "digambar langsung" (F5: `assertNotLastAdmin`).
+- `try/catch` digambar sebagai keputusan "terjadi galat?".
+
+**Pengecekan otomatis.** Semua angka E, N, P, V(G), rank jalur, cakupan edge, dan keberadaan nama tes di log
+dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu jalur tidak sah di graf, (b) rank ≠ V(G),
+(c) ada edge yang tidak dilalui jalur layak kecuali edge milik jalur infeasible, atau (d) nama tes tidak ditemukan sebagai
+"lulus" di log `LAMPIRAN/`.
+
+**Kode bukti nama tes:** **B:berkas** = `backend/test/<berkas>.test.js`, **BVA** = `backend/test/batasNilai.test.js`,
+**P:berkas** = `ai-service/tests/<berkas>.py`, **U:berkas** = `e2e/unit/<berkas>.test.mjs`.
+
+## 3. Fungsi yang dianalisis
+
+| # | Fungsi | Lokasi | Alasan dipilih | E | N | P | **V(G)** | Jalur diuji | Infeasible |
+|---|---|---|---|---|---|---|---|---|---|
+| F1 | `login` | `backend/src/services/accountService.js:80` | cek sandi + batas 10 gagal (RF-05) | 19 | 15 | 5 | **6** | 6 lulus | 0 |
+| F2 | `decodeImagePayload` | `backend/src/lib/image.js:41` | magic bytes & batas 5 MB (RF-09) | 38 | 25 | 14 | **15** | 14 lulus | 1 |
+| F3 | `increment (dipanggil reserve)` | `backend/src/services/quotaService.js:37` | pemesanan kuota atomik & balapan (RF-09) | 14 | 11 | 4 | **5** | 5 lulus | 0 |
+| F4 | `handleNotification` | `backend/src/services/paymentService.js:133` | webhook Midtrans: tanda tangan, nominal, Status API (RF-25) | 25 | 18 | 8 | **9** | 9 lulus | 0 |
+| F5 | `deleteUser + assertNotLastAdmin` | `backend/src/services/adminService.js:109` | konfirmasi email & Admin terakhir (RF-30) | 17 | 12 | 6 | **7** | 7 lulus | 0 |
+| F6 | `CaptionRouter.describe` | `ai-service/app/service.py:282` | alur Gemini → cadangan (PF-04/PF-13) | 26 | 19 | 8 | **9** | 8 lulus | 2 |
+| F7 | `urutkanBaris` | `extension/shared/ocr.js:31` | urutan atas→bawah, kiri→kanan (PF-06) | 10 | 8 | 3 | **4** | 4 lulus | 0 |
+
+Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
+
+| Berkas tes baru | Jumlah tes | Jalur yang sebelumnya **belum** punya tes |
+|---|---|---|
+| `backend/test/whitebox.test.js` | 41 | F3 J4 & J5 (baris 52–59 `quotaService.js` sebelumnya tidak tercakup), F4 J5 & J8 (status Midtrans tidak dikenal), F2 J10 (lolos perkiraan tetapi ditolak setelah decode); jalur lain F1–F5 dibuat eksplisit satu tes per jalur |
+| `ai-service/tests/test_whitebox.py` | 8 | F6 J1 (rantai kosong), J6, J7, J8 (slot cadangan belum siap) |
+| `e2e/unit/whitebox-urutan.test.mjs` | 5 | F7 J1, J2, J4 dan nilai batas selisih tepat setengah tinggi |
+
+## 4. Analisis per fungsi
+
+### F1 — Login: cek kata sandi + batas login gagal
+
+- **Fungsi:** `login` · **Lokasi:** `backend/src/services/accountService.js:80` (baris 80–98) · **Kebutuhan:** RF-05, RNF-09
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+80    async function login(body, { ip = '-' } = {}) {
+81      const email = v.email(body);
+82      const kataSandi = typeof body?.kata_sandi === 'string' ? body.kata_sandi : '';
+83      if (!kataSandi) throw Errors.validation('kata_sandi', 'Kata sandi wajib diisi.');
+84  
+85      const key = `${email}|${ip}`;
+86      const wait = loginLimiter.blockedFor(key);
+87      if (wait > 0) throw Errors.tooManyAttempts(Math.ceil(wait / 60000));
+88  
+89      const user = await db.get('SELECT user_id, peran, status_akun, kata_sandi, tanggal_registrasi FROM users WHERE email = ?', [email]);
+90      const ok = await verifyPassword(kataSandi, user?.kata_sandi ?? DUMMY_HASH);
+91      if (!user || !ok) {
+92        loginLimiter.fail(key);
+93        throw Errors.invalidCredentials();
+94      }
+95      loginLimiter.reset(key);
+96      if (user.status_akun !== 'aktif') throw Errors.accountDisabled();
+97      return { token: issueToken(user), user: await profile(user.user_id) };
+98    }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 81–82 | email = v.email(body); kataSandi = … | proses |
+| 2 | 83 | kataSandi kosong? | **keputusan** |
+| 3 | 83 | throw 400 VALIDATION_ERROR | proses |
+| 4 | 85–86 | key = email/ip; wait = blockedFor(key) | proses |
+| 5 | 87 | wait > 0? | **keputusan** |
+| 6 | 87 | throw 429 TOO_MANY_ATTEMPTS | proses |
+| 7 | 89–90 | user = SELECT users; ok = verifyPassword(…) | proses |
+| 8 | 91 | user tidak ada? | **keputusan** |
+| 9 | 91 | sandi salah (!ok)? | **keputusan** |
+| 10 | 92–93 | loginLimiter.fail(key); throw 401 | proses |
+| 11 | 95 | loginLimiter.reset(key) | proses |
+| 12 | 96 | status_akun bukan aktif? | **keputusan** |
+| 13 | 96 | throw 403 ACCOUNT_DISABLED | proses |
+| 14 | 97 | return token + profil | proses |
+| 15 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. email = v.email(body), kataSandi = …"]
+  N2{"2. kataSandi kosong?"}
+  N3["3. throw 400 VALIDATION_ERROR"]
+  N4["4. key = email/ip, wait = blockedFor(key)"]
+  N5{"5. wait > 0?"}
+  N6["6. throw 429 TOO_MANY_ATTEMPTS"]
+  N7["7. user = SELECT users, ok = verifyPassword(…)"]
+  N8{"8. user tidak ada?"}
+  N9{"9. sandi salah (!ok)?"}
+  N10["10. loginLimiter.fail(key), throw 401"]
+  N11["11. loginLimiter.reset(key)"]
+  N12{"12. status_akun bukan aktif?"}
+  N13["13. throw 403 ACCOUNT_DISABLED"]
+  N14["14. return token + profil"]
+  N15(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N4
+  N3 --> N15
+  N4 --> N5
+  N5 -->|ya| N6
+  N5 -->|tidak| N7
+  N6 --> N15
+  N7 --> N8
+  N8 -->|ya| N10
+  N8 -->|tidak| N9
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N15
+  N11 --> N12
+  N12 -->|ya| N13
+  N12 -->|tidak| N14
+  N13 --> N15
+  N14 --> N15
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n4
+  n3 --> n15
+  n4 --> n5
+  n5 -->|Y| n6
+  n5 -->|T| n7
+  n6 --> n15
+  n7 --> n8
+  n8 -->|Y| n10
+  n8 -->|T| n9
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n15
+  n11 --> n12
+  n12 -->|Y| n13
+  n12 -->|T| n14
+  n13 --> n15
+  n14 --> n15
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 19**, jumlah node **N = 15**, node predikat (keputusan) **P = 5** (node 2, 5, 8, 9, 12).
+- Cara 1: V(G) = E − N + 2 = 19 − 15 + 2 = **6**
+- Cara 2: V(G) = P + 1 = 5 + 1 = **6**
+- Cara 3: jumlah region = 5 region tertutup + 1 region luar = **6** — R1 (ditutup cabang node 2), R2 (ditutup cabang node 5), R3 (ditutup cabang node 8), R4 (ditutup cabang node 9), R5 (ditutup cabang node 12), R6 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 6.** Artinya minimal 6 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 3 → 15
+- **J2:** 1 → 2 → 4 → 5 → 6 → 15
+- **J3:** 1 → 2 → 4 → 5 → 7 → 8 → 10 → 15
+- **J4:** 1 → 2 → 4 → 5 → 7 → 8 → 9 → 10 → 15
+- **J5:** 1 → 2 → 4 → 5 → 7 → 8 → 9 → 11 → 12 → 13 → 15
+- **J6:** 1 → 2 → 4 → 5 → 7 → 8 → 9 → 11 → 12 → 14 → 15
+
+Rank vektor-edge dari 6 jalur di atas = 6 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | kata_sandi = "" | 400 VALIDATION_ERROR | ditolak 400 VALIDATION_ERROR | Lulus | B:whitebox "jalur 1: kata sandi kosong → 400 VALIDATION_ERROR (node 2 benar)" |
+| J2 | 10× sandi salah dari IP sama, lalu sandi benar | 429 TOO_MANY_ATTEMPTS | ditolak 429 TOO_MANY_ATTEMPTS | Lulus | B:whitebox "jalur 2: sedang dikunci (10 gagal) → 429 TOO_MANY_ATTEMPTS walau sandi benar (node 5 benar)"; B:security "E-01: 10 login gagal berturut-turut → dikunci 15 menit, lalu bisa lagi" |
+| J3 | email tidakada@uji.id | 401 INVALID_CREDENTIALS, hitungan gagal +1 | ditolak 401 INVALID_CREDENTIALS | Lulus | B:whitebox "jalur 3: email tidak terdaftar → 401 INVALID_CREDENTIALS (node 8 benar)" |
+| J4 | email terdaftar, sandi salah | 401 INVALID_CREDENTIALS (pesan sama dengan J3) | ditolak 401 INVALID_CREDENTIALS | Lulus | B:whitebox "jalur 4: email ada, sandi salah → 401 INVALID_CREDENTIALS (node 8 salah, node 9 benar)" |
+| J5 | sandi benar, status_akun = nonaktif | 403 ACCOUNT_DISABLED | ditolak 403 ACCOUNT_DISABLED | Lulus | B:whitebox "jalur 5: sandi benar, akun nonaktif → 403 ACCOUNT_DISABLED (node 12 benar)" |
+| J6 | Admin uji, sandi benar | token JWT (3 bagian) + profil | token 3 bagian, email profil cocok | Lulus | B:whitebox "jalur 6: sandi benar, akun aktif → token + profil (node 12 salah)" |
+
+### F2 — Validasi gambar: magic bytes & ukuran
+
+- **Fungsi:** `decodeImagePayload` · **Lokasi:** `backend/src/lib/image.js:41` (baris 41–67) · **Kebutuhan:** RF-09
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+41  export function decodeImagePayload(input, { maxBytes }) {
+42    if (input === undefined || input === null || input === '') throw Errors.imageMissing();
+43    if (typeof input !== 'string') throw Errors.imageInvalid();
+44  
+45    let b64 = input.trim();
+46    if (b64.startsWith('data:')) {
+47      const comma = b64.indexOf(',');
+48      if (comma === -1 || !b64.slice(0, comma).includes(';base64')) throw Errors.imageInvalid();
+49      b64 = b64.slice(comma + 1);
+50    }
+51    b64 = b64.replace(/\s+/g, '');
+52  
+53    // Tolak lebih awal sebelum decode: panjang base64 ≈ 4/3 ukuran byte.
+54    if (Math.floor((b64.length * 3) / 4) > maxBytes + 3) throw Errors.imageTooLarge(maxBytes);
+55    if (b64.length === 0 || b64.length % 4 !== 0 || !BASE64_RE.test(b64)) {
+56      throw Errors.imageInvalid();
+57    }
+58  
+59    const buffer = Buffer.from(b64, 'base64');
+60    if (buffer.length === 0) throw Errors.imageInvalid();
+61    if (buffer.length > maxBytes) throw Errors.imageTooLarge(maxBytes);
+62  
+63    const mime = sniffImageMime(buffer);
+64    if (!mime) throw Errors.imageUnsupported();
+65  
+66    return { buffer, mime, base64: b64 };
+67  }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 42 | input === undefined? | **keputusan** |
+| 2 | 42 | input === null? | **keputusan** |
+| 3 | 42 | input === ''? | **keputusan** |
+| 4 | 42 | throw 400 IMAGE_MISSING | proses |
+| 5 | 43 | input bukan string? | **keputusan** |
+| 6 | 43 | throw 400 IMAGE_INVALID | proses |
+| 7 | 45–46 | b64 = input.trim(); diawali 'data:'? | **keputusan** |
+| 8 | 47–48 | comma = indexOf(','); comma === -1? | **keputusan** |
+| 9 | 48 | awalan tanpa ';base64'? | **keputusan** |
+| 10 | 48 | throw 400 IMAGE_INVALID | proses |
+| 11 | 49 | b64 = b64.slice(comma + 1) | proses |
+| 12 | 51–54 | hapus spasi; perkiraan byte > maxBytes + 3? | **keputusan** |
+| 13 | 54 | throw 413 IMAGE_TOO_LARGE | proses |
+| 14 | 55 | panjang b64 = 0? | **keputusan** |
+| 15 | 55 | panjang bukan kelipatan 4? | **keputusan** |
+| 16 | 55 | tidak cocok pola base64? | **keputusan** |
+| 17 | 56 | throw 400 IMAGE_INVALID | proses |
+| 18 | 59–60 | buffer = Buffer.from(b64); buffer kosong? | **keputusan** |
+| 19 | 60 | throw 400 IMAGE_INVALID | proses |
+| 20 | 61 | buffer.length > maxBytes? | **keputusan** |
+| 21 | 61 | throw 413 IMAGE_TOO_LARGE | proses |
+| 22 | 63–64 | mime = sniffImageMime(buffer); tidak dikenal? | **keputusan** |
+| 23 | 64 | throw 415 IMAGE_UNSUPPORTED | proses |
+| 24 | 66 | return buffer, mime, base64 | proses |
+| 25 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. input === undefined?"}
+  N2{"2. input === null?"}
+  N3{"3. input === ''?"}
+  N4["4. throw 400 IMAGE_MISSING"]
+  N5{"5. input bukan string?"}
+  N6["6. throw 400 IMAGE_INVALID"]
+  N7{"7. b64 = input.trim(), diawali 'data:'?"}
+  N8{"8. comma = indexOf(','), comma === -1?"}
+  N9{"9. awalan tanpa ',base64'?"}
+  N10["10. throw 400 IMAGE_INVALID"]
+  N11["11. b64 = b64.slice(comma + 1)"]
+  N12{"12. hapus spasi, perkiraan byte > maxBytes + 3?"}
+  N13["13. throw 413 IMAGE_TOO_LARGE"]
+  N14{"14. panjang b64 = 0?"}
+  N15{"15. panjang bukan kelipatan 4?"}
+  N16{"16. tidak cocok pola base64?"}
+  N17["17. throw 400 IMAGE_INVALID"]
+  N18{"18. buffer = Buffer.from(b64), buffer kosong?"}
+  N19["19. throw 400 IMAGE_INVALID"]
+  N20{"20. buffer.length > maxBytes?"}
+  N21["21. throw 413 IMAGE_TOO_LARGE"]
+  N22{"22. mime = sniffImageMime(buffer), tidak dikenal?"}
+  N23["23. throw 415 IMAGE_UNSUPPORTED"]
+  N24["24. return buffer, mime, base64"]
+  N25(["Selesai"])
+  S --> N1
+  N1 -->|ya| N4
+  N1 -->|tidak| N2
+  N2 -->|ya| N4
+  N2 -->|tidak| N3
+  N3 -->|ya| N4
+  N3 -->|tidak| N5
+  N4 --> N25
+  N5 -->|ya| N6
+  N5 -->|tidak| N7
+  N6 --> N25
+  N7 -->|ya| N8
+  N7 -->|tidak| N12
+  N8 -->|ya| N10
+  N8 -->|tidak| N9
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N25
+  N11 --> N12
+  N12 -->|ya| N13
+  N12 -->|tidak| N14
+  N13 --> N25
+  N14 -->|ya| N17
+  N14 -->|tidak| N15
+  N15 -->|ya| N17
+  N15 -->|tidak| N16
+  N16 -->|ya| N17
+  N16 -->|tidak| N18
+  N17 --> N25
+  N18 -->|ya| N19
+  N18 -->|tidak| N20
+  N19 --> N25
+  N20 -->|ya| N21
+  N20 -->|tidak| N22
+  N21 --> N25
+  N22 -->|ya| N23
+  N22 -->|tidak| N24
+  N23 --> N25
+  N24 --> N25
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n16((16))
+  n17((17))
+  n18((18))
+  n19((19))
+  n20((20))
+  n21((21))
+  n22((22))
+  n23((23))
+  n24((24))
+  n25((25))
+  n1 -->|Y| n4
+  n1 -->|T| n2
+  n2 -->|Y| n4
+  n2 -->|T| n3
+  n3 -->|Y| n4
+  n3 -->|T| n5
+  n4 --> n25
+  n5 -->|Y| n6
+  n5 -->|T| n7
+  n6 --> n25
+  n7 -->|Y| n8
+  n7 -->|T| n12
+  n8 -->|Y| n10
+  n8 -->|T| n9
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n25
+  n11 --> n12
+  n12 -->|Y| n13
+  n12 -->|T| n14
+  n13 --> n25
+  n14 -->|Y| n17
+  n14 -->|T| n15
+  n15 -->|Y| n17
+  n15 -->|T| n16
+  n16 -->|Y| n17
+  n16 -->|T| n18
+  n17 --> n25
+  n18 -->|Y| n19
+  n18 -->|T| n20
+  n19 --> n25
+  n20 -->|Y| n21
+  n20 -->|T| n22
+  n21 --> n25
+  n22 -->|Y| n23
+  n22 -->|T| n24
+  n23 --> n25
+  n24 --> n25
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 38**, jumlah node **N = 25**, node predikat (keputusan) **P = 14** (node 1, 2, 3, 5, 7, 8, 9, 12, 14, 15, 16, 18, 20, 22).
+- Cara 1: V(G) = E − N + 2 = 38 − 25 + 2 = **15**
+- Cara 2: V(G) = P + 1 = 14 + 1 = **15**
+- Cara 3: jumlah region = 14 region tertutup + 1 region luar = **15** — R1 (ditutup cabang node 1), R2 (ditutup cabang node 2), R3 (ditutup cabang node 3), R4 (ditutup cabang node 5), R5 (ditutup cabang node 7), R6 (ditutup cabang node 8), R7 (ditutup cabang node 9), R8 (ditutup cabang node 12), R9 (ditutup cabang node 14), R10 (ditutup cabang node 15), R11 (ditutup cabang node 16), R12 (ditutup cabang node 18), R13 (ditutup cabang node 20), R14 (ditutup cabang node 22), R15 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 15.** Artinya minimal 15 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 4 → 25
+- **J2:** 1 → 2 → 4 → 25
+- **J3:** 1 → 2 → 3 → 4 → 25
+- **J4:** 1 → 2 → 3 → 5 → 6 → 25
+- **J5:** 1 → 2 → 3 → 5 → 7 → 12 → 13 → 25
+- **J6:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 17 → 25
+- **J7:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 17 → 25
+- **J8:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 16 → 17 → 25
+- **J9:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 16 → 18 → 19 → 25 — *tidak layak dieksekusi (infeasible)*
+- **J10:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 16 → 18 → 20 → 21 → 25
+- **J11:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 16 → 18 → 20 → 22 → 23 → 25
+- **J12:** 1 → 2 → 3 → 5 → 7 → 12 → 14 → 15 → 16 → 18 → 20 → 22 → 24 → 25
+- **J13:** 1 → 2 → 3 → 5 → 7 → 8 → 10 → 25
+- **J14:** 1 → 2 → 3 → 5 → 7 → 8 → 9 → 10 → 25
+- **J15:** 1 → 2 → 3 → 5 → 7 → 8 → 9 → 11 → 12 → 14 → 15 → 16 → 18 → 20 → 22 → 24 → 25
+
+Rank vektor-edge dari 15 jalur di atas = 15 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | undefined | 400 IMAGE_MISSING | IMAGE_MISSING | Lulus | B:whitebox "jalur 1–3: undefined / null / "" → IMAGE_MISSING (node 1, 2, 3 benar)" |
+| J2 | null | 400 IMAGE_MISSING | IMAGE_MISSING | Lulus | B:whitebox "jalur 1–3: …" |
+| J3 | "" (string kosong) | 400 IMAGE_MISSING | IMAGE_MISSING | Lulus | B:whitebox "jalur 1–3: …"; B:image "menolak gambar kosong" |
+| J4 | 12345 (angka) | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 4: bukan string → IMAGE_INVALID (node 5 benar)" |
+| J5 | "A"×20, maxBytes 10 | 413 IMAGE_TOO_LARGE sebelum decode | IMAGE_TOO_LARGE | Lulus | B:whitebox "jalur 5: perkiraan ukuran … (node 12 benar)"; B:image "menolak gambar melebihi batas ukuran" |
+| J6 | "   " (spasi saja) | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 6: hanya spasi → panjang 0 → IMAGE_INVALID (node 14 benar)" |
+| J7 | "abc" | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 7: panjang bukan kelipatan 4 → IMAGE_INVALID (node 15 benar)" |
+| J8 | "ab!d" | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 8: karakter di luar alfabet base64 → IMAGE_INVALID (node 16 benar)"; B:image "menolak base64 rusak" |
+| J9 | – (tidak ada masukan yang bisa) | 400 IMAGE_INVALID | Tidak layak dieksekusi: base64 sah & tidak kosong selalu ≥ 1 byte (dibuktikan pada AA==, AAA=, AAAA, +/==) | Tidak layak (infeasible) | B:whitebox "jalur 9 (tidak layak/infeasible): base64 sah dan tidak kosong tidak pernah menghasilkan 0 byte" |
+| J10 | base64 12 byte "123456789012", maxBytes 10 | 413 IMAGE_TOO_LARGE (setelah decode) | IMAGE_TOO_LARGE | Lulus | B:whitebox "jalur 10: lolos perkiraan tetapi byte hasil decode > batas → IMAGE_TOO_LARGE (node 20 benar)"; BVA "BVA-09" |
+| J11 | base64 "hello world!" | 415 IMAGE_UNSUPPORTED | IMAGE_UNSUPPORTED | Lulus | B:whitebox "jalur 11: base64 sah tetapi bukan gambar → IMAGE_UNSUPPORTED (node 22 benar)"; B:image "menolak format bukan gambar (mis. teks/SVG)" |
+| J12 | PNG 1×1 base64 murni | mime image/png | image/png | Lulus | B:whitebox "jalur 12: base64 PNG murni → { buffer, mime: image/png } (node 7 salah, node 22 salah)"; B:image "menerima base64 PNG murni" |
+| J13 | "data:image/png;base64" (tanpa koma) | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 13: data URL tanpa koma → IMAGE_INVALID (node 8 benar)" |
+| J14 | "data:image/png,<PNG>" | 400 IMAGE_INVALID | IMAGE_INVALID | Lulus | B:whitebox "jalur 14: data URL tanpa ";base64" → IMAGE_INVALID (node 9 benar)" |
+| J15 | "data:image/png;base64,<PNG>" | prefiks dibuang, image/png | image/png, base64 tanpa prefiks | Lulus | B:whitebox "jalur 15: data URL sah → prefiks dibuang, PNG dikenali (node 7, 8, 9 ke cabang lanjut)"; B:image "menerima data URL dan membuang prefiksnya" |
+
+### F3 — Pemesanan kuota harian (atomik, aman balapan)
+
+- **Fungsi:** `increment (dipanggil reserve)` · **Lokasi:** `backend/src/services/quotaService.js:37` (baris 37–80) · **Kebutuhan:** RF-09, RF-26
+- Fungsi yang dianalisis: `increment` (baris 37–60). `reserve` (baris 64–80) ditampilkan karena tes masuk lewat `reserve` dan `release` mengembalikan kuota bila AI gagal.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+37    async function increment(userId, date, max) {
+38      const cond = max == null ? '' : ' AND jumlah_permintaan < ?';
+39      const params = max == null ? [userId, date] : [userId, date, max];
+40      const upd = await db.run(
+41        `UPDATE kuota_harian SET jumlah_permintaan = jumlah_permintaan + 1 WHERE user_id = ? AND tanggal = ?${cond}`,
+42        params,
+43      );
+44      if (upd.changes === 1) return true;
+45  
+46      const exists = await db.get('SELECT kuota_id FROM kuota_harian WHERE user_id = ? AND tanggal = ?', [userId, date]);
+47      if (exists) return false; // baris ada tetapi sudah mencapai batas
+48      try {
+49        await db.run('INSERT INTO kuota_harian (user_id, tanggal, jumlah_permintaan) VALUES (?, ?, 1)', [userId, date]);
+50        return true;
+51      } catch (err) {
+52        if (!err.isDuplicate) throw err;
+53        // Permintaan lain membuat baris lebih dulu — coba naikkan sekali lagi.
+54        const retry = await db.run(
+55          `UPDATE kuota_harian SET jumlah_permintaan = jumlah_permintaan + 1 WHERE user_id = ? AND tanggal = ?${cond}`,
+56          params,
+57        );
+58        return retry.changes === 1;
+59      }
+60    }
+61  
+62    // [RF-09] Mengirim gambar ke AI — kuota dipesan; release() mengembalikan bila AI gagal
+63    /** UC-GBR-04 langkah 1: memeriksa & memesan kuota. Mengembalikan fungsi release(). */
+64    async function reserve(userId, premium) {
+65      const date = subscriptions.today();
+66      const ok = await increment(userId, date, premium ? null : limit);
+67      if (!ok) throw Errors.quotaExceeded(limit);
+68      let released = false;
+69      return {
+70        date,
+71        async release() {
+72          if (released) return;
+73          released = true;
+74          await db.run(
+75            'UPDATE kuota_harian SET jumlah_permintaan = jumlah_permintaan - 1 WHERE user_id = ? AND tanggal = ? AND jumlah_permintaan > 0',
+76            [userId, date],
+77          );
+78        },
+79      };
+80    }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 38–43 | cond & params sesuai batas; upd = UPDATE jumlah+1 WHERE jumlah < batas | proses |
+| 2 | 44 | upd.changes === 1? | **keputusan** |
+| 3 | 44 | return true | proses |
+| 4 | 46–47 | exists = SELECT kuota_id; baris ada? | **keputusan** |
+| 5 | 47 | return false (kuota penuh) | proses |
+| 6 | 48–49 | try INSERT baris baru; galat? | **keputusan** |
+| 7 | 50 | return true | proses |
+| 8 | 52 | bukan galat duplikat? | **keputusan** |
+| 9 | 52 | throw err | proses |
+| 10 | 54–58 | retry = UPDATE jumlah+1; return retry.changes === 1 | proses |
+| 11 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. cond & params sesuai batas, upd = UPDATE jumlah+1 WHERE jumlah < batas"]
+  N2{"2. upd.changes === 1?"}
+  N3["3. return true"]
+  N4{"4. exists = SELECT kuota_id, baris ada?"}
+  N5["5. return false (kuota penuh)"]
+  N6{"6. try INSERT baris baru, galat?"}
+  N7["7. return true"]
+  N8{"8. bukan galat duplikat?"}
+  N9["9. throw err"]
+  N10["10. retry = UPDATE jumlah+1, return retry.changes === 1"]
+  N11(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N4
+  N3 --> N11
+  N4 -->|ya| N5
+  N4 -->|tidak| N6
+  N5 --> N11
+  N6 -->|tidak| N7
+  N6 -->|ya| N8
+  N7 --> N11
+  N8 -->|ya| N9
+  N8 -->|tidak| N10
+  N9 --> N11
+  N10 --> N11
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n4
+  n3 --> n11
+  n4 -->|Y| n5
+  n4 -->|T| n6
+  n5 --> n11
+  n6 -->|T| n7
+  n6 -->|Y| n8
+  n7 --> n11
+  n8 -->|Y| n9
+  n8 -->|T| n10
+  n9 --> n11
+  n10 --> n11
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 14**, jumlah node **N = 11**, node predikat (keputusan) **P = 4** (node 2, 4, 6, 8).
+- Cara 1: V(G) = E − N + 2 = 14 − 11 + 2 = **5**
+- Cara 2: V(G) = P + 1 = 4 + 1 = **5**
+- Cara 3: jumlah region = 4 region tertutup + 1 region luar = **5** — R1 (ditutup cabang node 2), R2 (ditutup cabang node 4), R3 (ditutup cabang node 6), R4 (ditutup cabang node 8), R5 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 5.** Artinya minimal 5 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 3 → 11
+- **J2:** 1 → 2 → 4 → 5 → 11
+- **J3:** 1 → 2 → 4 → 6 → 7 → 11
+- **J4:** 1 → 2 → 4 → 6 → 8 → 9 → 11
+- **J5:** 1 → 2 → 4 → 6 → 8 → 10 → 11
+
+Rank vektor-edge dari 5 jalur di atas = 5 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | baris hari ini ada, jumlah < 10 (UPDATE mengubah 1 baris) | kuota dipesan; hanya 1 query UPDATE | dipesan; query = [UPDATE] | Lulus | B:whitebox "jalur 1: baris hari ini ada & belum penuh → UPDATE berhasil, kuota dipesan (node 2 benar)"; B:describeQuotaHistory "deskripsi tersimpan ke riwayat dan kuota berkurang" |
+| J2 | baris ada, jumlah = 10 | reserve melempar 429 QUOTA_EXCEEDED | 429 QUOTA_EXCEEDED; query = [UPDATE, SELECT] | Lulus | B:whitebox "jalur 2: baris ada tetapi sudah 10 → QUOTA_EXCEEDED (node 4 benar)"; B:describeQuotaHistory "UC-GBR-04 alt: kuota Gratis 10/hari, permintaan ke-11 ditolak tanpa memanggil AI" |
+| J3 | belum ada baris hari ini | INSERT baris baru, kuota dipesan | query = [UPDATE, SELECT, INSERT] | Lulus | B:whitebox "jalur 3: permintaan pertama hari itu → INSERT baris baru (node 6 tanpa galat)" |
+| J4 | INSERT gagal "disk penuh" | galat diteruskan apa adanya | galat /disk penuh/ diteruskan | Lulus | B:whitebox "jalur 4: INSERT gagal bukan karena duplikat → galat diteruskan (node 8 benar)" |
+| J5 | INSERT gagal duplikat (permintaan lain lebih dulu); UPDATE ulang | UPDATE diulang sekali; berhasil bila changes = 1, QUOTA_EXCEEDED bila 0 | query = [UPDATE, SELECT, INSERT, UPDATE]; ulangan 0 → QUOTA_EXCEEDED | Lulus | B:whitebox "jalur 5: balapan — permintaan lain membuat baris lebih dulu (duplikat) → UPDATE diulang sekali (node 8 salah)"; B:describeQuotaHistory "permintaan serentak tidak bisa melewati batas kuota" |
+
+### F4 — Verifikasi notifikasi Midtrans (webhook tiga lapis)
+
+- **Fungsi:** `handleNotification` · **Lokasi:** `backend/src/services/paymentService.js:133` (baris 133–157) · **Kebutuhan:** RF-25
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+133    async function handleNotification(body) {
+134      // Mode simulasi tidak punya webhook: aktivasi simulasi lewat /pay/simulate (tanpa konfirmasi Midtrans).
+135      if (!midtrans.enabled) throw Errors.forbidden();
+136      // 1. Tanda tangan: notifikasi benar-benar dibuat oleh pemegang server key.
+137      if (!midtrans.verifySignature(body)) throw Errors.invalidSignature();
+138      // 2. Cocokkan dengan database: order harus ada dan nominalnya sama dengan harga yang tercatat saat pesanan dibuat.
+139      const trx = await db.get('SELECT order_id, jumlah FROM transaksi WHERE order_id = ?', [String(body.order_id)]);
+140      if (!trx) throw Errors.notFound('Transaksi');
+141      if (!matches(trx, body)) {
+142        console.warn(`[pembayaran] notifikasi ditolak: nominal ${body.gross_amount} ≠ ${trx.jumlah} untuk ${trx.order_id}`);
+143        throw Errors.paymentMismatch();
+144      }
+145      if (!mapMidtransStatus(body)) return { diterima: true, diabaikan: true };
+146      // 3. Konfirmasi ulang ke Status API Midtrans; status yang dipakai adalah jawaban Midtrans, bukan isi notifikasi.
+147      const confirmed = await midtrans.getStatus(trx.order_id);
+148      if (!confirmed) throw Errors.paymentUnconfirmed();
+149      if (!matches(trx, confirmed)) {
+150        console.warn(`[pembayaran] Status API tidak cocok dengan database untuk ${trx.order_id}`);
+151        throw Errors.paymentMismatch();
+152      }
+153      const status = mapMidtransStatus(confirmed);
+154      if (!status) return { diterima: true, diabaikan: true };
+155      await applyStatus(trx.order_id, status, { metode: confirmed.payment_type ?? null });
+156      return { diterima: true, status_pembayaran: status };
+157    }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 135 | Midtrans tidak aktif (mode simulasi)? | **keputusan** |
+| 2 | 135 | throw 403 FORBIDDEN | proses |
+| 3 | 137 | tanda tangan SHA-512 salah? | **keputusan** |
+| 4 | 137 | throw 403 INVALID_SIGNATURE | proses |
+| 5 | 139–140 | trx = SELECT transaksi; tidak ada? | **keputusan** |
+| 6 | 140 | throw 404 NOT_FOUND | proses |
+| 7 | 141 | order/nominal notifikasi ≠ database? | **keputusan** |
+| 8 | 142–143 | catat; throw 400 PAYMENT_MISMATCH | proses |
+| 9 | 145 | status notifikasi tidak dikenal? | **keputusan** |
+| 10 | 145 | return diterima, diabaikan | proses |
+| 11 | 147–148 | confirmed = Status API; kosong? | **keputusan** |
+| 12 | 148 | throw 409 PAYMENT_UNCONFIRMED | proses |
+| 13 | 149 | order/nominal Status API ≠ database? | **keputusan** |
+| 14 | 150–151 | catat; throw 400 PAYMENT_MISMATCH | proses |
+| 15 | 153–154 | status = map(confirmed); tidak dikenal? | **keputusan** |
+| 16 | 154 | return diterima, diabaikan | proses |
+| 17 | 155–156 | applyStatus(order, status); return status | proses |
+| 18 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. Midtrans tidak aktif (mode simulasi)?"}
+  N2["2. throw 403 FORBIDDEN"]
+  N3{"3. tanda tangan SHA-512 salah?"}
+  N4["4. throw 403 INVALID_SIGNATURE"]
+  N5{"5. trx = SELECT transaksi, tidak ada?"}
+  N6["6. throw 404 NOT_FOUND"]
+  N7{"7. order/nominal notifikasi ≠ database?"}
+  N8["8. catat, throw 400 PAYMENT_MISMATCH"]
+  N9{"9. status notifikasi tidak dikenal?"}
+  N10["10. return diterima, diabaikan"]
+  N11{"11. confirmed = Status API, kosong?"}
+  N12["12. throw 409 PAYMENT_UNCONFIRMED"]
+  N13{"13. order/nominal Status API ≠ database?"}
+  N14["14. catat, throw 400 PAYMENT_MISMATCH"]
+  N15{"15. status = map(confirmed), tidak dikenal?"}
+  N16["16. return diterima, diabaikan"]
+  N17["17. applyStatus(order, status), return status"]
+  N18(["Selesai"])
+  S --> N1
+  N1 -->|ya| N2
+  N1 -->|tidak| N3
+  N2 --> N18
+  N3 -->|ya| N4
+  N3 -->|tidak| N5
+  N4 --> N18
+  N5 -->|ya| N6
+  N5 -->|tidak| N7
+  N6 --> N18
+  N7 -->|ya| N8
+  N7 -->|tidak| N9
+  N8 --> N18
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N18
+  N11 -->|ya| N12
+  N11 -->|tidak| N13
+  N12 --> N18
+  N13 -->|ya| N14
+  N13 -->|tidak| N15
+  N14 --> N18
+  N15 -->|ya| N16
+  N15 -->|tidak| N17
+  N16 --> N18
+  N17 --> N18
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n16((16))
+  n17((17))
+  n18((18))
+  n1 -->|Y| n2
+  n1 -->|T| n3
+  n2 --> n18
+  n3 -->|Y| n4
+  n3 -->|T| n5
+  n4 --> n18
+  n5 -->|Y| n6
+  n5 -->|T| n7
+  n6 --> n18
+  n7 -->|Y| n8
+  n7 -->|T| n9
+  n8 --> n18
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n18
+  n11 -->|Y| n12
+  n11 -->|T| n13
+  n12 --> n18
+  n13 -->|Y| n14
+  n13 -->|T| n15
+  n14 --> n18
+  n15 -->|Y| n16
+  n15 -->|T| n17
+  n16 --> n18
+  n17 --> n18
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 25**, jumlah node **N = 18**, node predikat (keputusan) **P = 8** (node 1, 3, 5, 7, 9, 11, 13, 15).
+- Cara 1: V(G) = E − N + 2 = 25 − 18 + 2 = **9**
+- Cara 2: V(G) = P + 1 = 8 + 1 = **9**
+- Cara 3: jumlah region = 8 region tertutup + 1 region luar = **9** — R1 (ditutup cabang node 1), R2 (ditutup cabang node 3), R3 (ditutup cabang node 5), R4 (ditutup cabang node 7), R5 (ditutup cabang node 9), R6 (ditutup cabang node 11), R7 (ditutup cabang node 13), R8 (ditutup cabang node 15), R9 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 9.** Artinya minimal 9 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 18
+- **J2:** 1 → 3 → 4 → 18
+- **J3:** 1 → 3 → 5 → 6 → 18
+- **J4:** 1 → 3 → 5 → 7 → 8 → 18
+- **J5:** 1 → 3 → 5 → 7 → 9 → 10 → 18
+- **J6:** 1 → 3 → 5 → 7 → 9 → 11 → 12 → 18
+- **J7:** 1 → 3 → 5 → 7 → 9 → 11 → 13 → 14 → 18
+- **J8:** 1 → 3 → 5 → 7 → 9 → 11 → 13 → 15 → 16 → 18
+- **J9:** 1 → 3 → 5 → 7 → 9 → 11 → 13 → 15 → 17 → 18
+
+Rank vektor-edge dari 9 jalur di atas = 9 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | mode simulasi (tanpa server key) | 403 FORBIDDEN | 403 FORBIDDEN | Lulus | B:whitebox "jalur 1: mode simulasi (Midtrans tidak aktif) → 403 FORBIDDEN"; B:premiumAdmin "webhook Midtrans ditolak saat mode simulasi" |
+| J2 | signature_key salah | 403 INVALID_SIGNATURE | 403 INVALID_SIGNATURE | Lulus | B:whitebox "jalur 2: tanda tangan salah → 403 INVALID_SIGNATURE"; B:premiumAdmin "notifikasi dengan tanda tangan salah → 403" |
+| J3 | order_id tidak ada di database | 404 NOT_FOUND | 404 NOT_FOUND | Lulus | B:whitebox "jalur 3: order_id tidak ada di database → 404"; B:premiumAdmin "RF-25: order_id yang tidak ada di database → 404" |
+| J4 | gross_amount 1000.00 (database 15000) | 400 PAYMENT_MISMATCH; Status API tidak dipanggil; status tidak berubah | 400 PAYMENT_MISMATCH, applyStatus tidak dipanggil | Lulus | B:whitebox "jalur 4: nominal notifikasi ≠ database → 400 PAYMENT_MISMATCH, Status API tidak dipanggil"; B:premiumAdmin "RF-25: nominal dimanipulasi ditolak…" |
+| J5 | transaction_status "authorize" | diterima, diabaikan; status tidak berubah | {diterima: true, diabaikan: true} | Lulus | B:whitebox "jalur 5: status notifikasi tidak dikenal → diterima tetapi diabaikan" (tes baru) |
+| J6 | Status API tidak mengenal order | 409 PAYMENT_UNCONFIRMED | 409 PAYMENT_UNCONFIRMED | Lulus | B:whitebox "jalur 6: Status API tidak mengenal transaksi → 409 PAYMENT_UNCONFIRMED"; B:premiumAdmin "RF-25: transaksi tidak dikenal Status API Midtrans → 409, tidak diaktifkan" |
+| J7 | Status API gross_amount 5000.00 | 400 PAYMENT_MISMATCH | 400 PAYMENT_MISMATCH, applyStatus tidak dipanggil | Lulus | B:whitebox "jalur 7: nominal Status API ≠ database → 400 PAYMENT_MISMATCH"; B:premiumAdmin "RF-25: nominal notifikasi cocok tetapi Status API Midtrans berbeda → ditolak" |
+| J8 | Status API transaction_status "refund" | diterima, diabaikan | {diterima: true, diabaikan: true} | Lulus | B:whitebox "jalur 8: status dari Status API tidak dikenal → diterima tetapi diabaikan" (tes baru) |
+| J9 | notifikasi & Status API settlement Rp15.000 | status berhasil, Premium diaktifkan | {status_pembayaran: berhasil}, aktivasi dipanggil | Lulus | B:whitebox "jalur 9: semua lapis cocok → status dari Status API diterapkan (settlement → berhasil + aktivasi)"; B:premiumAdmin "notifikasi settlement valid → Premium (dan notifikasi ganda aman)" |
+
+### F5 — Hapus pengguna & perlindungan Admin terakhir
+
+- **Fungsi:** `deleteUser + assertNotLastAdmin` · **Lokasi:** `backend/src/services/adminService.js:109` (baris 109–145) · **Kebutuhan:** RF-30, RF-29
+- `assertNotLastAdmin` (baris 109–117) dipanggil di baris 136; keputusan di dalamnya digambar langsung di flow graph `deleteUser` (node 8–10).
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+109    async function assertNotLastAdmin(tx, userId) {
+110      const lock = tx.driver === 'mysql' ? ' FOR UPDATE' : '';
+111      const admins = await tx.all(
+112        `SELECT user_id FROM users WHERE peran = 'admin' AND status_akun = 'aktif' ORDER BY user_id${lock}`,
+113        [],
+114      );
+115      const ids = admins.map((a) => Number(a.user_id));
+116      if (ids.includes(userId) && ids.length <= 1) throw Errors.lastAdmin();
+117    }
+118  
+119    // [RF-30] Admin: hapus pengguna — ketik email; riwayat dihapus + transaksi dianonimkan dalam satu transaksi DB
+120    // UC-ADM-04 / RF-30
+121    async function deleteUser(adminId, userId, body) {
+122      const id = v.id(userId, 'Pengguna');
+123      if (id === adminId) throw Errors.validation('user_id', 'Anda tidak dapat menghapus akun sendiri.');
+124      return db.transaction(async (tx) => {
+125        const target = await tx.get('SELECT user_id, email FROM users WHERE user_id = ?', [id]);
+126        if (!target) throw Errors.notFound('Pengguna');
+127  
+128        // Konfirmasi: Admin wajib mengetik email pengguna yang akan dihapus (huruf besar/kecil diabaikan).
+129        const typed = typeof body?.konfirmasi_email === 'string' ? body.konfirmasi_email.trim().toLowerCase() : '';
+130        if (!typed || typed !== String(target.email).toLowerCase()) {
+131          throw Errors.validation(
+132            'konfirmasi_email',
+133            'Email konfirmasi tidak cocok. Ketik email pengguna yang akan dihapus untuk mengonfirmasi.',
+134          );
+135        }
+136        await assertNotLastAdmin(tx, id);
+137  
+138        // Semua langkah di bawah berhasil bersama atau batal bersama (ROLLBACK).
+139        const riwayat = await tx.run('DELETE FROM riwayat_deskripsi WHERE user_id = ?', [id]); // laporannya ikut terhapus
+140        const transaksi = await tx.run('UPDATE transaksi SET user_id = NULL WHERE user_id = ?', [id]); // ADR-13
+141        await tx.run('UPDATE laporan_deskripsi SET admin_id = NULL WHERE admin_id = ?', [id]); // laporan yang ia tinjau tetap ada
+142        await tx.run('DELETE FROM users WHERE user_id = ?', [id]); // pengaturan, kuota, langganan: ON DELETE CASCADE
+143        return { dihapus: true, riwayat_dihapus: riwayat.changes, transaksi_dianonimkan: transaksi.changes };
+144      });
+145    }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 122–123 | id = v.id(userId); id === adminId? | **keputusan** |
+| 2 | 123 | throw 400 (hapus diri sendiri) | proses |
+| 3 | 124–126 | BEGIN; target = SELECT users; tidak ada? | **keputusan** |
+| 4 | 126 | throw 404 NOT_FOUND | proses |
+| 5 | 129–130 | typed = konfirmasi_email.trim().toLowerCase(); kosong? | **keputusan** |
+| 6 | 131–134 | throw 400 konfirmasi_email | proses |
+| 7 | 130 | typed ≠ email target? | **keputusan** |
+| 8 | 136, 110–116 | admins = Admin aktif (FOR UPDATE); target termasuk? | **keputusan** |
+| 9 | 116 | jumlah Admin aktif ≤ 1? | **keputusan** |
+| 10 | 116 | throw 409 LAST_ADMIN | proses |
+| 11 | 139–143 | hapus riwayat; anonimkan transaksi; hapus user; return | proses |
+| 12 | – | Selesai (COMMIT / ROLLBACK) | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. id = v.id(userId), id === adminId?"}
+  N2["2. throw 400 (hapus diri sendiri)"]
+  N3{"3. BEGIN, target = SELECT users, tidak ada?"}
+  N4["4. throw 404 NOT_FOUND"]
+  N5{"5. typed = konfirmasi_email.trim().toLowerCase(), kosong?"}
+  N6["6. throw 400 konfirmasi_email"]
+  N7{"7. typed ≠ email target?"}
+  N8{"8. admins = Admin aktif (FOR UPDATE), target termasuk?"}
+  N9{"9. jumlah Admin aktif ≤ 1?"}
+  N10["10. throw 409 LAST_ADMIN"]
+  N11["11. hapus riwayat, anonimkan transaksi, hapus user, return"]
+  N12(["Selesai (COMMIT / ROLLBACK)"])
+  S --> N1
+  N1 -->|ya| N2
+  N1 -->|tidak| N3
+  N2 --> N12
+  N3 -->|ya| N4
+  N3 -->|tidak| N5
+  N4 --> N12
+  N5 -->|ya| N6
+  N5 -->|tidak| N7
+  N6 --> N12
+  N7 -->|ya| N6
+  N7 -->|tidak| N8
+  N8 -->|ya| N9
+  N8 -->|tidak| N11
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N12
+  N11 --> N12
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n1 -->|Y| n2
+  n1 -->|T| n3
+  n2 --> n12
+  n3 -->|Y| n4
+  n3 -->|T| n5
+  n4 --> n12
+  n5 -->|Y| n6
+  n5 -->|T| n7
+  n6 --> n12
+  n7 -->|Y| n6
+  n7 -->|T| n8
+  n8 -->|Y| n9
+  n8 -->|T| n11
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n12
+  n11 --> n12
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 17**, jumlah node **N = 12**, node predikat (keputusan) **P = 6** (node 1, 3, 5, 7, 8, 9).
+- Cara 1: V(G) = E − N + 2 = 17 − 12 + 2 = **7**
+- Cara 2: V(G) = P + 1 = 6 + 1 = **7**
+- Cara 3: jumlah region = 6 region tertutup + 1 region luar = **7** — R1 (ditutup cabang node 1), R2 (ditutup cabang node 3), R3 (ditutup cabang node 5), R4 (ditutup cabang node 7), R5 (ditutup cabang node 8), R6 (ditutup cabang node 9), R7 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 7.** Artinya minimal 7 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 12
+- **J2:** 1 → 3 → 4 → 12
+- **J3:** 1 → 3 → 5 → 6 → 12
+- **J4:** 1 → 3 → 5 → 7 → 6 → 12
+- **J5:** 1 → 3 → 5 → 7 → 8 → 11 → 12
+- **J6:** 1 → 3 → 5 → 7 → 8 → 9 → 11 → 12
+- **J7:** 1 → 3 → 5 → 7 → 8 → 9 → 10 → 12
+
+Rank vektor-edge dari 7 jalur di atas = 7 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | pelaku = target = Admin uji | 400 VALIDATION_ERROR | 400 VALIDATION_ERROR | Lulus | B:whitebox "jalur 1: menghapus diri sendiri → 400 (node 1 benar)"; B:premiumAdmin "Admin tidak bisa menonaktifkan / menghapus diri sendiri" |
+| J2 | user_id 987654 (tidak ada) | 404 NOT_FOUND | 404 NOT_FOUND | Lulus | B:whitebox "jalur 2: pengguna tidak ada → 404 (node 3 benar)" |
+| J3 | konfirmasi_email "   " | 400, pengguna tetap ada | 400, pengguna tetap ada | Lulus | B:whitebox "jalur 3: konfirmasi email kosong → 400, data tetap (node 5 benar)"; B:premiumAdmin "RF-30: hapus wajib konfirmasi dengan mengetik email pengguna…" |
+| J4 | konfirmasi_email orang.lain@uji.id | 400, pengguna tetap ada | 400, pengguna tetap ada | Lulus | B:whitebox "jalur 4: konfirmasi email salah → 400, data tetap (node 7 benar)" |
+| J5 | pengguna biasa, email diketik HURUF BESAR | terhapus (huruf besar/kecil diabaikan) | dihapus: true; baris users hilang | Lulus | B:whitebox "jalur 5: target pengguna biasa (bukan Admin aktif) → terhapus (node 8 salah)"; B:premiumAdmin "UC-ADM-04: hapus pengguna → riwayat terhapus, transaksi tetap tanpa identitas (ADR-13)" |
+| J6 | Admin kedua, masih ada Admin lain | terhapus | dihapus: true | Lulus | B:whitebox "jalur 6: target Admin, masih ada Admin aktif lain → terhapus (node 8 benar, node 9 salah)"; B:premiumAdmin "RF-30: Admin lain boleh dihapus selama masih ada Admin aktif" |
+| J7 | target = satu-satunya Admin aktif | 409 LAST_ADMIN, tidak terhapus | 409 LAST_ADMIN, Admin tetap ada | Lulus | B:whitebox "jalur 7: target Admin aktif terakhir → 409 LAST_ADMIN, tidak terhapus (node 9 benar)"; B:premiumAdmin "saling menghapus → satu berhasil, satu LAST_ADMIN…" |
+
+### F6 — Alur deskripsi AI: Gemini → cadangan berikutnya
+
+- **Fungsi:** `CaptionRouter.describe` · **Lokasi:** `ai-service/app/service.py:282` (baris 282–309) · **Kebutuhan:** PF-04, PF-13, RF-10
+- Karena ada loop, sebagian kombinasi jalur dasar tidak bisa dicapai: J9 dan J10 secara graf independen tetapi tidak layak dieksekusi (infeasible). J8 adalah kombinasi linear J6 − J1 + J2 (tidak menambah rank), tetap diuji karena mewakili kasus nyata: cadangan lokal belum siap lalu provider cloud berikutnya dipakai.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```python
+282      def describe(self, image: Image.Image, lang: str = "id", context: dict | None = None) -> CaptionResult:
+283          errors: list[ProviderError] = []
+284          result = None
+285          for link in self.links:
+286              svc = link.service if isinstance(link, FallbackSlot) else link
+287              if svc is None:
+288                  if errors:
+289                      log.warning("Provider %s gagal (%s); cadangan %s belum siap (%s).", self._name(self.links[0]),
+290                                  errors[0].code, link.name, link.state)
+291                  link.retry_if_failed()
+292                  continue
+293              try:
+294                  result = svc.describe(image, lang, context)
+295                  break
+296              except ProviderError as err:
+297                  if err.code not in FALLBACK_CODES:
+298                      raise
+299                  log.warning("Provider %s gagal (%s); mencoba cadangan berikutnya.", svc.provider, err.code)
+300                  errors.append(err)
+301          if result is None:
+302              if errors:
+303                  raise errors[0]  # galat provider pertama → main.py memetakannya ke 429/502/503/504 (bukan 500)
+304              raise ProviderError("MODEL_UNAVAILABLE", "Belum ada layanan AI yang siap. Coba lagi sebentar lagi.")
+305          if errors:
+306              result.fallback = True
+307              result.fallback_reason = errors[0].code
+308          log.info("Deskripsi: provider=%s cadangan=%s jenis=%s %d ms", result.provider, result.fallback, result.jenis, result.latency_ms)
+309          return result
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 283–284 | errors = []; result = None | proses |
+| 2 | 285 | masih ada link di rantai? | **keputusan** |
+| 3 | 286–287 | svc = link.service / link; svc None? | **keputusan** |
+| 4 | 288 | errors tidak kosong? | **keputusan** |
+| 5 | 289–290 | log: cadangan belum siap | proses |
+| 6 | 291–292 | link.retry_if_failed(); continue | proses |
+| 7 | 293–294 | try svc.describe(); ProviderError? | **keputusan** |
+| 8 | 295 | break | proses |
+| 9 | 297 | kode bukan FALLBACK_CODES? | **keputusan** |
+| 10 | 298 | raise (galat apa adanya) | proses |
+| 11 | 299–300 | log; errors.append(err) | proses |
+| 12 | 301 | result is None? | **keputusan** |
+| 13 | 302 | errors tidak kosong? | **keputusan** |
+| 14 | 303 | raise errors[0] | proses |
+| 15 | 304 | raise MODEL_UNAVAILABLE | proses |
+| 16 | 305 | errors tidak kosong? | **keputusan** |
+| 17 | 306–307 | result.fallback = True; fallback_reason | proses |
+| 18 | 308–309 | log; return result | proses |
+| 19 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. errors = [], result = None"]
+  N2{"2. masih ada link di rantai?"}
+  N3{"3. svc = link.service / link, svc None?"}
+  N4{"4. errors tidak kosong?"}
+  N5["5. log: cadangan belum siap"]
+  N6["6. link.retry_if_failed(), continue"]
+  N7{"7. try svc.describe(), ProviderError?"}
+  N8["8. break"]
+  N9{"9. kode bukan FALLBACK_CODES?"}
+  N10["10. raise (galat apa adanya)"]
+  N11["11. log, errors.append(err)"]
+  N12{"12. result is None?"}
+  N13{"13. errors tidak kosong?"}
+  N14["14. raise errors[0]"]
+  N15["15. raise MODEL_UNAVAILABLE"]
+  N16{"16. errors tidak kosong?"}
+  N17["17. result.fallback = True, fallback_reason"]
+  N18["18. log, return result"]
+  N19(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N12
+  N3 -->|ya| N4
+  N3 -->|tidak| N7
+  N4 -->|ya| N5
+  N4 -->|tidak| N6
+  N5 --> N6
+  N6 -->|lanjut| N2
+  N7 -->|tidak| N8
+  N7 -->|ya| N9
+  N8 --> N12
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N19
+  N11 -->|lanjut| N2
+  N12 -->|ya| N13
+  N12 -->|tidak| N16
+  N13 -->|ya| N14
+  N13 -->|tidak| N15
+  N14 --> N19
+  N15 --> N19
+  N16 -->|ya| N17
+  N16 -->|tidak| N18
+  N17 --> N18
+  N18 --> N19
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n16((16))
+  n17((17))
+  n18((18))
+  n19((19))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n12
+  n3 -->|Y| n4
+  n3 -->|T| n7
+  n4 -->|Y| n5
+  n4 -->|T| n6
+  n5 --> n6
+  n6 --> n2
+  n7 -->|T| n8
+  n7 -->|Y| n9
+  n8 --> n12
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n19
+  n11 --> n2
+  n12 -->|Y| n13
+  n12 -->|T| n16
+  n13 -->|Y| n14
+  n13 -->|T| n15
+  n14 --> n19
+  n15 --> n19
+  n16 -->|Y| n17
+  n16 -->|T| n18
+  n17 --> n18
+  n18 --> n19
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 26**, jumlah node **N = 19**, node predikat (keputusan) **P = 8** (node 2, 3, 4, 7, 9, 12, 13, 16).
+- Cara 1: V(G) = E − N + 2 = 26 − 19 + 2 = **9**
+- Cara 2: V(G) = P + 1 = 8 + 1 = **9**
+- Cara 3: jumlah region = 8 region tertutup + 1 region luar = **9** — R1 (ditutup cabang node 2), R2 (ditutup cabang node 3), R3 (ditutup cabang node 4), R4 (ditutup cabang node 7), R5 (ditutup cabang node 9), R6 (ditutup cabang node 12), R7 (ditutup cabang node 13), R8 (ditutup cabang node 16), R9 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 9.** Artinya minimal 9 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 12 → 13 → 15 → 19
+- **J2:** 1 → 2 → 3 → 7 → 8 → 12 → 16 → 18 → 19
+- **J3:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 3 → 7 → 8 → 12 → 16 → 17 → 18 → 19
+- **J4:** 1 → 2 → 3 → 7 → 9 → 10 → 19
+- **J5:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 12 → 13 → 14 → 19
+- **J6:** 1 → 2 → 3 → 4 → 6 → 2 → 12 → 13 → 15 → 19
+- **J7:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 3 → 4 → 5 → 6 → 2 → 12 → 13 → 14 → 19
+- **J8:** 1 → 2 → 3 → 4 → 6 → 2 → 3 → 7 → 8 → 12 → 16 → 18 → 19
+- **J9:** 1 → 2 → 12 → 16 → 17 → 18 → 19 — *tidak layak dieksekusi (infeasible)*
+- **J10:** 1 → 2 → 12 → 13 → 14 → 19 — *tidak layak dieksekusi (infeasible)*
+
+Rank vektor-edge dari 10 jalur di atas = 9 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | rantai kosong | MODEL_UNAVAILABLE | ProviderError MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_jalur_1_tanpa_provider_model_unavailable" |
+| J2 | [gemini berhasil, blip] | hasil gemini, fallback False; blip tidak dipanggil | provider gemini, fallback False, blip 0 panggilan | Lulus | P:test_whitebox "test_jalur_2_provider_pertama_berhasil_tanpa_cadangan"; P:test_gemini "test_sukses_keluaran_terstruktur_dan_kalimat_siap_baca" |
+| J3 | [gemini MODEL_BUSY, blip berhasil] | hasil blip, fallback True, alasan MODEL_BUSY | provider blip, fallback True, MODEL_BUSY | Lulus | P:test_whitebox "test_jalur_3_pertama_gagal_kode_cadangan_kedua_berhasil"; P:test_gemini "test_429_model_busy_otomatis_ke_cadangan_dan_provider_tercatat" |
+| J4 | [gemini MODEL_SAFETY, blip] | MODEL_SAFETY dilempar, blip tidak dipanggil | MODEL_SAFETY, blip 0 panggilan | Lulus | P:test_whitebox "test_jalur_4_galat_bukan_kode_cadangan_langsung_dilempar"; P:test_chain "test_safety_gemini_tidak_dialihkan" |
+| J5 | [gemini MODEL_TIMEOUT] | galat pertama (MODEL_TIMEOUT) dilempar | MODEL_TIMEOUT | Lulus | P:test_whitebox "test_jalur_5_satu_provider_gagal_tanpa_sisa_galat_pertama_dilempar"; P:test_gemini "test_429_tanpa_cadangan_kode_model_busy" |
+| J6 | [slot BLIP belum siap] | retry dipanggil, tanpa peringatan, MODEL_UNAVAILABLE | retry 1×, warning 0×, MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_jalur_6_hanya_cadangan_belum_siap_tanpa_galat" |
+| J7 | [gemini MODEL_BUSY, slot BLIP belum siap] | peringatan "belum siap", retry, MODEL_BUSY dilempar | log "belum siap", retry 1×, MODEL_BUSY | Lulus | P:test_whitebox "test_jalur_7_utama_gagal_cadangan_belum_siap_dicatat_lalu_galat_utama"; P:test_gemini "test_cadangan_belum_siap_galat_asli_diteruskan" |
+| J8 | [slot lokal belum siap, openrouter berhasil] | hasil openrouter, fallback False | provider openrouter, fallback False | Lulus | P:test_whitebox "test_jalur_8_cadangan_belum_siap_dilewati_lalu_provider_berikutnya_berhasil" |
+| J9 | – (tidak ada masukan yang bisa) | hasil dengan fallback True tanpa provider dicoba | Tidak layak dieksekusi: tanpa iterasi loop, result pasti None sehingga node 12 tidak bisa bernilai "tidak" | Tidak layak (infeasible) | – (tidak bisa diuji; tepi 12→16 dan 16→17 sudah dilalui J2, J3) |
+| J10 | – (tidak ada masukan yang bisa) | galat pertama dilempar tanpa provider dicoba | Tidak layak dieksekusi: tanpa iterasi loop, errors pasti kosong sehingga node 13 tidak bisa bernilai "ya" | Tidak layak (infeasible) | – (tidak bisa diuji; tepi 13→14 sudah dilalui J5, J7) |
+
+### F7 — Pengurutan baris teks atas→bawah, kiri→kanan
+
+- **Fungsi:** `urutkanBaris` · **Lokasi:** `extension/shared/ocr.js:31` (baris 31–42) · **Kebutuhan:** PF-06
+- Prinsip yang sama dengan urutan gambar di panel (RF-07, `extension/content/content.js` `ROW_PX`/`cssReordered`); fungsi di content script itu berada di dalam closure dan tidak bisa diimpor tes unit tanpa mengubah kode, jadi diuji lewat E2E "layout grid dengan order CSS → urutan visual (atas→bawah, kiri→kanan)".
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+31  export function urutkanBaris(baris) {
+32    const sisa = [...(baris ?? [])].filter((b) => b?.bbox).sort((a, b) => tengahY(a.bbox) - tengahY(b.bbox));
+33    const deret = [];
+34    for (const b of sisa) {
+35      const akhir = deret.at(-1);
+36      // Sebaris bila pusat vertikalnya berjarak < setengah tinggi baris.
+37      if (akhir && Math.abs(tengahY(akhir[0].bbox) - tengahY(b.bbox)) < Math.min(tinggi(akhir[0].bbox), tinggi(b.bbox)) / 2) {
+38        akhir.push(b);
+39      } else deret.push([b]);
+40    }
+41    return deret.flatMap((d) => d.sort((a, b) => a.bbox.x0 - b.bbox.x0));
+42  }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 32–33 | sisa = baris ber-bbox diurut pusat-Y; deret = [] | proses |
+| 2 | 34 | masih ada baris b? | **keputusan** |
+| 3 | 35–37 | akhir = deret terakhir; ada? | **keputusan** |
+| 4 | 37 | selisih pusat-Y < setengah tinggi? | **keputusan** |
+| 5 | 38 | akhir.push(b) — sebaris | proses |
+| 6 | 39 | deret.push([b]) — baris baru | proses |
+| 7 | 41 | return tiap deret diurut x0 (kiri→kanan) | proses |
+| 8 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. sisa = baris ber-bbox diurut pusat-Y, deret = []"]
+  N2{"2. masih ada baris b?"}
+  N3{"3. akhir = deret terakhir, ada?"}
+  N4{"4. selisih pusat-Y < setengah tinggi?"}
+  N5["5. akhir.push(b) — sebaris"]
+  N6["6. deret.push([b]) — baris baru"]
+  N7["7. return tiap deret diurut x0 (kiri→kanan)"]
+  N8(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N7
+  N3 -->|ya| N4
+  N3 -->|tidak| N6
+  N4 -->|ya| N5
+  N4 -->|tidak| N6
+  N5 -->|lanjut| N2
+  N6 -->|lanjut| N2
+  N7 --> N8
+```
+
+**2b. Flow graph** (lingkaran = node bernomor, panah = edge)
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n7
+  n3 -->|Y| n4
+  n3 -->|T| n6
+  n4 -->|Y| n5
+  n4 -->|T| n6
+  n5 --> n2
+  n6 --> n2
+  n7 --> n8
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- Jumlah edge **E = 10**, jumlah node **N = 8**, node predikat (keputusan) **P = 3** (node 2, 3, 4).
+- Cara 1: V(G) = E − N + 2 = 10 − 8 + 2 = **4**
+- Cara 2: V(G) = P + 1 = 3 + 1 = **4**
+- Cara 3: jumlah region = 3 region tertutup + 1 region luar = **4** — R1 (ditutup cabang node 2), R2 (ditutup cabang node 3), R3 (ditutup cabang node 4), R4 (region luar).
+- **Ketiga cara memberi hasil sama: V(G) = 4.** Artinya minimal 4 jalur independen perlu diuji.
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 7 → 8
+- **J2:** 1 → 2 → 3 → 6 → 2 → 7 → 8
+- **J3:** 1 → 2 → 3 → 6 → 2 → 3 → 4 → 6 → 2 → 7 → 8
+- **J4:** 1 → 2 → 3 → 6 → 2 → 3 → 4 → 5 → 2 → 7 → 8
+
+Rank vektor-edge dari 4 jalur di atas = 4 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | [], undefined, [null, tanpa bbox] | [] | [] untuk ketiganya | Lulus | U:whitebox-urutan "jalur 1: daftar kosong / tanpa bbox → loop tidak dijalankan, hasil kosong" |
+| J2 | 1 baris "Halo" | ["Halo"] | ["Halo"] | Lulus | U:whitebox-urutan "jalur 2: satu baris → deret masih kosong (akhir tidak ada), baris jadi deret baru" |
+| J3 | "Bawah" (y 100–120) lalu "Atas" (y 10–30) | ["Atas", "Bawah"] | ["Atas", "Bawah"] | Lulus | U:whitebox-urutan "jalur 3: dua baris berjauhan → deret baru; yang di atas dibaca dulu walau datang belakangan"; U:ocr "PF-06: baris diurutkan atas→bawah, lalu kiri→kanan untuk baris yang sejajar" |
+| J4 | "Kanan" (x 200, pusat 22) lalu "Kiri" (x 0, pusat 20) | ["Kiri", "Kanan"] | ["Kiri", "Kanan"] | Lulus | U:whitebox-urutan "jalur 4: dua baris sejajar (selisih pusat < setengah tinggi) → satu deret, dibaca kiri→kanan" |
+
+## 5. Code coverage
+
+Diukur 29 November 2026, apa adanya (tidak dibulatkan ulang). Log lengkap: `LAMPIRAN/backend-test-coverage.log`,
+`LAMPIRAN/extension-unit.log`, `LAMPIRAN/ai-service-coverage-trace.txt`.
+
+### 5.1 Backend — `node --test --experimental-test-coverage` (192 tes, 192 lulus)
+
+Perintah: `cd backend && node --test --experimental-test-coverage "test/**/*.test.js"`.
+
+| Modul | Statement (baris) % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `src/app.js` | 89.53 | 66.67 | 55.56 | 70, 75–82 |
+| `src/config.js` | 93.44 | 85.19 | 100.00 | 11, 13–15, 82–83, 85–86 |
+| `src/container.js` | 100.00 | 66.67 | 100.00 | – |
+| `src/db/index.js` | 55.81 | 76.19 | 78.57 | 49–50, 56–57, 97–157, 160–168, 171–172 |
+| `src/db/migrate.js` | 88.37 | 81.82 | 75.00 | 23–27 |
+| `src/db/seed.js` | 100.00 | 60.00 | 100.00 | – |
+| `src/http/cors.js` | 100.00 | 100.00 | 100.00 | – |
+| `src/http/dispatch.js` | 100.00 | 92.31 | 100.00 | – |
+| `src/http/nodeServer.js` | 96.67 | 95.83 | 100.00 | 56, 79–81 |
+| `src/http/pages.js` | 97.80 | 78.57 | 75.00 | 90–91 |
+| `src/http/routes.js` | 100.00 | 100.00 | 97.06 | – |
+| `src/lib/errors.js` | 96.69 | 100.00 | 93.33 | 110–113 |
+| `src/lib/image.js` | 100.00 | 95.92 | 100.00 | – |
+| `src/lib/jwt.js` | 92.59 | 77.78 | 100.00 | 36–37, 46–47 |
+| `src/lib/password.js` | 100.00 | 87.50 | 100.00 | – |
+| `src/lib/rateLimit.js` | 97.22 | 93.33 | 100.00 | 14 |
+| `src/lib/time.js` | 94.59 | 88.89 | 80.00 | 36–37 |
+| `src/lib/validate.js` | 97.44 | 96.36 | 100.00 | 58–59 |
+| `src/server.js` | 55.00 | 25.00 | 0.00 | 23–40 |
+| `src/services/accountService.js` | 98.82 | 92.86 | 100.00 | 147–148 |
+| `src/services/adminService.js` | 100.00 | 88.14 | 100.00 | – |
+| `src/services/aiClient.js` | 95.29 | 86.36 | 100.00 | 35–36, 77–78 |
+| `src/services/descriptionService.js` | 100.00 | 97.73 | 100.00 | – |
+| `src/services/historyService.js` | 100.00 | 75.00 | 100.00 | – |
+| `src/services/midtransClient.js` | 97.78 | 78.57 | 85.71 | 28–29 |
+| `src/services/paymentService.js` | 100.00 | 92.06 | 100.00 | – |
+| `src/services/quotaService.js` | 100.00 | 100.00 | 100.00 | – |
+| `src/services/reportService.js` | 100.00 | 97.30 | 100.00 | – |
+| `src/services/settingsService.js` | 94.12 | 94.12 | 100.00 | 52–58 |
+| `src/services/subscriptionService.js` | 100.00 | 100.00 | 100.00 | – |
+| **Semua berkas** | **94.49** | **90.64** | **93.50** | |
+
+Perubahan karena tes baru (sebelum → sesudah, jalan pertama hari ini 141 tes vs. sekarang 192 tes): total statement
+94.20 → **94.49**, branch 89.52 → **90.64**; `quotaService.js` statement 90.36 → **100**, branch 92.59 → **100**;
+`paymentService.js` branch 87.50 → **92.06**; `image.js` branch 93.18 → **95.92**; `accountService.js` branch
+91.25 → **92.86**. Function % tidak berubah (93.50).
+
+Penjelasan bagian yang rendah:
+- `db/index.js` 55.81%: baris 97–157 adalah driver **MySQL**; tes otomatis memakai SQLite di memori. MySQL diuji
+  manual (PANDUAN_UJI_MANUAL M-06).
+- `server.js` 55% / fungsi 0%: titik masuk proses (`listen`, sinyal). Tes memakai `createNodeServer` langsung.
+- `app.js` fungsi 55.56%: adapter Express yang tidak dipakai tes (tes memakai server `node:http`).
+
+### 5.2 Logika extension — `node --test --experimental-test-coverage unit/` (52 tes, 52 lulus)
+
+| Modul (`extension/shared/`) | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `deskripsi-ai.js` | 98.43 | 87.50 | 100.00 | 83–84 |
+| `deteksi.js` | 100.00 | 95.92 | 100.00 | – |
+| `lapis-lokal.js` | 100.00 | 95.59 | 100.00 | – |
+| `ocr.js` | 100.00 | 81.97 | 100.00 | – |
+| `orientasi.js` | 100.00 | 100.00 | 100.00 | – |
+| `paket-model.js` | 100.00 | 100.00 | 100.00 | – |
+| `qr.js` | 100.00 | 91.30 | 100.00 | – |
+| `warna.js` | 100.00 | 96.55 | 100.00 | – |
+| **Semua berkas** | **99.69** | **91.76** | **100.00** | |
+
+Berkas extension yang berjalan di peramban (`background.js`, `content/content.js`, `offscreen/*`, `pages/*`) **tidak
+diukur coverage-nya**: berkas itu diuji lewat E2E Playwright (131/131 lulus), dan pengukuran coverage V8 di dalam
+extension Chromium belum disiapkan di proyek ini.
+
+### 5.3 ai-service — modul `trace` bawaan Python (121 tes + 22 subtes, semua lulus)
+
+**pytest-cov dan coverage.py tidak terpasang** di `ai-service/.venv`, sehingga dipakai modul `trace` dari pustaka
+standar Python (perintah: `.venv\Scripts\python -m trace --count --summary --missing --module pytest -q`). `trace` hanya
+mengukur **baris**; branch dan function coverage **tidak tersedia** dengan alat ini.
+
+| Modul | Baris dapat dieksekusi | Statement (baris) % | Branch % | Function % |
+|---|---|---|---|---|
+| `app/cloud.py` | 110 | 85 | tidak tersedia | tidak tersedia |
+| `app/config.py` | 147 | 97 | tidak tersedia | tidak tersedia |
+| `app/gemini.py` | 163 | 92 | tidak tersedia | tidak tersedia |
+| `app/image_utils.py` | 47 | 95 | tidak tersedia | tidak tersedia |
+| `app/main.py` | 181 | 85 | tidak tersedia | tidak tersedia |
+| `app/prompts.py` | 58 | 98 | tidak tersedia | tidak tersedia |
+| `app/providers.py` | 93 | 67 | tidak tersedia | tidak tersedia |
+| `app/service.py` | 223 | 96 | tidak tersedia | tidak tersedia |
+| `eval/annotate.py` | 207 | 83 | tidak tersedia | tidak tersedia |
+| `eval/collect.py` | 322 | 89 | tidak tersedia | tidak tersedia |
+| `eval/common.py` | 94 | 92 | tidak tersedia | tidak tersedia |
+| `eval/make_fewshot.py` | 87 | 74 | tidak tersedia | tidak tersedia |
+| `eval/metrics.py` | 135 | 94 | tidak tersedia | tidak tersedia |
+| `eval/run_eval.py` | 270 | 82 | tidak tersedia | tidak tersedia |
+
+Rata-rata tertimbang folder `app/` ≈ 90% baris (dihitung dari persen per modul yang sudah dibulatkan `trace`, jadi
+perkiraan). `providers.py` 67% karena kelas BLIP & MarianMT asli (memuat model ±1 GB) tidak dijalankan di tes unit.
+Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pytest --cov=app --cov-branch`).
+
+## 6. Temuan selama pengujian
+
+| # | Temuan | Jenis | Tindakan |
+|---|---|---|---|
+| T-01 | `image.js` baris 60 (`buffer.length === 0` → IMAGE_INVALID) **tidak pernah bisa dicapai**: setiap base64 yang lolos pemeriksaan baris 55 (tidak kosong, kelipatan 4, maks. dua `=`) selalu menghasilkan ≥ 1 byte. | Kode pertahanan (defensif), bukan bug | Tidak diubah (perilaku tetap). Dicatat sebagai jalur F2-J9 infeasible. Branch coverage `image.js` tetap 95.92% karena cabang ini. |
+| T-02 | `CaptionRouter.describe` punya dua jalur dasar yang tidak bisa dicapai karena loop (F6-J9, J10). | Sifat struktur loop | Tidak perlu tindakan; semua edge tetap dilalui jalur lain. |
+| T-03 | Cabang `quotaService.js` baris 52–59 (balapan saat INSERT kuota & galat basis data) **sebelumnya tidak punya tes**. | Celah tes | Ditambah tes F3-J4, J5 → coverage modul 100%. |
+| T-04 | Notifikasi Midtrans dengan status yang tidak dikenal (mis. `authorize`, `refund`) belum diuji. | Celah tes | Ditambah tes F4-J5, J8: dijawab "diterima, diabaikan", status transaksi tidak berubah (sesuai desain). |
+| T-05 | Fungsi pengurutan gambar & pengisian `alt` di `content/content.js` berada di dalam closure content script sehingga tidak bisa diimpor tes unit tanpa mengubah kode. | Keterbatasan uji | Tidak diubah; diuji black box lewat E2E ("layout grid dengan order CSS → urutan visual…", "setelah dideskripsikan: alt asli bermakna tidak ditimpa…"). |
+
+**Tidak ditemukan bug** yang mengubah perilaku program, sehingga tidak ada commit `fix(...)`.
+
+## 7. Ringkasan & kesimpulan
+
+| Fungsi | V(G) | Jalur dasar | Lulus | Infeasible |
+|---|---|---|---|---|
+| F1 `login` | 6 | 6 | 6 | 0 |
+| F2 `decodeImagePayload` | 15 | 15 | 14 | 1 |
+| F3 `increment (dipanggil reserve)` | 5 | 5 | 5 | 0 |
+| F4 `handleNotification` | 9 | 9 | 9 | 0 |
+| F5 `deleteUser + assertNotLastAdmin` | 7 | 7 | 7 | 0 |
+| F6 `CaptionRouter.describe` | 9 | 10 | 8 | 2 |
+| F7 `urutkanBaris` | 4 | 4 | 4 | 0 |
+| **Total** | **55** | **56** | **53** | **3** |
+
+1. Ketujuh fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+   tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
+   sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
+2. Dari 56 jalur dasar, **53 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
+   tertulis (T-01, T-02). Tidak ada jalur layak yang tanpa tes.
+3. Coverage backend 94.49% statement / 90.64% branch / 93.50% function, logika extension 99.69% / 91.76% / 100%, ai-service ≈ 90% baris (branch tidak terukur karena pytest-cov
+   tidak terpasang).
+4. Semua suite lulus pada 29 November 2026: backend 192/192, ai-service 121/121 (+22 subtes), unit extension 52/52,
+   E2E 131/131.
