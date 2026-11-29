@@ -1,0 +1,319 @@
+▶ aiClient.caption
+  ✔ mengirim gambar dan bahasa, lalu memetakan respons (6.5252ms)
+  ✔ Tahap 1: meneruskan petunjuk halaman dan memetakan field terstruktur Gemini (1.3529ms)
+  ✔ Tahap 1: filter keamanan → AI_BLOCKED 422; sibuk/kuota Gemini → AI_BUSY 503 (bukan 500) (2.5597ms)
+  ✔ AI_UNAVAILABLE saat koneksi gagal (1.6424ms)
+  ✔ AI_TIMEOUT saat waktu habis (1.5565ms)
+  ✔ AI_FAILED membawa pesan dari layanan AI untuk gambar tak terbaca (0.4737ms)
+  ✔ AI_FAILED bila deskripsi kosong (1.6324ms)
+  ✔ AI_UNAVAILABLE saat layanan AI 503 (model belum siap) (0.6476ms)
+✔ aiClient.caption (20.1588ms)
+▶ aiClient.health
+  ✔ ok:false saat layanan AI mati (0.5182ms)
+✔ aiClient.health (0.7223ms)
+▶ lib: password & JWT
+  ✔ hash scrypt dapat diverifikasi dan tidak menyimpan teks asli (RNF-08) (301.3015ms)
+  ✔ JWT valid, tanda tangan dicek, kedaluwarsa terdeteksi (3.7623ms)
+✔ lib: password & JWT (307.7491ms)
+▶ Akun: UC-AKUN-01..05
+  ✔ UC-AKUN-01: registrasi membuat akun Gratis dan mengembalikan token (167.0568ms)
+  ✔ UC-AKUN-01 alt: email sudah terdaftar → 409 (88.2939ms)
+  ✔ UC-AKUN-01 gagal: data tidak valid → 400 dengan nama field (15.1213ms)
+  ✔ UC-AKUN-05: login benar → token; salah → 401 pesan generik (243.7454ms)
+  ✔ RNF-09: endpoint terlindungi menolak tanpa token / token palsu / kedaluwarsa (92.9901ms)
+  ✔ UC-AKUN-02: melihat profil (86.2236ms)
+  ✔ UC-AKUN-03: ubah nama; ubah sandi wajib sandi lama (412.8256ms)
+  ✔ RF-03: ubah email wajib sandi saat ini; email dipakai orang lain → 409; format salah → 400 (484.5576ms)
+  ✔ UC-AKUN-04: hapus akun wajib ketik "HAPUS" + sandi; riwayat ikut terhapus; token dicabut (328.2246ms)
+  ✔ RF-04: laporan, pengaturan, dan kuota ikut terhapus; data akun lain tetap; konfirmasi bukan teks → 400 (225.5938ms)
+  ✔ RF-03: nama/sandi bukan teks → 400 berbahasa Indonesia; tanpa perubahan → 400 (146.0732ms)
+  ✔ token akun terhapus tidak berlaku untuk akun lain yang kebetulan mendapat ID sama (137.8795ms)
+  ✔ JSON rusak → 400, rute tak dikenal → 404 (5.1947ms)
+✔ Akun: UC-AKUN-01..05 (2560.8893ms)
+▶ BVA: kata sandi & email (RF-01)
+  ✔ BVA-01: kata sandi 7 karakter ditolak, 8 karakter diterima (190.8909ms)
+  ✔ BVA-02: kata sandi 72 karakter diterima, 73 karakter ditolak (94.3907ms)
+  ✔ BVA-03: email tanpa domain / tanpa @ ditolak; email sama beda huruf besar → 409 (182.7685ms)
+✔ BVA: kata sandi & email (RF-01) (669.8419ms)
+▶ BVA: kuota, riwayat, token (RF-09, RF-14, RNF-09)
+  ✔ BVA-04: reset kuota tepat 00.00.00 WITA — 23.59.59 WITA masih ditolak, 00.00.00 WITA diterima (146.5083ms)
+  ✔ BVA-05: riwayat Gratis — umur 7 hari kurang 1 menit tampil, 7 hari lebih 1 menit tersembunyi (255.1582ms)
+  ✔ BVA-06: token berlaku 7 hari — 1 detik sebelum habis diterima, tepat saat habis 401 SESSION_EXPIRED (88.7897ms)
+  ✔ BVA-07: gambar tepat 5 MB diterima, 5 MB + 1 byte ditolak 413 tanpa memakai kuota (253.0407ms)
+  ✔ BVA-08: SVG (teks XML) ditolak 415 IMAGE_UNSUPPORTED lewat API, kuota tidak terpakai (97.3342ms)
+✔ BVA: kuota, riwayat, token (RF-09, RF-14, RNF-09) (930.8476ms)
+▶ BVA: kecepatan suara (RF-19)
+  ✔ BVA-10: kecepatan 0,5 dan 2,0 diterima; 0,49 dan 2,01 ditolak 400 (93.5008ms)
+✔ BVA: kecepatan suara (RF-19) (177.9675ms)
+▶ BVA: fungsi validasi gambar langsung (RF-09)
+  ✔ BVA-09: batas ukuran berlaku pada byte hasil decode, bukan panjang teks base64 (41.9178ms)
+✔ BVA: fungsi validasi gambar langsung (RF-09) (42.0823ms)
+▶ CORS: ALLOWED_ORIGINS diisi
+  ✔ origin extension yang terdaftar mendapat Allow-Origin miliknya sendiri (bukan *) (54.1827ms)
+  ✔ situs web lain tidak mendapat header Allow-Origin (11.2552ms)
+  ✔ preflight OPTIONS: hanya origin terdaftar yang diberi izin metode & header (7.3999ms)
+  ✔ localhost tidak otomatis diizinkan bila daftar diisi (4.5602ms)
+✔ CORS: ALLOWED_ORIGINS diisi (275.7065ms)
+▶ CORS: ALLOWED_ORIGINS kosong (development)
+  ✔ hanya http://localhost dan http://127.0.0.1 yang diizinkan (1.6041ms)
+✔ CORS: ALLOWED_ORIGINS kosong (development) (1.8306ms)
+▶ Deskripsi + kuota + riwayat (UC-GBR-04/05, UC-RWY-01..04)
+  ✔ wajib login (62.0196ms)
+  ✔ deskripsi tersimpan ke riwayat dan kuota berkurang (143.2163ms)
+  ✔ UC-GBR-04 alt: kuota Gratis 10/hari, permintaan ke-11 ditolak tanpa memanggil AI (142.0888ms)
+  ✔ kuota direset pukul 00.00 WITA (bukan UTC) (131.1589ms)
+  ✔ permintaan serentak tidak bisa melewati batas kuota (145.3615ms)
+  ✔ AI gagal → kuota dikembalikan & riwayat tidak dibuat (RNF-06) (95.9519ms)
+  ✔ Gemini gagal + BLIP tidak siap (jawaban asli ai-service) → galat jelas bukan 500, kuota dikembalikan (374.9414ms)
+  ✔ gambar tidak valid → 400, kuota tidak terpakai (85.8974ms)
+  ✔ UC-RWY-02: Gratis hanya melihat 7 hari terakhir; data lama disembunyikan, bukan dihapus (179.0586ms)
+  ✔ UC-RWY-02 alt: riwayat kosong (87.3163ms)
+  ✔ UC-RWY-03/04: tidak bisa melihat/menghapus riwayat milik orang lain; hapus milik sendiri (194.2658ms)
+  ✔ Tahap 1: jenis gambar & provider disimpan di riwayat; petunjuk halaman diteruskan ke AI (92.2201ms)
+  ✔ Tahap 1: AI ditahan filter keamanan → 422 jelas, kuota dikembalikan (75.4392ms)
+  ✔ RF-16: hapus semua riwayat wajib {semua: true}, hanya milik sendiri (termasuk yang disembunyikan) (182.4649ms)
+  ✔ RF-15: detail riwayat memuat jenis gambar & provider (null untuk riwayat lama) (77.7952ms)
+  ✔ paginasi riwayat (92.4149ms)
+✔ Deskripsi + kuota + riwayat (UC-GBR-04/05, UC-RWY-01..04) (2326.3211ms)
+▶ descriptionService.describe (UC-GBR-04/05)
+  ✔ mengembalikan deskripsi beserta metadata (6.9249ms)
+  ✔ bahasa default "id", menerima "en" (0.5276ms)
+  ✔ menolak bahasa yang tidak didukung tanpa memanggil AI (1.9542ms)
+  ✔ menolak body bukan objek (0.3522ms)
+  ✔ tidak memanggil AI bila gambar tidak valid (0.4189ms)
+✔ descriptionService.describe (UC-GBR-04/05) (13.9039ms)
+▶ decodeImagePayload
+  ✔ menerima base64 PNG murni (2.5445ms)
+  ✔ menerima data URL dan membuang prefiksnya (0.4087ms)
+  ✔ mengenali JPEG dari magic bytes (0.261ms)
+  ✔ menolak gambar kosong (1.3795ms)
+  ✔ menolak base64 rusak (0.6264ms)
+  ✔ menolak format bukan gambar (mis. teks/SVG) (1.3766ms)
+  ✔ menolak gambar melebihi batas ukuran (1.2823ms)
+✔ decodeImagePayload (10.9162ms)
+▶ sniffImageMime
+  ✔ mengenali GIF dan WebP (1.6347ms)
+  ✔ mengembalikan null untuk data pendek/tidak dikenal (0.7294ms)
+✔ sniffImageMime (4.8022ms)
+▶ Migrasi aman (Tahap 1)
+  ✔ berkas SQLite lama tanpa kolom jenis_gambar/provider → kolom ditambah, data lama tetap (141.0532ms)
+  ✔ skema baru sudah memuat kolom → tidak ada yang ditambah (42.1517ms)
+✔ Migrasi aman (Tahap 1) (185.7512ms)
+▶ Premium — mode simulasi (UC-PRM-01..04)
+  ✔ UC-PRM-01: paket Bulanan Rp15.000 / 30 hari (54.6796ms)
+  ✔ RF-23: daftar paket publik (tanpa login), hanya paket aktif, tidak membuat transaksi (10.1546ms)
+  ✔ UC-PRM-02/03: bayar (simulasi) → akun Premium, kuota tanpa batas, nada suara terbuka (226.3643ms)
+  ✔ memproses ulang pembayaran yang sama tidak menambah masa aktif (idempoten) (92.8436ms)
+  ✔ W2: Premium memperpanjang → masa aktif disambung 30 hari (106.2137ms)
+  ✔ UC-PRM-03 alt: pembayaran gagal → tetap Gratis (99.1714ms)
+  ✔ masa Premium habis → otomatis kembali Gratis dan riwayat lama tersembunyi lagi (ADR-09) (185.1131ms)
+  ✔ UC-PRM-04: transaksi orang lain tidak dapat dilihat; paket tidak ada → 404 (172.7167ms)
+  ✔ webhook Midtrans ditolak saat mode simulasi (4.8378ms)
+✔ Premium — mode simulasi (UC-PRM-01..04) (1145.7708ms)
+▶ Premium — Midtrans Sandbox (klien asli, HTTP palsu)
+  ✔ membuat transaksi Snap dengan Basic auth & gross_amount bulat (102.6422ms)
+  ✔ notifikasi dengan tanda tangan salah → 403 (100.3412ms)
+  ✔ notifikasi settlement valid → Premium (dan notifikasi ganda aman) (102.1274ms)
+  ✔ tanpa webhook (localhost): status dicek langsung ke Midtrans saat pengguna membuka status (99.97ms)
+  ✔ notifikasi expire → kedaluwarsa (85.6541ms)
+[pembayaran] notifikasi ditolak: nominal 1000.00 ≠ 15000 untuk NV-7-MX1DOK5T-502463
+  ✔ RF-25: nominal dimanipulasi ditolak (tanda tangan sah, nominal ≠ database) → tetap Gratis (88.5709ms)
+[pembayaran] Status API tidak cocok dengan database untuk NV-8-MX1DOK8B-B32D3F
+  ✔ RF-25: nominal notifikasi cocok tetapi Status API Midtrans berbeda → ditolak (91.6893ms)
+  ✔ RF-25: notifikasi "settlement" tetapi Status API masih pending → tidak diaktifkan (81.0339ms)
+  ✔ RF-25: transaksi tidak dikenal Status API Midtrans → 409, tidak diaktifkan (75.8057ms)
+  ✔ RF-25: order_id yang tidak ada di database → 404 (2.7594ms)
+[pembayaran] Status API tidak cocok dengan database untuk NV-11-MX1DOKF0-7F7E32; status tidak diubah
+  ✔ RF-25: cek status manual juga menolak nominal Status API yang berbeda (75.9527ms)
+  ✔ harga selalu dari database server: jumlah/harga kiriman klien diabaikan (76.9385ms)
+  ✔ server key Midtrans tidak pernah ikut dalam respons API (72.591ms)
+  ✔ pemetaan status Midtrans (0.2764ms)
+✔ Premium — Midtrans Sandbox (klien asli, HTTP palsu) (1135.9553ms)
+▶ Admin — pengguna (UC-ADM-01..04)
+  ✔ RNF-10: pengguna biasa ditolak (74.9705ms)
+  ✔ UC-ADM-01: tambah pengguna; email ganda ditolak (210.7474ms)
+  ✔ UC-ADM-02: daftar & pencarian (5.4423ms)
+  ✔ UC-ADM-03: nonaktifkan akun → login & token lama ditolak (148.5287ms)
+  ✔ Admin tidak bisa menonaktifkan / menghapus diri sendiri (8.5622ms)
+  ✔ UC-ADM-04: hapus pengguna → riwayat terhapus, transaksi tetap tanpa identitas (ADR-13) (84.6027ms)
+  ✔ dashboard Admin disajikan di /admin/ (6.5452ms)
+✔ Admin — pengguna (UC-ADM-01..04) (685.6256ms)
+▶ Admin — aturan RF-21/22/27..30 (Langkah 2)
+  ✔ RNF-10: SETIAP rute /api/v1/admin dicek peran di server (pengguna → 403, tanpa login → 401) (114.5651ms)
+  ✔ RNF-10: peran dibaca dari database, bukan dari token — Admin yang diturunkan langsung ditolak (403) (178.2058ms)
+  ✔ RF-30: hapus wajib konfirmasi dengan mengetik email pengguna (kosong/salah → 400, data tetap ada) (100.5293ms)
+  ✔ RF-30: Admin aktif terakhir tidak bisa dihapus, diturunkan, atau dinonaktifkan (409 LAST_ADMIN) (4.0815ms)
+  ✔ RF-30: Admin yang baru diturunkan tidak bisa lagi menurunkan Admin lain (403), tetap ada 1 Admin aktif (160.5784ms)
+  ✔ RF-30: Admin lain boleh dihapus selama masih ada Admin aktif (134.0917ms)
+Error: disk penuh (simulasi)
+    at app.db.run (file:///E:/NaraVisi_Final/naravisi/backend/test/premiumAdmin.test.js:482:49)
+    at file:///E:/NaraVisi_Final/naravisi/backend/src/services/adminService.js:142:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///E:/NaraVisi_Final/naravisi/backend/src/db/index.js:78:24
+  ✔ RF-30: hapus dalam SATU transaksi — bila langkah terakhir gagal, riwayat & transaksi tidak berubah (75.5394ms)
+  ✔ RF-30: laporan yang pernah ditinjau Admin yang dihapus tetap ada (peninjau dikosongkan) (210.7286ms)
+  ✔ RF-22: status laporan hanya "baru" atau "ditinjau" sesuai SRS; status lain ditolak (94.4845ms)
+✔ Admin — aturan RF-21/22/27..30 (Langkah 2) (1238.4704ms)
+▶ Admin — balapan: dua Admin terakhir saling menghapus/menurunkan bersamaan (RF-30)
+  ✔ saling menurunkan → satu berhasil, satu LAST_ADMIN; tersisa tepat 1 Admin aktif (216.4943ms)
+  ✔ saling menonaktifkan → satu berhasil, satu LAST_ADMIN (218.4382ms)
+  ✔ saling menghapus → satu berhasil, satu LAST_ADMIN; tersisa tepat 1 Admin aktif (218.7423ms)
+✔ Admin — balapan: dua Admin terakhir saling menghapus/menurunkan bersamaan (RF-30) (654.092ms)
+▶ APP_ENV=production: konfigurasi wajib lengkap
+  ✔ konfigurasi lengkap diterima; appEnv = production (2.0825ms)
+  ✔ tanpa kunci sama sekali → SEMUA masalah dilaporkan sekaligus (0.7764ms)
+  ✔ JWT_SECRET kosong → ditolak dengan pesan yang menyebut JWT_SECRET (0.5973ms)
+  ✔ PUBLIC_URL kosong → ditolak dengan pesan yang menyebut PUBLIC_URL (0.2304ms)
+  ✔ ALLOWED_ORIGINS kosong → ditolak dengan pesan yang menyebut ALLOWED_ORIGINS (0.1805ms)
+  ✔ MIDTRANS_SERVER_KEY kosong → ditolak dengan pesan yang menyebut MIDTRANS_SERVER_KEY (0.1866ms)
+  ✔ JWT_SECRET < 32 karakter ditolak (0.2862ms)
+  ✔ PUBLIC_URL http:// ditolak (wajib https) (0.2224ms)
+  ✔ MIDTRANS_IS_PRODUCTION=true ditolak (wajib Sandbox) (0.3022ms)
+  ✔ APP_ENV selain development/production ditolak (0.8367ms)
+  ✔ APP_ENV kosong = development (perilaku lama tetap) (0.2597ms)
+✔ APP_ENV=production: konfigurasi wajib lengkap (8.6692ms)
+▶ APP_ENV=production: server gagal start dengan pesan jelas
+  ✔ tanpa kunci → keluar kode 1, pesan menyebut semua variabel, tanpa jejak tumpukan (410.9484ms)
+  ✔ PUBLIC_URL http:// saja yang salah → hanya itu yang disebut (424.7791ms)
+✔ APP_ENV=production: server gagal start dengan pesan jelas (836.1497ms)
+▶ APP_ENV=production: rute simulasi pembayaran tidak terdaftar
+  ✔ production: GET & POST /pay/simulate/:orderId → 404 (57.3037ms)
+  ✔ production: pembayaran memakai Midtrans Sandbox, bukan simulasi (0.6361ms)
+  ✔ development: halaman simulasi tetap ada (untuk tes & pengembangan) (147.6898ms)
+✔ APP_ENV=production: rute simulasi pembayaran tidak terdaftar (421.4793ms)
+▶ TRUST_PROXY: batas login gagal memakai IP asli di belakang proxy (nginx / cloudflared)
+  ✔ TRUST_PROXY harus bilangan bulat ≥ 0 (0.4615ms)
+  ✔ TRUST_PROXY=1: penyerang dari IP lain tidak bisa mengunci akun korban (994.3145ms)
+  ✔ tanpa TRUST_PROXY: X-Forwarded-For diabaikan (tidak bisa dipalsukan bila tanpa proxy) (958.7664ms)
+✔ TRUST_PROXY: batas login gagal memakai IP asli di belakang proxy (nginx / cloudflared) (1954.0883ms)
+▶ Keamanan (Fase 7)
+  ✔ E-01: 10 login gagal berturut-turut → dikunci 15 menit, lalu bisa lagi (1106.4021ms)
+  ✔ E-01: login berhasil mengatur ulang hitungan gagal (1568.0778ms)
+  ✔ E-02: body besar hanya diterima di /descriptions (93.2505ms)
+  ✔ E-03: halaman HTML membawa Content-Security-Policy & X-Frame-Options (7.5644ms)
+✔ Keamanan (Fase 7) (2942.1238ms)
+▶ Pengaturan (UC-AKS-01..03)
+  ✔ UC-AKS-01: nilai bawaan (185.7576ms)
+  ✔ UC-AKS-02: ubah bahasa & pintasan (dinormalkan) (96.0125ms)
+  ✔ RF-17: pengaturan milik masing-masing pengguna; tanpa login → 401 (178.7815ms)
+  ✔ UC-AKS-02 alt: pintasan bentrok → 409; format salah → 400 (96.0533ms)
+  ✔ UC-AKS-03: Gratis boleh atur kecepatan; nada & jenis suara khusus Premium (105.503ms)
+  ✔ normalizeShortcut (0.4082ms)
+✔ Pengaturan (UC-AKS-01..03) (799.4105ms)
+▶ Laporan (UC-LAP-01..03)
+  ✔ UC-LAP-01 alt: alasan wajib dipilih (9.8524ms)
+  ✔ UC-LAP-01: kirim laporan (3.9394ms)
+  ✔ tidak bisa melaporkan riwayat milik orang lain (404, tidak membocorkan keberadaannya) (97.4343ms)
+  ✔ RNF-10: pengguna biasa tidak bisa membuka daftar laporan Admin (3.6079ms)
+  ✔ UC-LAP-02: Admin melihat laporan beserta gambar, deskripsi, alasan (7.0392ms)
+  ✔ UC-LAP-03: tandai ditinjau wajib tindak lanjut; peninjau tercatat (13.716ms)
+  ✔ hapus riwayat → laporannya ikut terhapus (ADR-13) (6.1754ms)
+✔ Laporan (UC-LAP-01..03) (406.0362ms)
+▶ Laporan dengan pilihan alasan (RF-20)
+  ✔ RF-20: pilih alasan + catatan; "lainnya" wajib catatan; kategori tak dikenal ditolak (15.64ms)
+  ✔ RF-20: catatan opsional maks. 500 karakter; bukan teks → 400 (10.6089ms)
+✔ Laporan dengan pilihan alasan (RF-20) (275.2432ms)
+▶ WB F1 accountService.login — jalur dasar (V(G) = 6)
+  ✔ jalur 1: kata sandi kosong → 400 VALIDATION_ERROR (node 2 benar) (3.2091ms)
+  ✔ jalur 2: sedang dikunci (10 gagal) → 429 TOO_MANY_ATTEMPTS walau sandi benar (node 5 benar) (970.7772ms)
+  ✔ jalur 3: email tidak terdaftar → 401 INVALID_CREDENTIALS (node 8 benar) (77.8893ms)
+  ✔ jalur 4: email ada, sandi salah → 401 INVALID_CREDENTIALS (node 8 salah, node 9 benar) (165.4342ms)
+  ✔ jalur 5: sandi benar, akun nonaktif → 403 ACCOUNT_DISABLED (node 12 benar) (161.0437ms)
+[pembayaran] notifikasi ditolak: nominal 1000.00 ≠ 15000 untuk NV-1-A
+[pembayaran] Status API tidak cocok dengan database untuk NV-1-A
+  ✔ jalur 6: sandi benar, akun aktif → token + profil (node 12 salah) (83.4169ms)
+✔ WB F1 accountService.login — jalur dasar (V(G) = 6) (1597.1153ms)
+▶ WB F2 decodeImagePayload — jalur dasar (V(G) = 15)
+  ✔ jalur 1–3: undefined / null / "" → IMAGE_MISSING (node 1, 2, 3 benar) (0.9701ms)
+  ✔ jalur 4: bukan string → IMAGE_INVALID (node 5 benar) (0.2507ms)
+  ✔ jalur 5: perkiraan ukuran dari panjang base64 > batas + 3 → IMAGE_TOO_LARGE tanpa decode (node 12 benar) (0.4288ms)
+  ✔ jalur 6: hanya spasi → panjang 0 → IMAGE_INVALID (node 14 benar) (0.2076ms)
+  ✔ jalur 7: panjang bukan kelipatan 4 → IMAGE_INVALID (node 15 benar) (0.1922ms)
+  ✔ jalur 8: karakter di luar alfabet base64 → IMAGE_INVALID (node 16 benar) (0.2309ms)
+  ✔ jalur 10: lolos perkiraan tetapi byte hasil decode > batas → IMAGE_TOO_LARGE (node 20 benar) (0.2869ms)
+  ✔ jalur 11: base64 sah tetapi bukan gambar → IMAGE_UNSUPPORTED (node 22 benar) (0.5271ms)
+  ✔ jalur 12: base64 PNG murni → { buffer, mime: image/png } (node 7 salah, node 22 salah) (0.1637ms)
+  ✔ jalur 13: data URL tanpa koma → IMAGE_INVALID (node 8 benar) (0.1476ms)
+  ✔ jalur 14: data URL tanpa ";base64" → IMAGE_INVALID (node 9 benar) (0.1628ms)
+  ✔ jalur 15: data URL sah → prefiks dibuang, PNG dikenali (node 7, 8, 9 ke cabang lanjut) (0.1563ms)
+  ✔ jalur 9 (tidak layak/infeasible): base64 sah dan tidak kosong tidak pernah menghasilkan 0 byte (0.2008ms)
+✔ WB F2 decodeImagePayload — jalur dasar (V(G) = 15) (4.9464ms)
+▶ WB F3 quotaService.increment (lewat reserve) — jalur dasar (V(G) = 5)
+  ✔ jalur 1: baris hari ini ada & belum penuh → UPDATE berhasil, kuota dipesan (node 2 benar) (1.7436ms)
+  ✔ jalur 2: baris ada tetapi sudah 10 → QUOTA_EXCEEDED (node 4 benar) (0.4004ms)
+  ✔ jalur 3: permintaan pertama hari itu → INSERT baris baru (node 6 tanpa galat) (0.3639ms)
+  ✔ jalur 4: INSERT gagal bukan karena duplikat → galat diteruskan (node 8 benar) (0.3082ms)
+  ✔ jalur 5: balapan — permintaan lain membuat baris lebih dulu (duplikat) → UPDATE diulang sekali (node 8 salah) (0.3931ms)
+  ✔ pelengkap: release() mengembalikan kuota sekali saja walau dipanggil dua kali (0.3425ms)
+✔ WB F3 quotaService.increment (lewat reserve) — jalur dasar (V(G) = 5) (4.2569ms)
+▶ WB F4 paymentService.handleNotification — jalur dasar (V(G) = 9)
+  ✔ jalur 1: mode simulasi (Midtrans tidak aktif) → 403 FORBIDDEN (0.8147ms)
+  ✔ jalur 2: tanda tangan salah → 403 INVALID_SIGNATURE (0.3133ms)
+  ✔ jalur 3: order_id tidak ada di database → 404 (0.3091ms)
+  ✔ jalur 4: nominal notifikasi ≠ database → 400 PAYMENT_MISMATCH, Status API tidak dipanggil (0.7508ms)
+  ✔ jalur 5: status notifikasi tidak dikenal → diterima tetapi diabaikan (0.3704ms)
+  ✔ jalur 6: Status API tidak mengenal transaksi → 409 PAYMENT_UNCONFIRMED (0.313ms)
+  ✔ jalur 7: nominal Status API ≠ database → 400 PAYMENT_MISMATCH (0.5206ms)
+  ✔ jalur 8: status dari Status API tidak dikenal → diterima tetapi diabaikan (0.2708ms)
+  ✔ jalur 9: semua lapis cocok → status dari Status API diterapkan (settlement → berhasil + aktivasi) (0.7128ms)
+✔ WB F4 paymentService.handleNotification — jalur dasar (V(G) = 9) (5.2367ms)
+▶ WB F5 adminService.deleteUser + assertNotLastAdmin — jalur dasar (V(G) = 7)
+  ✔ jalur 1: menghapus diri sendiri → 400 (node 1 benar) (0.9591ms)
+  ✔ jalur 2: pengguna tidak ada → 404 (node 3 benar) (0.4704ms)
+  ✔ jalur 3: konfirmasi email kosong → 400, data tetap (node 5 benar) (77.3597ms)
+  ✔ jalur 4: konfirmasi email salah → 400, data tetap (node 7 benar) (75.8891ms)
+  ✔ jalur 5: target pengguna biasa (bukan Admin aktif) → terhapus (node 8 salah) (77.0898ms)
+  ✔ jalur 6: target Admin, masih ada Admin aktif lain → terhapus (node 8 benar, node 9 salah) (71.7167ms)
+  ✔ jalur 7: target Admin aktif terakhir → 409 LAST_ADMIN, tidak terhapus (node 9 benar) (0.519ms)
+✔ WB F5 adminService.deleteUser + assertNotLastAdmin — jalur dasar (V(G) = 7) (383.3011ms)
+ℹ tests 192
+ℹ suites 33
+ℹ pass 192
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5270.8691
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------------------------
+ℹ file                     | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------------------------
+ℹ src                      |        |          |         | 
+ℹ  app.js                  |  89.53 |    66.67 |   55.56 | 70 75-82
+ℹ  config.js               |  93.44 |    85.19 |  100.00 | 11 13-15 82-83 85-86
+ℹ  container.js            | 100.00 |    66.67 |  100.00 | 
+ℹ  db                      |        |          |         | 
+ℹ   index.js               |  55.81 |    76.19 |   78.57 | 49-50 56-57 97-157 160-168 171-172
+ℹ   migrate.js             |  88.37 |    81.82 |   75.00 | 23-27
+ℹ   seed.js                | 100.00 |    60.00 |  100.00 | 
+ℹ  http                    |        |          |         | 
+ℹ   cors.js                | 100.00 |   100.00 |  100.00 | 
+ℹ   dispatch.js            | 100.00 |    92.31 |  100.00 | 
+ℹ   nodeServer.js          |  96.67 |    95.83 |  100.00 | 56 79-81
+ℹ   pages.js               |  97.80 |    78.57 |   75.00 | 90-91
+ℹ   routes.js              | 100.00 |   100.00 |   97.06 | 
+ℹ  lib                     |        |          |         | 
+ℹ   errors.js              |  96.69 |   100.00 |   93.33 | 110-113
+ℹ   image.js               | 100.00 |    95.92 |  100.00 | 
+ℹ   jwt.js                 |  92.59 |    77.78 |  100.00 | 36-37 46-47
+ℹ   password.js            | 100.00 |    87.50 |  100.00 | 
+ℹ   rateLimit.js           |  97.22 |    93.33 |  100.00 | 14
+ℹ   time.js                |  94.59 |    88.89 |   80.00 | 36-37
+ℹ   validate.js            |  97.44 |    96.36 |  100.00 | 58-59
+ℹ  server.js               |  55.00 |    25.00 |    0.00 | 23-40
+ℹ  services                |        |          |         | 
+ℹ   accountService.js      |  98.82 |    92.86 |  100.00 | 147-148
+ℹ   adminService.js        | 100.00 |    88.14 |  100.00 | 
+ℹ   aiClient.js            |  95.29 |    86.36 |  100.00 | 35-36 77-78
+ℹ   descriptionService.js  | 100.00 |    97.73 |  100.00 | 
+ℹ   historyService.js      | 100.00 |    75.00 |  100.00 | 
+ℹ   midtransClient.js      |  97.78 |    78.57 |   85.71 | 28-29
+ℹ   paymentService.js      | 100.00 |    92.06 |  100.00 | 
+ℹ   quotaService.js        | 100.00 |   100.00 |  100.00 | 
+ℹ   reportService.js       | 100.00 |    97.30 |  100.00 | 
+ℹ   settingsService.js     |  94.12 |    94.12 |  100.00 | 52-58
+ℹ   subscriptionService.js | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------------------------
+ℹ all files                |  94.49 |    90.64 |   93.50 | 
+ℹ --------------------------------------------------------------------------------------------
+ℹ end of coverage report

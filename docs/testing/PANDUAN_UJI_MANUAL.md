@@ -1,0 +1,160 @@
+# Panduan Uji Manual — NaraVisi
+
+Panduan ini untuk semua kasus bertanda **[UJI MANUAL]** di `docs/testing/BLACKBOX_NaraVisi.md`. Kasus-kasus itu
+tidak bisa dibuktikan oleh tes otomatis karena membutuhkan perangkat sungguhan: suara speaker, pembaca layar NVDA,
+Google Chrome biasa, akun **Midtrans SANDBOX**, dan model AI asli.
+
+Setelah setiap kasus selesai:
+1. Isi kolom **Hasil Aktual** di `BLACKBOX_NaraVisi.md` dengan apa yang benar-benar terlihat/terdengar.
+2. Ganti **Status** `[UJI MANUAL]` menjadi **Lulus** atau **Gagal**.
+3. Simpan screenshot ke `docs/testing/LAMPIRAN/manual/` dengan nama yang disebut di tiap langkah (mis.
+   `BB-25-11_1_snap.png`).
+4. Perbarui tabel Ringkasan (bagian 5) di dokumen black box, lalu buat ulang versi Word:
+   `python -I scripts/md_ke_docx.py docs/testing/BLACKBOX_NaraVisi.md docs/testing/BLACKBOX_NaraVisi.docx --landscape`.
+
+Tips screenshot di Windows: **Win + Shift + S** (pilih area) lalu tempel di Paint dan simpan sebagai PNG. Untuk bukti
+suara, rekam layar dengan **Win + Alt + R** (Xbox Game Bar, merekam suara sistem) dan simpan sebagai MP4.
+
+## 0. Persiapan (sekali)
+
+| # | Langkah | Hasil yang harus terlihat |
+|---|---|---|
+| 0.1 | Jalankan MySQL (Laragon). Di `backend/`: `npm run db:setup` lalu `npm start` | terminal: server berjalan di port 3000; `http://localhost:3000/api/v1/health` → `status: ok` |
+| 0.2 | Di `ai-service/`: `.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --env-file .env` | log `Layanan AI siap: gemini-…` (lalu `Provider cadangan siap: BLIP …`) |
+| 0.3 | Atau jalankan semuanya sekaligus: `powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1` | ketiga layanan menjawab `/health` |
+| 0.4 | Chrome → `chrome://extensions` → aktifkan *Developer mode* → **Load unpacked** → folder `extension/`. Salin ID extension ke `ALLOWED_ORIGINS=chrome-extension://<ID>` di `backend/.env`, restart backend | kartu NaraVisi 1.1.0 tampil tanpa galat |
+| 0.5 | Catat versi: Chrome (`chrome://version`), NVDA (menu NVDA → Bantuan → Tentang), Windows | tulis di bagian 1.1 dokumen black box |
+
+Jangan pernah menampilkan isi `.env` di screenshot (kunci Gemini dan server key Midtrans).
+
+Screenshot: `00_extensions.png` (halaman `chrome://extensions` dengan NaraVisi aktif), `00_health.png` (respons
+`/api/v1/health`).
+
+## 1. BB-08-02 & BB-12-02 — Memilih gambar dan suara dengan NVDA (RF-08, RF-12)
+
+Persiapan: NVDA menyala, mouse tidak dipakai sama sekali, akun Gratis sudah masuk, speaker menyala.
+
+| # | Langkah | Yang seharusnya terdengar / terjadi | Hasil (Y/T) | Screenshot / rekaman |
+|---|---|---|---|---|
+| 1 | Buka situs berita (mis. kompas.com), tekan **Alt+Shift+K** | NVDA: "NaraVisi, dialog" + "N gambar ditemukan" | | `BB-08-02_1_panel.png` (panel terbuka) |
+| 2 | Tekan **panah bawah** dua kali | "Gambar 3 dari N · …" beserta keterangan | | `BB-08-02_2_pilih.png` (gambar ke-3 tersorot) |
+| 3 | Tekan **Enter** | "Mendeskripsikan…", lalu suara NaraVisi membacakan deskripsi, tidak bertabrakan dengan NVDA | | rekaman `BB-12-02_3_suara.mp4` (10–20 dtk) |
+| 4 | Tekan **Spasi**, lalu **Spasi** lagi | suara berhenti sejenak, lalu lanjut | | (ikut rekaman) |
+| 5 | Tekan **R** | dibacakan ulang dari awal | | (ikut rekaman) |
+| 6 | Tekan **S** | suara berhenti | | (ikut rekaman) |
+| 7 | Tekan **Esc** | panel tertutup, fokus kembali ke halaman | | `BB-08-02_7_tutup.png` |
+| 8 | Mode baca NVDA: Tab ke gambar yang tadi dideskripsikan | NVDA membacakan deskripsi sebagai teks alternatif | | `BB-12-02_8_alt.png` (NVDA Speech Viewer: menu NVDA → Alat → Penampil Ucapan) |
+
+Lulus bila semua baris Y. Isi BB-08-02 dari baris 1, 2, 7; BB-12-02 dari baris 3–6, 8.
+
+## 2. BB-10-06 — Kualitas & kecepatan model AI asli (RF-10, RNF-04)
+
+Langkah lengkap ada di `docs/PENGUJIAN.md` bagian **M-01**. Ringkas:
+
+1. Pastikan `/health` ai-service menyebut provider Gemini (`provider: gemini`).
+2. Buka 3 situs berita, deskripsikan total **10 gambar** (Alt+Shift+K → pilih → Enter).
+3. Untuk tiap gambar catat: situs, jenis gambar, deskripsi NaraVisi, waktu dari tekan Enter sampai suara mulai
+   (pakai stopwatch HP), dan penilaian akurasi Y / Sebagian / T.
+
+| # | Situs | Jenis gambar | Deskripsi NaraVisi | Waktu (dtk) | Akurat? |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+| 4 | | | | | |
+| 5 | | | | | |
+| 6 | | | | | |
+| 7 | | | | | |
+| 8 | | | | | |
+| 9 | | | | | |
+| 10 | | | | | |
+
+Lulus bila ≥ 70% Y/Sebagian **dan** rata-rata waktu ≤ 5 dtk. Catatan jujur: evaluasi sebelumnya (`docs/PENGUJIAN.md`)
+mencatat Gemini p50 ±10 dtk, jadi kriteria waktu kemungkinan **Gagal** dengan Gemini; tulis apa adanya.
+
+Screenshot: `BB-10-06_<n>.png` untuk tiap gambar (panel dengan teks deskripsi terlihat).
+
+## 3. BB-25-11 & BB-25-12 — Pembayaran Midtrans SANDBOX dengan simulator QRIS (RF-24..RF-26)
+
+**Pembayaran diuji dengan Midtrans SANDBOX, bukan produksi. Tidak ada uang sungguhan yang ditagih.**
+
+Persiapan:
+1. Masuk ke `https://dashboard.sandbox.midtrans.com` (pastikan tulisan **Sandbox** di dashboard).
+2. Settings → Access Keys → salin **Server Key Sandbox** ke `MIDTRANS_SERVER_KEY` di `backend/.env`
+   (`MIDTRANS_IS_PRODUCTION=false`). Restart backend. Log harus menulis "Pembayaran: sandbox".
+3. Gunakan akun NaraVisi **Gratis** baru.
+
+### BB-25-11 — Bayar berhasil
+
+| # | Langkah | Yang seharusnya terjadi | Hasil (Y/T) | Screenshot |
+|---|---|---|---|---|
+| 1 | Popup NaraVisi → Premium → **Beli Premium Bulanan** | tab Snap Midtrans Sandbox terbuka, nominal **Rp15.000** | | `BB-25-11_1_snap.png` (nominal & tulisan sandbox terlihat) |
+| 2 | Pilih **QRIS**; klik kanan gambar QR → *Copy image address* | QR tampil | | `BB-25-11_2_qris.png` |
+| 3 | Buka simulator QRIS Sandbox `https://simulator.sandbox.midtrans.com/qris/index`, tempel alamat gambar QR → **Scan QR** → **Pay** | simulator: pembayaran berhasil | | `BB-25-11_3_simulator.png` |
+| 4 | Kembali ke halaman Premium NaraVisi → **Cek status pembayaran** | status **Premium**, "Berlaku hingga" = hari ini + 30 hari | | `BB-25-11_4_premium.png` |
+| 5 | Dashboard Sandbox → Transactions → transaksi tadi | `order_id` (awalan `NV-`) & nominal 15.000 sama dengan tabel `transaksi` di MySQL | | `BB-25-11_5_dashboard.png` + `BB-25-11_5_mysql.png` (hasil `SELECT order_id, jumlah, status_pembayaran FROM transaksi ORDER BY transaksi_id DESC LIMIT 1;`) |
+| 6 | Popup NaraVisi | kuota tanpa batas | | `BB-25-11_6_popup.png` |
+
+### BB-25-12 — Transaksi kedaluwarsa / dibatalkan
+
+| # | Langkah | Yang seharusnya terjadi | Hasil (Y/T) | Screenshot |
+|---|---|---|---|---|
+| 1 | Dengan akun Gratis lain, Beli Premium Bulanan, pilih QRIS, **jangan bayar** | tab Snap terbuka | | `BB-25-12_1_snap.png` |
+| 2 | Dashboard Sandbox → transaksi tersebut → **Cancel** (atau tunggu sampai *expire*) | status Midtrans *cancel* / *expire* | | `BB-25-12_2_dashboard.png` |
+| 3 | Halaman Premium NaraVisi → Cek status pembayaran | tetap **Gratis**, status transaksi gagal/kedaluwarsa | | `BB-25-12_3_status.png` |
+
+Catatan: webhook Midtrans tidak bisa mencapai `localhost`, sehingga status diperbarui lewat tombol *Cek status*
+(backend bertanya langsung ke Status API Sandbox). Jangan memotret `.env` atau halaman Access Keys.
+
+## 4. BB-PF01-04 — Suara pemandu terdengar (PF-01)
+
+| # | Langkah | Yang seharusnya terdengar | Hasil (Y/T) | Bukti |
+|---|---|---|---|---|
+| 1 | Hapus lalu pasang ulang extension (Load unpacked) | tab sambutan terbuka dan sambutan **terdengar** dari speaker | | rekaman `BB-PF01-04_1.mp4` |
+| 2 | Tutup Chrome, buka lagi (sudah masuk) | sapaan sisa kuota terdengar | | rekaman `BB-PF01-04_2.mp4` |
+| 3 | Buka halaman bergambar | "Ada N gambar" terdengar sekali | | (ikut rekaman) |
+
+## 5. BB-PF04-04 — Gemini gagal → cadangan BLIP asli (PF-04)
+
+| # | Langkah | Yang seharusnya terjadi | Hasil (Y/T) | Screenshot |
+|---|---|---|---|---|
+| 1 | Pastikan `/health` ai-service: `fallback=blip`, `fallback_ready=true` (butuh ±1,5 GB RAM bebas) | JSON health | | `BB-PF04-04_1_health.png` |
+| 2 | Putuskan internet (Wi-Fi mati) sementara ai-service tetap berjalan | – | | – |
+| 3 | Alt+Shift+K → Enter pada gambar di halaman lokal (`scripts\start-demo.ps1 -Contoh`, `http://127.0.0.1:8080/`) | deskripsi tetap muncul, model cadangan diumumkan; log ai-service `cadangan=True` | | `BB-PF04-04_3_panel.png` + `BB-PF04-04_3_log.png` |
+
+## 6. BB-PF10-02 — Florence-2 offline sungguhan (PF-10)
+
+| # | Langkah | Yang seharusnya terjadi | Hasil (Y/T) | Screenshot |
+|---|---|---|---|---|
+| 1 | Pengaturan NaraVisi → bagian model offline → **Unduh Florence-2** | konfirmasi ukuran unduhan dibacakan; setelah setuju, progres tampil sampai selesai | | `BB-PF10-02_1_unduh.png` |
+| 2 | Matikan backend dan Wi-Fi | – | | – |
+| 3 | Alt+Shift+K → Enter pada gambar halaman lokal | deskripsi dari Florence-2 dibacakan walau tanpa internet & server | | `BB-PF10-02_3_panel.png` |
+| 4 | Pengaturan → **Hapus** model | ruang penyimpanan dibebaskan | | `BB-PF10-02_4_hapus.png` |
+
+## 7. BB-PF11-02 — AI bawaan Chrome (Gemini Nano) sungguhan (PF-11)
+
+Butuh Chrome yang mendukung Prompt API dengan input gambar dan model Gemini Nano sudah terunduh
+(`chrome://on-device-internals` → Model Status). Bila perangkat tidak mendukung, tulis "Tidak didukung perangkat" di
+Hasil Aktual dan beri Status **Gagal (lingkungan)** dengan alasan.
+
+| # | Langkah | Yang seharusnya terjadi | Hasil (Y/T) | Screenshot |
+|---|---|---|---|---|
+| 1 | Pengaturan NaraVisi → status AI di perangkat | "tersedia" | | `BB-PF11-02_1_status.png` |
+| 2 | Matikan backend, Alt+Shift+K → Enter | deskripsi dari AI bawaan Chrome dibacakan | | `BB-PF11-02_2_panel.png` |
+
+## 8. Daftar periksa bukti
+
+| Kasus | Bukti wajib |
+|---|---|
+| BB-08-02 | `BB-08-02_1_panel.png`, `_2_pilih.png`, `_7_tutup.png` |
+| BB-10-06 | tabel 10 gambar terisi + `BB-10-06_1..10.png` |
+| BB-12-02 | `BB-12-02_3_suara.mp4`, `BB-12-02_8_alt.png` |
+| BB-25-11 | `BB-25-11_1_snap.png` … `_6_popup.png` (6 berkas + 1 MySQL) |
+| BB-25-12 | `BB-25-12_1_snap.png`, `_2_dashboard.png`, `_3_status.png` |
+| BB-PF01-04 | `BB-PF01-04_1.mp4`, `BB-PF01-04_2.mp4` |
+| BB-PF04-04 | `BB-PF04-04_1_health.png`, `_3_panel.png`, `_3_log.png` |
+| BB-PF10-02 | `BB-PF10-02_1_unduh.png`, `_3_panel.png`, `_4_hapus.png` |
+| BB-PF11-02 | `BB-PF11-02_1_status.png`, `_2_panel.png` |
+
+Uji manual lain yang tidak termasuk kasus black box ini (MySQL sungguhan M-06, respons non-AI M-02, uji pengguna
+tunanetra M-05, lapis lokal M-07) tetap ada di `docs/PENGUJIAN.md` bagian 4.

@@ -1,0 +1,216 @@
+
+> pretest
+> npm run vendor
+
+
+> vendor
+> node ../scripts/salin-vendor.mjs
+
+MediaPipe Tasks Vision 0.10.21 disalin ke extension/vendor/mediapipe
+Model EfficientDet-Lite0 (int8) ada dan SHA-256 cocok.
+jsQR 1.4.0, Tesseract.js 7.0.0, inti 7.0.0, Transformers.js 4.3.2 + ORT 1.31.0-dev.20260914-8d85527a0 disalin ke extension/vendor
+Data bahasa eng (tessdata_fast 4.1.0) ada dan SHA-256 cocok.
+Data bahasa ind (tessdata_fast 4.1.0) ada dan SHA-256 cocok.
+extension/vendor/ siap.
+
+> test
+> node run.mjs
+
+
+Identitas visual v2 (token, kontras, ikon)
+      light teks utama                     14.42:1
+      light teks utama/kartu               15.71:1
+      light teks redup                     6.79:1
+      light teks redup/kartu               7.40:1
+      light teks redup/sorotan             6.41:1
+      light teks/sorotan                   13.61:1
+      light tombol utama                   14.42:1
+      light error                          5.69:1
+      light error/kotak error              5.12:1
+      light sukses                         5.75:1
+      light sukses/kotak sukses            5.32:1
+      light batas kolom                    5.66:1
+      light batas kolom/latar              5.20:1
+      light fokus: cincin dalam/latar      14.42:1
+      light fokus: marigold/cincin dalam   7.41:1
+      dark  teks utama                     14.75:1
+      dark  teks utama/kartu               13.17:1
+      dark  teks redup                     8.53:1
+      dark  teks redup/kartu               7.61:1
+      dark  teks redup/sorotan             5.98:1
+      dark  teks/sorotan                   10.34:1
+      dark  tombol utama                   13.55:1
+      dark  error                          7.13:1
+      dark  error/kotak error              6.00:1
+      dark  sukses                         8.40:1
+      dark  sukses/kotak sukses            6.51:1
+      dark  batas kolom                    5.05:1
+      dark  batas kolom/latar              5.66:1
+      dark  fokus: marigold/cincin dalam   8.06:1
+      dark  fokus: marigold/latar (gelap)  8.06:1
+  ✔ kontras token: teks ≥ 4.5:1, komponen & fokus ≥ 3:1 (terang & gelap)
+  ✔ panel content script memakai nilai token yang sama dengan tokens.css
+  ✔ ikon 16/32/48/128 px tersedia dan berukuran benar
+
+Pemandu suara saat pertama dipasang
+  ✔ tab sambutan terbuka, fokus di judul, sambutan dibacakan; Tab → kolom Email
+
+Akun lewat popup (UC-AKUN-01, UC-AKUN-05)
+  ✔ popup belum masuk menampilkan formulir login dengan fokus di email
+  ✔ popup belum masuk: hanya form Masuk yang terlihat (isVisible)
+  ✔ status server di kaki popup: titik + "Server terhubung"
+  ✔ Masuk/Daftar: tablist dengan panah kiri/kanan, Home/End; hanya satu form tampil
+  ✔ fokus keyboard: outline marigold 3px + cincin tinta (tidak pernah dihapus)
+  ✔ ikon mata: type & aria-label berganti, fokus tetap di tombol, kursor tidak hilang
+  ✔ server belum berjalan → pesan "tidak menjawab" + tombol Coba lagi
+  ✔ server menjawab tetapi galat 500 → pesan berbeda + Coba lagi
+  ✔ server kembali → Coba lagi mengirim ulang form; galat isian tidak menawarkan Coba lagi
+  ✔ klik tab "Daftar" → hanya form Daftar terlihat, fokus tetap di tab
+  ✔ Daftar dengan kolom kosong → error per kolom, aria-invalid, fokus ke Nama
+  ✔ tombol ikon mata di form Daftar (aria-pressed) menampilkan & menyembunyikan sandi
+  ✔ mode gelap: popup belum masuk
+  ✔ registrasi dari popup → langsung masuk sebagai Gratis, kuota 10
+  ✔ login dengan sandi salah → pesan jelas
+  ✔ login benar
+  ✔ popup sudah masuk: sapaan, kartu kuota, tombol pindai + pintasan, menu berikon
+  ✔ Atkinson Hyperlegible dimuat dari berkas lokal (bukan internet)
+  ✔ prefers-reduced-motion: transisi dimatikan; tanpa itu ≤ 150 ms
+  ✔ popup lolos audit aksesibilitas
+  ✔ mode gelap: popup sudah masuk
+
+Pengumuman jumlah gambar saat halaman dibuka
+  ✔ halaman dengan gambar → "Ada 5 gambar" diumumkan sekali saja
+  ✔ sakelar pengumuman dimatikan di Pengaturan → tidak ada pengumuman
+
+Alur manual Alt+Shift+K (tidak boleh berubah)
+  ✔ ALUR MANUAL: Alt+Shift+K → panel → panah → Enter → dibacakan → Esc
+
+Panel deskripsi gambar (UC-GBR-01..07, UC-LAP-01)
+  ✔ UC-GBR-01/02: 5 gambar ditemukan & ditandai (ikon, tersembunyi, duplikat diabaikan)
+  ✔ panel lolos audit aksesibilitas
+  ✔ panel memakai token v2 & Atkinson Hyperlegible tanpa web_accessible_resources
+  ✔ UC-GBR-04..07: Enter → deskripsi tampil, dibacakan, sisa kuota diumumkan
+  ✔ UC-LAP-01 alt: laporan tanpa memilih alasan ditolak; "Lainnya" wajib catatan
+  ✔ RF-20: kirim laporan dari panel — pilih alasan + catatan
+  ✔ RF-20: catatan dibatasi 500 karakter (maxlength) dan batasnya disebut di label
+  ✔ AVIF dikonversi ke JPEG oleh extension
+  ✔ SVG (<img>) diubah ke JPEG oleh extension lalu dideskripsikan
+  ✔ gambar data: URL dideskripsikan; tersimpan di riwayat tanpa URL gambar; model cadangan diumumkan sopan
+  ✔ Esc menutup panel & mengembalikan fokus
+
+Riwayat (UC-RWY-01..04)
+  ✔ UC-RWY-02: 4 riwayat tampil + info batas 7 hari untuk Gratis + jenis gambar
+  ✔ RF-15: detail riwayat — jenis gambar, sumber, putar ulang, kembali ke daftar
+  ✔ UC-RWY-03: putar ulang deskripsi
+  ✔ UC-RWY-04: hapus riwayat (dengan konfirmasi)
+  ✔ RF-20 dari halaman Riwayat (pilih alasan) + RF-16: hapus SEMUA riwayat (dengan konfirmasi) — hanya milik sendiri
+  ✔ halaman riwayat lolos audit aksesibilitas
+  ✔ zoom 200% (lebar efektif 550 px): riwayat tidak menggulir ke samping
+
+SVG inline & gambar latar CSS
+  ✔ 4 gambar ditemukan dalam urutan DOM: 2 SVG inline, latar foto, latar SVG (ikon dekoratif, sprite & gradien diabaikan)
+  ✔ SVG inline dikirim sebagai JPEG dengan warna dari CSS halaman
+  ✔ SVG inline dengan <use> ke sprite di luar elemennya tetap tergambar
+  ✔ gambar latar foto dideskripsikan
+  ✔ gambar latar SVG diubah ke JPEG & dideskripsikan
+  ✔ panel di halaman infografik lolos audit aksesibilitas
+
+Pengaturan (UC-AKS-01..03)
+  ✔ UC-AKS-01: pengaturan tampil; nada & jenis suara terkunci untuk Gratis
+  ✔ UC-AKS-02 alt: pintasan bentrok Ctrl+T ditolak
+  ✔ UC-AKS-02/03: simpan pintasan & kecepatan suara 1.5
+  ✔ RF-18: bahasa English disimpan → deskripsi berikutnya diminta dalam bahasa Inggris
+  ✔ tombol "Coba suara" membacakan contoh
+  ✔ RF-18: pintasan AKTIF dibaca dari chrome.commands.getAll() dan dikaitkan ke kolom (aria-describedby)
+  ✔ RF-18: pintasan kosong → "Pintasan belum diatur" + tautan chrome://extensions/shortcuts (bisa dengan keyboard)
+  ✔ alamat API & status server ada di Pengaturan
+  ✔ zoom 200% (lebar efektif 550 px): pengaturan tidak menggulir ke samping
+  ✔ halaman pengaturan lolos audit aksesibilitas
+
+Daftar gambar & mode otomatis
+  ✔ filter: ikon 50×50, alt="", logo situs dibuang; <main> dulu (tetap urutan DOM); label "Gambar n dari N · keterangan"
+  ✔ urutan baca = urutan DOM (bukan ukuran, bukan posisi absolut)
+  ✔ layout grid dengan order CSS → urutan visual (atas→bawah, kiri→kanan)
+  ✔ setelah dideskripsikan: alt asli bermakna tidak ditimpa, alt generik digabung, tanpa alt diisi; terbaca di pohon aksesibilitas
+  ✔ mode otomatis mati (bawaan) → tidak ada permintaan ke server
+  ✔ Pengaturan "Baca berurutan": persetujuan dibacakan; Batal → tetap mati, Ya → aktif; jumlah 1–10
+  ✔ mode otomatis hidup → maks. 3 permintaan berurutan, alt terisi, alt asli tidak ditimpa
+  ✔ rute SPA / pemicu ulang di dokumen yang sama → tidak memproses ulang
+  ✔ panel memakai cache hasil otomatis (tanpa permintaan baru)
+  ✔ baca berurutan: maks. N gambar, SATU PER SATU, yang terlihat dulu, lanjut saat digulir; progres via aria-live
+  ✔ domain dikecualikan (diedit di Pengaturan) → tidak ada permintaan
+  ✔ halaman dengan <input type="password"> → mode otomatis tidak jalan
+  ✔ kuota tersisa 2 → tidak jalan & alasan dibacakan
+  ✔ alasan kuota tidak diumumkan berulang di halaman berikutnya (sekali per hari)
+  ✔ baca berurutan TIDAK jalan di chrome://, halaman extension, file://, Incognito, domain dikecualikan
+  ✔ kuota tersisa 4 → berhenti setelah 2 gambar (sisa 2) & alasan dibacakan
+  ✔ fokus keyboard pada tautan bergambar tanpa alt → dideskripsikan & dibacakan
+  ✔ Chrome dibuka: sapaan sisa kuota; pintasan belum diatur → dibacakan & Pengaturan dibuka
+  ✔ sapaan saat Chrome dibuka bisa dimatikan
+
+Kuota habis (UC-GBR-04 alur alternatif)
+  ✔ setelah 10 deskripsi, panel menolak & menawarkan Premium
+
+Premium (UC-PRM-01..04) — mode simulasi
+  ✔ UC-PRM-01: paket Bulanan Rp15.000 / 30 hari tampil
+  ✔ RF-23: membuka daftar paket tidak membuat transaksi apa pun; paket berjudul & manfaat berupa daftar
+  ✔ UC-PRM-02/03 + RF-24: beli → halaman bayar SIMULASI berlabel jelas & lolos audit → bayar → akun Premium
+  ✔ UC-PRM-04: status & masa aktif langganan tampil
+  ✔ halaman Premium lolos audit aksesibilitas
+  ✔ setelah Premium: kuota tanpa batas di panel
+  ✔ setelah Premium: nada & jenis suara terbuka di pengaturan
+
+Profil (UC-AKUN-02..04)
+  ✔ UC-AKUN-02: profil menampilkan status Premium
+  ✔ UC-AKUN-03: ubah nama
+  ✔ UC-AKUN-03 alt: sandi baru terlalu pendek ditolak
+  ✔ RF-03: ubah email wajib kata sandi saat ini
+  ✔ RF-04: hapus akun permanen — wajib ketik "HAPUS"; riwayat ikut terhapus; token dicabut
+  ✔ halaman profil lolos audit aksesibilitas
+
+Dashboard Admin (UC-ADM-01..04, UC-LAP-02..03)
+  ✔ login Admin
+  ✔ UC-ADM-02: daftar pengguna menampilkan pengguna Premium
+  ✔ UC-ADM-01: tambah pengguna
+  ✔ UC-ADM-02 alt: pencarian
+  ✔ UC-ADM-03: nonaktifkan akun
+  ✔ RF-30: hapus tanpa mengetik email yang benar ditolak; fokus kembali ke kolom, pesan dibacakan
+  ✔ UC-ADM-04: hapus pengguna dengan konfirmasi (ketik email)
+  ✔ dashboard pengguna lolos audit aksesibilitas
+  ✔ UC-LAP-02: laporan tampil dengan deskripsi & alasan
+  ✔ UC-LAP-03: tandai sudah ditinjau dengan tindak lanjut
+
+Deteksi objek lokal (PF-05)
+  ✔ PF-05: AI lambat → "Kemungkinan berisi: …" dulu, lalu deskripsi lengkap tanpa tumpang tindih
+  ✔ PF-05: AI menjawab < 1 detik → deskripsi kilat dilewati
+  ✔ PF-05: AI gagal → "Deskripsi sederhana (tanpa AI)"; kuota & riwayat tidak berubah; Enter lagi mencoba AI
+  ✔ PF-05: server mati → cadangan dibacakan bersama alasannya, kuota tidak berkurang
+  ✔ PF-05: Pengaturan "Deskripsi kilat tanpa AI" (bawaan aktif) dimatikan → tanpa kilat, tanpa cadangan, detektor tidak dipanggil
+  ✔ PF-05: Baca berurutan melewati gambar hampir polos tanpa objek (tanpa AI, tanpa kuota); pilihan manual tetap ke AI
+
+Gabungan lapis lokal (PF-06..PF-08)
+  ✔ Lapis lokal: urutan bacaan benda → warna → tulisan → kode QR, lalu deskripsi AI (satu antrean)
+  ✔ Lapis lokal: deskripsi AI memuat teks_dalam_gambar → tulisan OCR tidak dibacakan lagi; info QR tetap
+  ✔ Lapis lokal: server mati → "Deskripsi sederhana (tanpa AI)" gabungan semua lapis; kuota & riwayat tidak berubah
+  ✔ PF-11: AI bawaan Chrome — status di Pengaturan; tersedia → cadangan pertama setelah server gagal; tidak tersedia → lapis lokal
+  ✔ PF-10: Florence-2 — tanpa izin tidak mengunduh; konfirmasi dibacakan sebelum unduh; cadangan setelah AI bawaan Chrome
+  ✔ Lapis lokal: QR berbahaya bukan tautan; "Buka" hanya setelah konfirmasi yang dibacakan, "Salin" lewat token
+  ✔ Lapis lokal: "Sebutkan warna", "Baca tulisan di gambar (offline)", "Baca kode QR" (bawaan aktif) dimatikan → tidak dibacakan
+  ✔ PF-09: "Sebutkan orientasi" (bawaan nonaktif) dinyalakan → "Gambar mendatar." ikut dibacakan
+  ✔ Lapis lokal: Baca berurutan tidak melewati gambar hampir polos yang bertulisan
+
+Kondisi gagal (RNF-06, RNF-12)
+  ✔ belum masuk → panel meminta login & menawarkan tombol Masuk
+  ✔ Alt+Shift+K saat belum masuk → dibacakan & tab masuk terbuka, fokus di Email
+  ✔ Chrome dibuka dengan sesi kedaluwarsa → dibacakan & halaman masuk dibuka
+  ✔ server mati → pesan koneksi dibacakan
+  ✔ halaman tanpa gambar → "Tidak ada gambar"
+  ✔ halaman chrome:// → pesan, tidak crash
+  ✔ service worker menolak pengirim asing & tipe pesan yang tidak dikenal/tidak diizinkan
+  ✔ PF-05: MediaPipe lokal berjalan di offscreen; model dimuat sekali lalu dipakai ulang
+  ✔ PF-07: kode QR dibaca lokal; tautan hanya disebut domainnya, skema berbahaya tidak; token tautan per tab
+  ✔ PF-06: teks di gambar dibaca lokal (Tesseract ind+eng, tanpa CDN): satu baris, beberapa baris, tanpa teks
+  ✔ tidak ada error JavaScript di semua halaman
+
+131/131 skenario lulus
+Audit axe-core 4.14.0: 15 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa

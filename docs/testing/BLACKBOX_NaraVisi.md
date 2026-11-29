@@ -52,11 +52,11 @@ langkah di luar batas diuji. Batas yang diuji di dokumen ini:
 
 | Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 |
 |---|---|---|---|
-| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 151/151 lulus |
-| **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 151 di atas) | idem | 10/10 lulus |
+| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 lulus (141 tes lama + 10 BVA + 41 tes jalur white box) |
+| **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 192 di atas) | idem | 10/10 lulus |
 | **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 lulus |
-| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 47/47 lulus |
-| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 113/113 lulus (+22 subtes) |
+| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 lulus |
+| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 lulus (+22 subtes) |
 
 Kasus yang hanya dapat dibuktikan dengan perangkat sungguhan (suara nyata, NVDA, Chrome biasa, Midtrans Sandbox,
 model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikosongkan** dan langkahnya ada di
