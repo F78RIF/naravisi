@@ -1,6 +1,7 @@
 // NaraVisi · deploy/huggingface/siapkan-space.mjs
 // Fungsi   : Menyusun folder repo Space Hugging Face (dist/hf-space/) dari kode repo ini: Dockerfile, README (front matter
-//            sdk: docker, app_port: 7860), start.sh, backend & ai-service tanpa tes, node_modules, .env, atau data lokal.
+//            sdk: docker, app_port: 7860), deploy/huggingface/start.sh, backend & ai-service tanpa tes, node_modules, .env,
+//            atau data lokal.
 // Pemakaian: npm run hf:siapkan            (dari akar repo)
 //            lalu ikuti petunjuk yang dicetak (git init + push ke remote Space milik Anda sendiri).
 // Terkait  : deploy/huggingface/Dockerfile, deploy/huggingface/README.md, docs/DEPLOY_GRATIS.md
@@ -58,10 +59,14 @@ for (const [src, dst] of SALIN) {
   });
 }
 // Berkas Space: akhir baris LF (start.sh dijalankan bash di Linux).
-for (const name of ['Dockerfile', 'README.md', 'start.sh']) {
-  writeFileSync(path.join(OUT, name), lf(readFileSync(path.join(HERE, name), 'utf8')), { mode: name === 'start.sh' ? 0o755 : 0o644 });
+for (const name of ['Dockerfile', 'README.md']) {
+  writeFileSync(path.join(OUT, name), lf(readFileSync(path.join(HERE, name), 'utf8')));
   jumlah += 1;
 }
+// start.sh di jalur yang sama seperti di repo (Dockerfile menyalin deploy/huggingface/start.sh).
+mkdirSync(path.join(OUT, 'deploy', 'huggingface'), { recursive: true });
+writeFileSync(path.join(OUT, 'deploy', 'huggingface', 'start.sh'), lf(readFileSync(path.join(HERE, 'start.sh'), 'utf8')), { mode: 0o755 });
+jumlah += 1;
 writeFileSync(path.join(OUT, '.gitattributes'), '* text=auto eol=lf\n*.png binary\n*.jpg binary\n*.woff2 binary\n');
 writeFileSync(path.join(OUT, '.dockerignore'), '.git\n**/node_modules\n**/.env\n**/*.env\n**/__pycache__\n');
 

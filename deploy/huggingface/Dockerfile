@@ -1,11 +1,14 @@
 # NaraVisi · deploy/huggingface/Dockerfile
-# Fungsi   : SATU image untuk Hugging Face Spaces (SDK Docker, tanpa kartu kredit): backend Node.js + ai-service Python
+# Fungsi   : SATU image untuk Hugging Face Spaces (SDK Docker) atau Render: backend Node.js + ai-service Python
 #            dalam satu kontainer. Port 7860 (port bawaan Space) = backend; ai-service hanya di 127.0.0.1:8000.
 # Kebutuhan: semua RF lewat backend, PF-04/PF-13 (Gemini + rantai cloud), RNF-07 (HTTPS disediakan Hugging Face)
 # Terkait  : deploy/huggingface/start.sh, deploy/huggingface/README.md, deploy/huggingface/siapkan-space.mjs, docs/DEPLOY_GRATIS.md
 #
-# Konteks build = folder hasil `npm run hf:siapkan` (dist/hf-space/), berisi:
-#   Dockerfile, README.md, start.sh, backend/{package.json,package-lock.json,src,public,scripts}, ai-service/{requirements.txt,app,eval/data}
+# Konteks build = AKAR REPO (atau folder hasil `npm run hf:siapkan` = dist/hf-space/, susunannya sama):
+#   backend/{package.json,package-lock.json,src,public,scripts}, ai-service/{requirements.txt,app,eval/data},
+#   deploy/huggingface/start.sh
+# Hugging Face: Dockerfile disalin ke akar repo Space. Render (cadangan): Dockerfile Path = deploy/huggingface/Dockerfile,
+# Docker Build Context = . (akar repo GitHub). Port: Hugging Face 7860; Render memakai PORT yang ia isi sendiri.
 #
 # Penyimpanan Space TIDAK permanen: semua data ada di MySQL online (DB_SSL=true). Disk kontainer hanya untuk cache model.
 #
@@ -59,8 +62,8 @@ COPY --chown=user backend/package.json backend/package-lock.json backend/
 COPY --chown=user backend/src backend/src
 COPY --chown=user backend/public backend/public
 COPY --chown=user backend/scripts backend/scripts
-COPY --chown=user start.sh /app/start.sh
-RUN chmod 0755 /app/start.sh && mkdir -p "$HF_HOME" && chown -R user /home/user
+COPY --chown=user deploy/huggingface/start.sh /app/start.sh
+RUN sed -i 's/\r$//' /app/start.sh && chmod 0755 /app/start.sh && mkdir -p "$HF_HOME" && chown -R user /home/user
 
 # Bawaan yang aman untuk Space. Rahasia (JWT_SECRET, MYSQL_*, GEMINI_API_KEY, MIDTRANS_SERVER_KEY, ADMIN_*) TIDAK di sini:
 # diisi di Settings → Variables and secrets Space dan dibaca sebagai variabel lingkungan.

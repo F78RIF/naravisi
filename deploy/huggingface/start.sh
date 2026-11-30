@@ -13,6 +13,11 @@ if [ -z "${PUBLIC_URL:-}" ] && [ -n "${SPACE_HOST:-}" ]; then
   export PUBLIC_URL="https://${SPACE_HOST}"
   log "PUBLIC_URL diambil dari SPACE_HOST: ${PUBLIC_URL}"
 fi
+# Render (cadangan bila Space Docker butuh PRO): alamat publik dari RENDER_EXTERNAL_URL (https://nama.onrender.com).
+if [ -z "${PUBLIC_URL:-}" ] && [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
+  export PUBLIC_URL="${RENDER_EXTERNAL_URL}"
+  log "PUBLIC_URL diambil dari RENDER_EXTERNAL_URL: ${PUBLIC_URL}"
+fi
 
 # Image tanpa BLIP: cadangan lokal tidak ada → FALLBACK_PROVIDER=none (cadangan cloud lewat CAPTION_CHAIN).
 if [ "${ENABLE_BLIP_FALLBACK:-false}" != "true" ] && [ -z "${FALLBACK_PROVIDER:-}" ]; then
