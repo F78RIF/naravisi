@@ -22,7 +22,7 @@ resmi `.github/workflows/pages.yml` (hanya mengunggah `site/`, tanpa rahasia, ta
 
 ## Sebelum diumumkan
 
-- Isi email di `site/kontak.html` (tulisan **[ISI SENDIRI]**).
+- ~~Isi email di `site/kontak.html`~~ — sudah diisi (2026-11-30).
 - Buat rilis pertama agar tombol **Unduh** tidak kosong: lihat `docs/PASANG_EXTENSION.md` bagian *Untuk pengelola*
   (`gh release create …` atau unggah ZIP lewat web). Tombol mengarah ke `https://github.com/F78RIF/naravisi/releases/latest`.
 - Periksa isi Kebijakan Privasi masih sesuai konfigurasi server (penyedia di `CAPTION_CHAIN`).
