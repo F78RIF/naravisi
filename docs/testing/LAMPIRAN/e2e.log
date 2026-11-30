@@ -200,9 +200,11 @@ Gabungan lapis lokal (PF-06..PF-08)
   ✔ PF-09: "Sebutkan orientasi" (bawaan nonaktif) dinyalakan → "Gambar mendatar." ikut dibacakan
   ✔ Lapis lokal: Baca berurutan tidak melewati gambar hampir polos yang bertulisan
 
-Server online: Space tidur & cadangan ngrok (deploy)
-  ✔ Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil
-  ✔ Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)
+Server online: Render tidur, domain lain & cadangan ngrok (deploy)
+  ✔ Render tidur (503) & lama tidak dipakai → /health dulu, "Server sedang dinyalakan" dibacakan sekali, deskripsi berhasil
+  ✔ Render mengirim halaman HTML "loading" (200) → dianggap sedang dinyalakan, dicoba ulang, deskripsi berhasil
+  ✔ Render tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)
+  ✔ domain lain menjawab HTML (bukan Render/HF) → pesan B-03 "bukan server NaraVisi", tanpa "sedang dinyalakan"
   ✔ cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan; status server "terhubung"
 
 Kondisi gagal (RNF-06, RNF-12)
@@ -218,5 +220,5 @@ Kondisi gagal (RNF-06, RNF-12)
   ✔ PF-06: teks di gambar dibaca lokal (Tesseract ind+eng, tanpa CDN): satu baris, beberapa baris, tanpa teks
   ✔ tidak ada error JavaScript di semua halaman
 
-135/135 skenario lulus
+137/137 skenario lulus
 Audit axe-core 4.14.0: 16 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa

@@ -33,6 +33,21 @@ Windows asli dengan pengaturan yang sama seperti image (working set seluruh poho
 `docker stats`. Di kontainer Linux biasanya ada tambahan beberapa MB untuk `tini` dan `bash` `start.sh`, dan
 uvicorn[standard] memuat uvloop/httptools. Selisih itu masih jauh di bawah sisa ±280 MB menuju target.
 
+## Uji asap entrypoint image (`start.sh`) — 30 November 2026
+
+Docker tidak terpasang, jadi image **tidak dibangun** (`docker build` [BELUM DIUJI]). Sebagai gantinya, entrypoint image
+`deploy/huggingface/start.sh` dijalankan di Git Bash dengan variabel yang sama seperti image dan Render:
+`APP_ENV=production`, `PORT=10000`, `RENDER_EXTERNAL_URL`, `NODE_OPTIONS`, `MALLOC_ARENA_MAX`, BLIP mati, dan MySQL
+lokal (Laragon, `DB_SSL=false`). Nilai rahasia diganti dengan nilai uji buatan. Lalu dijalankan
+`node scripts/uji-asap-server.mjs --url http://127.0.0.1:10000`. Hasilnya ada di [`uji-asap-startsh.txt`](uji-asap-startsh.txt).
+
+## Pindai rahasia
+
+[`pindai-rahasia.log`](pindai-rahasia.log) (`python -I scripts/pindai_rahasia.py`): 298 berkas dilacak dan 101 commit
+dipindai. Tidak ada `.env` yang dilacak. Ada 1 temuan lama di riwayat `5ec5bd1`, yaitu nilai palsu tes
+`kunci-sandbox-palsu-uji` (bukan kunci sungguhan, sudah dicatat di `pemeriksaan-deploy/`). `render.yaml` tidak berisi
+nilai rahasia (semua `sync: false`, diperiksa `backend/test/render.test.js`).
+
 ## Ukur di kontainer — [BELUM DIUJI]
 
 Jalankan di komputer yang punya Docker (atau di Render: menu **Metrics → Memory**):

@@ -1,0 +1,14 @@
+Uji asap server NaraVisi — 2026-11-30T13:02:22.443Z — http://127.0.0.1:10000/api/v1
+LULUS  GET /health → 200, status=ok, ai.ok=true, provider=gemini (18 ms)
+LULUS  POST /auth/register akun sementara → 201
+LULUS  POST /auth/login → 200
+GAGAL  POST /descriptions → 504, provider=-, 0 karakter (25024 ms), galat=AI_TIMEOUT
+LULUS  DELETE /me (hapus akun sementara) → 200
+1 langkah GAGAL
+
+Catatan (ditulis agen): start.sh di Git Bash, env ala Render (APP_ENV=production, PORT=10000, RENDER_EXTERNAL_URL,
+NODE_OPTIONS, MALLOC_ARENA_MAX, BLIP mati) + MySQL lokal; log server: [start] PUBLIC_URL diambil dari RENDER_EXTERNAL_URL,
+Mode production, Basis data MySQL. Deskripsi GAGAL 3x berturut-turut (21.00-21.03 WITA): Gemini menjawab 504 Gateway
+Timeout / ReadTimeout dari googleapis.com sehingga backend AI_TIMEOUT (25 dtk). Pada jam yang sama konfigurasi lokal biasa
+(ukur-ram-server --lokal) juga AI_TIMEOUT, padahal pukul 20.47 WITA berhasil (HTTP 201, ukur-ram-lokal.txt).
+Kesimpulan: gangguan sisi Gemini; deskripsi lewat start.sh [BELUM DIUJI ULANG] setelah Gemini normal.
