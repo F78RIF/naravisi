@@ -1,6 +1,6 @@
 // NaraVisi · e2e/unit/api-config.test.mjs
 // Fungsi   : Tes unit shared/config.js (alamat API & apiFetch) dengan chrome.* dan fetch tiruan, tanpa browser.
-//            B-02: alamat server tanpa /api/v1 dilengkapi.
+//            B-02: alamat server tanpa /api/v1 dilengkapi. B-03: jawaban 2xx bukan JSON → galat jelas, bukan null.
 // Kebutuhan: RF-17, RNF-06
 // Pemakaian: cd e2e && npm run test:unit
 
@@ -61,4 +61,23 @@ test('B-02: kosong → alamat bawaan; tanpa http(s)://, kueri, atau sandi di URL
   for (const bad of ['localhost:3000', 'ftp://contoh.id', 'contoh.hf.space', 'https://', 'https://a.id/api?x=1', 'https://u:p@a.id']) {
     assert.equal(normalisasiApiBase(bad), null, bad);
   }
+});
+
+test('B-03: jawaban 200 berupa HTML (bukan server NaraVisi) → ApiError BAD_RESPONSE berpesan jelas, bukan null', async () => {
+  store.sync.apiBase = 'http://127.0.0.1:3999/api/v1';
+  fakeFetch(() => html(200));
+  await assert.rejects(apiFetch('/me'), (err) => {
+    assert.ok(err instanceof ApiError);
+    assert.equal(err.code, 'BAD_RESPONSE');
+    assert.match(err.message, /127\.0\.0\.1:3999 menjawab, tetapi bukan server NaraVisi/);
+    assert.match(err.message, /Pengaturan/);
+    return true;
+  });
+});
+
+test('B-03: jawaban JSON normal tetap dikembalikan apa adanya', async () => {
+  store.sync.apiBase = 'http://127.0.0.1:3999/api/v1';
+  fakeFetch(() => json(200, { nama: 'Rina' }));
+  assert.deepEqual(await apiFetch('/me'), { nama: 'Rina' });
+  assert.equal(calls[0].url, 'http://127.0.0.1:3999/api/v1/me');
 });

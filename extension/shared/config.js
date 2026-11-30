@@ -168,6 +168,15 @@ export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, 
       data?.error?.details,
     );
   }
+  // Bug B-03: jawaban 2xx yang bukan JSON (halaman peringatan ngrok, halaman login Wi-Fi, alamat salah) dulu
+  // dikembalikan sebagai null sehingga pemanggil gagal dengan TypeError tanpa pesan yang bisa dibacakan.
+  if (data === null || typeof data !== 'object') {
+    throw new ApiError(
+      'BAD_RESPONSE',
+      `Alamat ${host} menjawab, tetapi bukan server NaraVisi. Periksa alamat API di Pengaturan, lalu coba lagi.`,
+      res.status,
+    );
+  }
   return data;
 }
 
