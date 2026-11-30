@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render (jalur utama) pada commit `f962bcb` |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render) |
+| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2` |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -333,22 +333,38 @@ Pada e2e, nama `naravisi-uji.onrender.com` dipetakan ke proxy lokal lewat `--hos
 | BB-RND-11 | RNF-06 | Membangunkan pada domain lain yang menjawab HTML | `https://contoh.id`, `/health` HTML | POST `/descriptions` (`bangunkan`) | tidak menunggu; permintaan utama → B-03 | Sesuai. U:api "bangunkan: domain lain menjawab HTML di /health → tidak menunggu…" | Lulus |
 | BB-RND-12 | Deploy | Blueprint `render.yaml` | `render.yaml` | baca & periksa | 1 web service Docker, plan free, Dockerfile `deploy/huggingface/Dockerfile`, konteks `.`, health `/api/v1/health`; `NODE_ENV=production`, `ENABLE_BLIP_FALLBACK=false`, `MIDTRANS_IS_PRODUCTION=false`; 12 variabel lain `sync: false` tanpa nilai; tanpa `PORT` | Sesuai. B:render "satu web service Docker gratis…", "nilai tetap…", "variabel lain semuanya sync: false…"; YAML juga diurai PyYAML tanpa galat (A) | Lulus |
 | BB-RND-13 | Deploy | PORT dari Render & konfigurasi production sah | env `render.yaml` + ENV image + `PORT=10000` + `PUBLIC_URL` dari `RENDER_EXTERNAL_URL` | `loadConfig` | port 10000, MySQL port 4000 dengan TLS, PUBLIC_URL `https://naravisi.onrender.com` | Sesuai. B:render "env render.yaml + ENV image + PORT & alamat dari Render → konfigurasi production sah…" | Lulus |
-| BB-RND-14 | RNF (512 MB) | Pengaturan hemat memori image | Dockerfile, start.sh | baca & periksa | `NODE_OPTIONS --max-old-space-size ≤ 256`, `MALLOC_ARENA_MAX=2`, BLIP mati bawaan, uvicorn `--workers 1` di 127.0.0.1 | Sesuai. B:render "image: NODE_OPTIONS membatasi heap V8…", "start.sh: uvicorn satu worker…" | Lulus |
+| BB-RND-14 | RNF (512 MB) | Pengaturan hemat memori image | Dockerfile, start.sh | baca & periksa | `NODE_OPTIONS --max-old-space-size ≤ 128` (diperketat untuk Back4app, 5.6), `MALLOC_ARENA_MAX=2`, BLIP mati bawaan, uvicorn `--workers 1` di 127.0.0.1 | Sesuai. B:render "image: NODE_OPTIONS membatasi heap V8…", "start.sh: uvicorn satu worker…" | Lulus |
 | BB-RND-15 | RNF (512 MB) | RAM < 450 MB saat idle & selama 1 deskripsi Gemini | BLIP mati; gambar `img-0001.jpg` | `node scripts/ukur-ram-server.mjs --lokal` | idle & puncak < 450 MB | A (30 Nov 2026, proses Windows dengan pengaturan image): idle **154 MB**, puncak deskripsi **167 MB**, HTTP 201 Gemini (`LAMPIRAN/pemeriksaan-render/ukur-ram-lokal.txt`). **`docker stats` di kontainer Linux [BELUM DIUJI]** (Docker tidak terpasang) | Lulus (lokal) |
+
+### 5.6 Back4app Containers sebagai jalur utama (256 MB, `*.b4a.run`, PORT 8080)
+
+Render kini meminta kartu kredit dan Hugging Face Spaces Docker butuh PRO, jadi server online pindah ke Back4app
+Containers Free (0.25 CPU, 256 MB RAM, tanpa kartu). Domain hosting yang bisa tidur sekarang satu konstanta
+`DOMAIN_SERVER_TIDUR` di `extension/shared/config.js` (`b4a.run`, `onrender.com`, `hf.space`, `azurecontainerapps.io`).
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-B4A-01 | RNF-12 | Pengenalan domain Back4app (EP) + daftar satu konstanta | `naravisi-abc123.b4a.run`, `NARAVISI-ABC123.B4A.RUN:443`, `a.b.b4a.run`, `b4a.run`; bukan: `b4a.run.jahat.example`, `bukanb4a.run`, `b4a.running.id`, `b4a.app`, `back4app.com` | `isServerTidurHost`, `DOMAIN_SERVER_TIDUR` | empat pertama dikenali, lima lainnya tidak; daftar berisi 4 domain dan beku (`Object.isFrozen`) | Sesuai. U:api "Back4app: daftar domain server-tidur satu konstanta…", "Back4app: *.b4a.run dikenali…" | Lulus |
+| BB-B4A-02 | RNF-12 | Kontainer Back4app sedang dinyalakan → coba ulang → sukses | `/health` 502 lalu ok; POST pertama HTML 200 lalu JSON 201 | POST `/descriptions` | "Server sedang dinyalakan, tunggu sebentar" dibacakan **sekali**; POST diulang; deskripsi berhasil | Sesuai. U:api "Back4app: 502 lalu HTML saat kontainer bangun…" | Lulus |
+| BB-B4A-03 | RNF-06 | Habis waktu pada `*.b4a.run` (batas diperkecil) | selalu 503 | `apiFetch('/me')` | `SERVER_STARTING` "…(naravisi-abc123.b4a.run) belum menyala setelah N detik", bisa dicoba lagi | Sesuai. U:api "Back4app: habis waktu → SERVER_STARTING menyebut host b4a.run…" | Lulus |
+| BB-B4A-04 | RF-09 | Membangunkan Back4app sebelum endpoint berat (BVA 10 menit) | kontak terakhir 11 menit lalu | POST `/descriptions` (`bangunkan`) | `GET /health` dulu lalu POST, tanpa pesan bila sehat | Sesuai. U:api "Back4app: bangunkan → /health dulu bila kontak terakhir > 10 menit" | Lulus |
+| BB-B4A-05 | Deploy | PORT=8080 dari Back4app & konfigurasi production sah | ENV image + variabel deploy + `PORT=8080` + `PUBLIC_URL=https://naravisi-abc123.b4a.run` | `loadConfig`; baca `start.sh` | port 8080, PUBLIC_URL b4a.run, TLS ke TiDB; `start.sh` memakai `${PORT:-7860}` (tanpa angka tetap) | Sesuai. B:render "PORT=8080 dari Back4app menimpa ENV image…", "start.sh: backend memakai PORT dari lingkungan…" | Lulus |
+| BB-B4A-06 | Deploy | `/Dockerfile` (Root = `/` di Back4app) sama dengan image utama | `Dockerfile`, `deploy/huggingface/Dockerfile` | bandingkan | isi identik (abaikan CR); `EXPOSE` memuat 8080 | Sesuai. B:render "/Dockerfile (Root = / di Back4app) identik…" | Lulus |
+| BB-B4A-07 | RNF (256 MB) | RAM < 230 MB (90% dari 256 MB) dengan heap Node 128 MB | BLIP mati; `NODE_OPTIONS=--max-old-space-size=128`; gambar `img-0001.jpg` | `node scripts/ukur-ram-server.mjs --lokal` (2×) | idle & puncak < 230 MB | A (30 Nov 2026, proses Windows dengan pengaturan image): idle **154 MB**, puncak selama permintaan deskripsi **167 MB** (kedua pengukuran sama). Permintaan Gemini berakhir 504 `AI_TIMEOUT` ±25,6 dtk karena Gemini tidak menjawab saat itu, jadi pemrosesan jawaban sukses belum terukur (`LAMPIRAN/pemeriksaan-back4app/`). Kontainer & dasbor Back4app **[BELUM DIUJI]** | Lulus (lokal, RAM) |
 
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
-Dijalankan **setelah** server Render aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.onrender.com`). Kolom Hasil Aktual & Status sengaja
+Dijalankan **setelah** server Back4app aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.b4a.run`). Kolom Hasil Aktual & Status sengaja
 **[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`.
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|
 | DP-01 | Health server online | buka `https://<server>/api/v1/health` di browser | `"status":"ok"` dan `"ai":{"ok":true,…}` | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-02 | Beranda server | buka `https://<server>/` | halaman "Server NaraVisi berjalan" | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-03 | Server tidur → pesan & coba ulang | jangan memakai server > 20 menit (Render tidur setelah 15 menit; Events menulis *Service suspended due to inactivity*/sleep), lalu Alt+Shift+K → Enter | "Server sedang dinyalakan, tunggu sebentar" terdengar sekali, lalu deskripsi muncul ≤ ±90 dtk; catat lama tunggu | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-03 | Server sepi / baru di-Redeploy → pesan & coba ulang | (a) jangan memakai server ≥ 30 menit (ping DP-15 mati), lalu Alt+Shift+K → Enter; (b) klik **Redeploy** di Back4app lalu segera Enter | bila kontainer sedang dinyalakan: "Server sedang dinyalakan, tunggu sebentar" terdengar sekali, lalu deskripsi muncul ≤ ±90 dtk; bila tidak tidur: deskripsi langsung. Catat mana yang terjadi & lama tunggu | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-06 | Data tetap setelah server dinyalakan ulang | Render → layanan → **Manual Deploy → Deploy latest commit** (atau *Restart service*) | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-06 | Data tetap setelah server dinyalakan ulang | Back4app → aplikasi `naravisi` → **Redeploy** | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-08 | Dashboard Admin & ringkasan | `https://<server>/admin/` → masuk Admin | kartu Ringkasan pemakaian sesuai jumlah pengguna/deskripsi uji | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | [BELUM DIUJI] | [BELUM DIUJI] |
@@ -356,8 +372,9 @@ Dijalankan **setelah** server Render aktif (`docs/DEPLOY_GRATIS.md`; `<server>` 
 | DP-11 | Dari HP dengan data seluler | matikan Wi-Fi HP, buka DP-01 | `"status":"ok"` | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-12 | Cadangan ngrok end-to-end | `scripts\start-online-ngrok.ps1 -Domain <domain>`, extension rilis ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-14 | RAM di Render | Render → layanan → **Metrics → Memory** saat idle dan setelah 3 deskripsi | keduanya < 450 MB; tidak ada event *Ran out of memory* | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat *Usage* jam instans | deskripsi tanpa "Server sedang dinyalakan"; jam instans bertambah sesuai perkiraan (DEPLOY_GRATIS bagian 4) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-14 | RAM di Back4app (256 MB) | dasbor Back4app → **Metrics** (memori) saat idle dan setelah 3 deskripsi | keduanya < 230 MB; kontainer tidak restart karena kehabisan memori | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat pemakaian di dasbor Back4app | deskripsi tanpa "Server sedang dinyalakan"; kontainer tidak diblokir karena jatah | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
 
 ## 7. Ringkasan
 
@@ -367,15 +384,16 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render) | 44 | 44 | 0 | 0 | 0 |
-| **Total** | **194** | **184** | **0** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render dan 5.6 Back4app) | 51 | 51 | 0 | 0 | 0 |
+| **Total** | **201** | **191** | **0** | **9** | **1** |
 
-| Uji di lingkungan deploy (bagian 6) | 15 kasus | – | – | 15 [BELUM DIUJI] | – |
+| Uji di lingkungan deploy (bagian 6) | 16 kasus | – | – | 16 [BELUM DIUJI] | – |
 
 - **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026 maupun jalan ulang 30 November 2026 setelah
-  perubahan Render (backend 242/242, ai-service 124/124 + 22 subtes, unit extension 95/95, e2e 137/137).
+  perubahan Render dan Back4app (backend 245/245, ai-service 124/124 + 22 subtes, unit extension 100/100,
+  e2e 137/137).
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.
-- 3 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
+- 4 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15, BB-B4A-07) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
   otomatis; bagian yang butuh kontainer Linux (`docker build`/`docker stats`) / ngrok sungguhan ditandai [BELUM DIUJI]
   di kolom Hasil Aktual.
 - 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).

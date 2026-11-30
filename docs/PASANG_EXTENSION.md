@@ -80,7 +80,7 @@ Karena setiap rilis memakai kunci yang sama, ID extension tidak berubah, sehingg
 ## Untuk pengelola: membuat ZIP rilis
 
 Dijalankan di laptop pengelola (bukan di server). Kunci extension membuat **ID extension tetap**; ID inilah yang diisi
-di `ALLOWED_ORIGINS` server (Render → layanan `naravisi` → **Environment**). ID dari Edge Add-ons **berbeda** dan ditambahkan juga, dipisah koma.
+di `ALLOWED_ORIGINS` server (Back4app → aplikasi `naravisi` → **Settings → Environment Variables**, lalu **Redeploy**). ID dari Edge Add-ons **berbeda** dan ditambahkan juga, dipisah koma.
 
 ```powershell
 # 1) SEKALI SAJA: buat kunci di LUAR folder repo (skrip menolak lokasi di dalam repo dan menolak menimpa kunci lama)
@@ -88,10 +88,10 @@ npm run extension:kunci -- "E:\kunci-naravisi\naravisi-extension.pem"
 
 # 2) Setiap rilis: pustaka + ZIP untuk server production
 npm install
-npm run build:extension -- --api https://NAMA.onrender.com --key "E:\kunci-naravisi\naravisi-extension.pem"
+npm run build:extension -- --api https://NAMA.b4a.run --key "E:\kunci-naravisi\naravisi-extension.pem"
 
 # Paket Microsoft Edge Add-ons (tanpa kunci; Edge memberi ID sendiri) — lihat docs/EDGE_ADDONS.md
-npm run build:extension -- --api https://NAMA.onrender.com --toko
+npm run build:extension -- --api https://NAMA.b4a.run --toko
 
 # Cadangan demo lewat ngrok (scripts/start-online-ngrok.ps1)
 npm run build:extension -- --api https://nama-anda.ngrok-free.app --key "E:\kunci-naravisi\naravisi-extension.pem"

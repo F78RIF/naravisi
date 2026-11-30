@@ -471,14 +471,16 @@ fail2ban, swap, cron DuckDNS & cadangan MySQL harian (`deploy/scripts/`). Extens
 publik di GitHub Pages (`site/`, `docs/GITHUB_PAGES.md`). Langkah demi langkah + peringatan "Always Free":
 **`deploy/README.md`** (Oracle meminta verifikasi kartu kredit saat mendaftar).
 
-### 9. Server online tanpa kartu kredit (Render + TiDB Cloud)
+### 9. Server online tanpa kartu kredit (Back4app Containers + TiDB Cloud)
 
-Jalur utama: **Render Free** lewat Blueprint `render.yaml`. Satu image Docker (`deploy/huggingface/Dockerfile`) berisi
-backend di `PORT` Render + ai-service di 127.0.0.1, dengan pengawas proses `start.sh`. Image dihemat memorinya untuk
-512 MB (BLIP mati, uvicorn 1 worker, heap Node dibatasi; ukur lokal idle 154 MB, puncak 167 MB). Data disimpan di MySQL
-online **TiDB Cloud Starter** lewat TLS (`DB_SSL=true`); tabel & Admin dibuat otomatis saat start. Rahasia diisi di
-Environment Render (`sync: false`), bukan di berkas. Hugging Face Spaces Docker kini butuh PRO, jadi hanya menjadi
-opsi. Bila server gratis sedang tidur (atau Render mengirim halaman HTML "loading"), extension membacakan "Server
+Jalur utama: **Back4app Containers Free** (256 MB RAM, 0.25 CPU, `*.b4a.run`, tanpa kartu). Satu image Docker
+(`/Dockerfile` = salinan identik `deploy/huggingface/Dockerfile`) berisi backend di `PORT` (Back4app: 8080) +
+ai-service di 127.0.0.1, dengan pengawas proses `start.sh`. Image dihemat memorinya untuk 256 MB (BLIP mati, uvicorn
+1 worker, heap Node ±128 MB; ukur lokal idle 154 MB, puncak 167 MB). Data disimpan di MySQL online **TiDB Cloud
+Starter** lewat TLS (`DB_SSL=true`); tabel & Admin dibuat otomatis saat start. Rahasia diisi di Environment Variables
+Back4app, bukan di berkas. Cadangan: **Azure for Students** (email kampus, tanpa kartu). Render (`render.yaml`) kini
+meminta kartu dan Hugging Face Spaces Docker butuh PRO, jadi keduanya tidak dipakai. Bila server gratis sedang
+dinyalakan (domain di `DOMAIN_SERVER_TIDUR`: `b4a.run`, `onrender.com`, `hf.space`, `azurecontainerapps.io`), extension membacakan "Server
 sedang dinyalakan, tunggu sebentar", memeriksa `/health` dengan jeda bertahap, lalu mencoba ulang (maks. ±90 dtk).
 Sebelum mengirim gambar setelah > 10 menit tidak dipakai, extension membangunkan server lewat `/health` lebih dulu. Cadangan demo dari laptop:
 `scripts\start-online-ngrok.ps1` (domain ngrok tetap). Extension: Microsoft Edge Add-ons (`docs/EDGE_ADDONS.md`) dan ZIP
@@ -499,11 +501,11 @@ Detail keputusan: `docs/KEPUTUSAN.md`.
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1   # ketiga bagian sekaligus + ringkasan
-cd backend && npm test                         # 242 tes unit + integrasi API + nilai batas + jalur white box + deploy/Render (SQLite di memori)
+cd backend && npm test                         # 245 tes unit + integrasi API + nilai batas + jalur white box + deploy Back4app/Render (SQLite di memori)
 cd ai-service && python -m pytest              # (butuh requirements-dev.txt) 124 tes + 22 subtes (Gemini & rantai dengan klien palsu, metrik & dataset evaluasi; tanpa internet)
 npm install && npm run vendor                  # sekali: dependensi e2e + salin pustaka ke extension/vendor
 cd e2e && npm test                             # 137 skenario + audit axe-core (pretest menjalankan npm run vendor)
-cd e2e && npm run test:unit                    # 95 tes unit logika extension (lapis lokal, OCR, QR, warna, alamat API & server tidur, white box)
+cd e2e && npm run test:unit                    # 100 tes unit logika extension (lapis lokal, OCR, QR, warna, alamat API & server tidur, white box)
 cd e2e && npm run demo                         # rekam video demo → e2e/demo/naravisi-demo.mp4
 cd backend && node --no-warnings scripts/bench.js   # ukur p50/p95 waktu respons (RNF-05)
 cd backend && npm run cek:penanda                   # setiap RF punya penanda [RF-xx] di kode & tes (docs/PETA_KODE.md)

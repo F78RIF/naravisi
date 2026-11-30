@@ -13,7 +13,7 @@ Ringkas: buat paket → daftar Partner Center → isi listing (teks siap salin d
 
 ```powershell
 npm install
-npm run build:extension -- --api https://NAMA.onrender.com --toko
+npm run build:extension -- --api https://NAMA.b4a.run --toko
 ```
 
 Hasil: `dist/naravisi-extension-1.2.0-edge.zip`.
@@ -30,14 +30,14 @@ Hasil: `dist/naravisi-extension-1.2.0-edge.zip`.
 | ZIP Releases (`--key …pem`) | tetap, dicetak saat build | kunci `.pem` Anda |
 | Edge Add-ons (`--toko`) | **lain**, diberikan Microsoft | Partner Center → extension Anda → *Extension overview* / URL listing `microsoftedge.microsoft.com/addons/detail/…/<ID>` |
 
-Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Render (layanan `naravisi` → **Environment**),
+Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Back4app (aplikasi `naravisi` → **Settings → Environment Variables**),
 dipisah koma tanpa spasi:
 
 ```
 chrome-extension://<ID-ZIP>,chrome-extension://<ID-EDGE>
 ```
 
-Edge juga memakai skema `chrome-extension://`. Render melakukan deploy ulang otomatis setelah variabel diubah. Catatan teknis:
+Edge juga memakai skema `chrome-extension://`. Klik **Redeploy** di Back4app setelah variabel diubah. Catatan teknis:
 extension memanggil API dari service worker ber-izin host, jadi permintaan tetap jalan walau ID belum ditambahkan;
 `ALLOWED_ORIGINS` mencegah **situs lain** memakai API dari browser pengguna, dan wajib terisi di mode production.
 
@@ -133,7 +133,7 @@ model, bukan kode.
 |---|---|
 | Mengumpulkan data pribadi? | **Ya**: nama & email akun; gambar yang dipilih pengguna (diteruskan ke penyedia AI, tidak disimpan); teks deskripsi, alamat gambar & halaman di riwayat; status pembayaran (tanpa data kartu). |
 | Dijual/dipakai untuk iklan? | Tidak. |
-| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini (deskripsi), cadangan AI cloud bila diaktifkan, Midtrans Sandbox (pembayaran), penyedia hosting (Render, TiDB Cloud). |
+| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini (deskripsi), cadangan AI cloud bila diaktifkan, Midtrans Sandbox (pembayaran), penyedia hosting (Back4app, TiDB Cloud). |
 | Enkripsi saat dikirim | Ya, HTTPS; database lewat TLS. |
 | Pengguna bisa menghapus data | Ya: hapus riwayat & hapus akun di halaman Profil. |
 | URL Kebijakan Privasi | **https://f78rif.github.io/naravisi/privasi.html** (aktifkan GitHub Pages dulu: `docs/GITHUB_PAGES.md`) |
