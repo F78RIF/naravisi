@@ -2,6 +2,7 @@
 // Fungsi   : Tes unit shared/config.js (alamat API & apiFetch) dengan chrome.* dan fetch tiruan, tanpa browser.
 //            B-02: alamat server tanpa /api/v1 dilengkapi. B-03: jawaban 2xx bukan JSON → galat jelas, bukan null.
 //            Deploy: server online tidur (Hugging Face) → pesan dibacakan, tunggu /health, ulang sekali (maks. ±60 dtk).
+//            Cadangan ngrok: header ngrok-skip-browser-warning hanya untuk domain ngrok.
 // Kebutuhan: RF-17, RNF-06, RNF-12
 // Pemakaian: cd e2e && npm run test:unit
 
@@ -25,7 +26,7 @@ const area = (name) => ({
 });
 globalThis.chrome = { storage: { sync: area('sync'), local: area('local') }, runtime: { sendMessage: async () => ({}) } };
 
-const { apiFetch, ApiError, DEFAULTS, normalisasiApiBase, setWakeNotifier, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
+const { apiFetch, ApiError, DEFAULTS, isNgrokHost, normalisasiApiBase, serverHeaders, setWakeNotifier, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
 
 // Waktu tunggu dipersingkat agar tes cepat (aslinya 60 dtk / 5 dtk).
 WAKE.maxMs = 80;
@@ -198,4 +199,26 @@ test('batas waktu (TIMEOUT) tidak diulang: permintaan mungkin sudah sampai serve
   await assert.rejects(apiFetch('/descriptions', { method: 'POST', body: {} }), (err) => err.code === 'TIMEOUT');
   assert.equal(calls.length, 1);
   assert.deepEqual(spoken, []);
+});
+
+test('cadangan ngrok: domain ngrok dikenali; domain lain (termasuk yang mirip) tidak', () => {
+  for (const h of ['contoh.ngrok-free.app', 'contoh.ngrok-free.dev', 'a.ngrok.app', 'a.ngrok.dev', 'a.ngrok.io', 'A.NGROK-FREE.APP:443']) {
+    assert.equal(isNgrokHost(h), true, h);
+  }
+  for (const h of ['nama.hf.space', 'ngrok-free.app.jahat.example', 'bukanngrok.io', 'localhost:3000', '']) {
+    assert.equal(isNgrokHost(h), false, h);
+  }
+  assert.deepEqual(serverHeaders('https://contoh.ngrok-free.app/api/v1'), { 'ngrok-skip-browser-warning': '1' });
+  assert.deepEqual(serverHeaders('https://nama.hf.space/api/v1'), {});
+});
+
+test('cadangan ngrok: apiFetch mengirim header ngrok-skip-browser-warning; server HF tidak', async () => {
+  store.sync.apiBase = 'https://contoh.ngrok-free.app/api/v1';
+  fakeFetch(() => json(200, { ok: true }));
+  await apiFetch('/me');
+  assert.equal(calls[0].init.headers['ngrok-skip-browser-warning'], '1');
+  calls.length = 0;
+  store.sync.apiBase = HF;
+  await apiFetch('/me');
+  assert.equal('ngrok-skip-browser-warning' in calls[0].init.headers, false);
 });

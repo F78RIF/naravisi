@@ -201,12 +201,21 @@ const site = http.createServer((req, res) => {
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const SITE = `http://127.0.0.1:${site.address().port}`;
 
-// Server online tiruan di depan backend uji (deploy): nama host *.naravisi.test dipetakan ke 127.0.0.1
-// lewat --host-resolver-rules. "Space tidur" = 503 HTML sampai proxy.sleepUntil.
-const proxy = { sleepUntil: 0, sleeping: 0, health: 0 };
+// Server online tiruan di depan backend uji (deploy): nama host *.naravisi.test & *.ngrok.io dipetakan ke 127.0.0.1
+// lewat --host-resolver-rules. "Space tidur" = 503 HTML sampai proxy.sleepUntil; host ngrok tanpa header
+// ngrok-skip-browser-warning = halaman peringatan HTML 200 (perilaku ngrok gratis).
+const proxy = { sleepUntil: 0, sleeping: 0, health: 0, ngrokWarnings: 0, ngrokHeaders: 0 };
 const backendUrl = new URL(backend.base);
 const onlineProxy = http.createServer((req, res) => {
-  if (Date.now() < proxy.sleepUntil) {
+  const hostName = String(req.headers.host || '').split(':')[0];
+  if (hostName.endsWith('.ngrok.io')) {
+    if (!req.headers['ngrok-skip-browser-warning']) {
+      proxy.ngrokWarnings += 1;
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end('<!doctype html><title>ngrok</title><p>You are about to visit this site.</p>');
+    }
+    proxy.ngrokHeaders += 1;
+  } else if (Date.now() < proxy.sleepUntil) {
     proxy.sleeping += 1;
     res.writeHead(503, { 'content-type': 'text/html; charset=utf-8' });
     return res.end('<!doctype html><title>Space sedang menyala</title><p>Starting…</p>');
@@ -227,6 +236,7 @@ const onlineProxy = http.createServer((req, res) => {
 });
 await new Promise((r) => onlineProxy.listen(0, '127.0.0.1', r));
 const HF_API = `http://nama-naravisi.naravisi.test:${onlineProxy.address().port}/api/v1`;
+const NGROK_API = `http://contoh-naravisi.ngrok.io:${onlineProxy.address().port}/api/v1`;
 
 // ---------------------------------------------------------------------------
 // Chromium + extension
@@ -240,7 +250,7 @@ const context = await chromium.launchPersistentContext(profileDir, {
   args: [
     `--disable-extensions-except=${extensionDir}`,
     `--load-extension=${extensionDir}`,
-    '--host-resolver-rules=MAP *.naravisi.test 127.0.0.1',
+    '--host-resolver-rules=MAP *.naravisi.test 127.0.0.1, MAP *.ngrok.io 127.0.0.1',
   ],
 });
 context.on('page', (p) => p.on('dialog', (d) => d.accept()));
@@ -2284,7 +2294,7 @@ try {
   await pf.close();
 
   // =========================================================================
-  section('Server online: Space tidur (deploy)');
+  section('Server online: Space tidur & cadangan ngrok (deploy)');
 
   // Akun sendiri agar kuota & riwayat skenario lain tidak bergeser.
   const online = await (await fetch(`${API}/auth/register`, {
@@ -2340,6 +2350,20 @@ try {
     } finally {
       proxy.sleepUntil = 0;
       await sw.evaluate((lama) => Object.assign(globalThis.naraVisi.WAKE, lama), batas);
+    }
+  });
+
+  await step('cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan; status server "terhubung"', async () => {
+    try {
+      await pakaiServer(NGROK_API);
+      Object.assign(proxy, { ngrokWarnings: 0, ngrokHeaders: 0 });
+      const health = await sw.evaluate(() => globalThis.naraVisi.backendHealth());
+      assert.equal(health.ok, true);
+      await deskripsikanGambarKedua();
+      await text.filter({ hasText: 'Deskripsi uji untuk gambar' }).waitFor({ timeout: 30000 });
+      assert.equal(proxy.ngrokWarnings, 0);
+      assert.ok(proxy.ngrokHeaders >= 2, `permintaan berheader: ${proxy.ngrokHeaders}`);
+    } finally {
       await sw.evaluate(async ([b, s]) => {
         await chrome.storage.sync.set({ apiBase: b });
         if (s) await chrome.storage.local.set({ nvSession: s });

@@ -30,7 +30,8 @@ export function corsHeaders(origin, allowedOrigins) {
   return {
     ...headers,
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Headers': 'content-type, authorization',
+    // ngrok-skip-browser-warning: dikirim extension bila server lewat ngrok (cadangan demo), agar halaman peringatan ngrok dilewati.
+    'Access-Control-Allow-Headers': 'content-type, authorization, ngrok-skip-browser-warning',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   };
 }

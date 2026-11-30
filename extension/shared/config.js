@@ -192,9 +192,17 @@ export async function tungguServerBangun(apiBase, { onWaking } = {}) {
   );
 }
 
-/** Header tambahan menurut alamat server (kosong untuk server biasa). */
-export function serverHeaders() {
-  return {};
+/** Server cadangan lewat ngrok (domain *.ngrok-free.app / .dev, *.ngrok.app / .dev / .io). */
+export function isNgrokHost(host) {
+  return /(^|\.)ngrok(-free)?\.(app|dev|io)$/i.test(String(host || '').replace(/:\d+$/, ''));
+}
+
+/**
+ * Header tambahan menurut alamat server. ngrok gratis menjawab permintaan dari browser dengan halaman peringatan HTML
+ * kecuali ada header `ngrok-skip-browser-warning` (nilainya bebas). Server lain: tanpa header tambahan.
+ */
+export function serverHeaders(apiBase) {
+  return isNgrokHost(apiHost(apiBase)) ? { 'ngrok-skip-browser-warning': '1' } : {};
 }
 
 // [RNF-09] Autentikasi token — setiap panggilan API membawa Authorization: Bearer <token>
