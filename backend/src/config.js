@@ -5,8 +5,8 @@
 
 import { parseAllowedOrigins } from './http/cors.js';
 
-function intFromEnv(name, fallback) {
-  const raw = process.env[name];
+function intFromEnv(env, name, fallback) {
+  const raw = env[name];
   if (raw === undefined || raw === '') return fallback;
   const value = Number.parseInt(raw, 10);
   if (Number.isNaN(value) || value <= 0) {
@@ -102,27 +102,27 @@ export function loadConfig(env = process.env) {
 
   return {
     appEnv,
-    port: intFromEnv('PORT', 3000),
+    port: intFromEnv(env, 'PORT', 3000),
     // Jumlah proxy tepercaya di depan backend (1 = nginx atau cloudflared). 0/kosong = langsung (tanpa proxy).
     trustProxy: trustProxyFrom(env.TRUST_PROXY),
     // Origin yang boleh memanggil API dari browser (mis. chrome-extension://<ID>); kosong = localhost saja.
     allowedOrigins: parseAllowedOrigins(env.ALLOWED_ORIGINS),
     publicUrl: (env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, ''),
     aiServiceUrl: (env.AI_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
-    aiTimeoutMs: intFromEnv('AI_TIMEOUT_MS', 25000),
-    maxImageBytes: intFromEnv('MAX_IMAGE_BYTES', 5 * 1024 * 1024),
+    aiTimeoutMs: intFromEnv(env, 'AI_TIMEOUT_MS', 25000),
+    maxImageBytes: intFromEnv(env, 'MAX_IMAGE_BYTES', 5 * 1024 * 1024),
 
     jwtSecret,
-    jwtExpiresDays: intFromEnv('JWT_EXPIRES_DAYS', 7),
+    jwtExpiresDays: intFromEnv(env, 'JWT_EXPIRES_DAYS', 7),
 
     timeZone: env.APP_TZ || 'Asia/Makassar',
-    freeDailyQuota: intFromEnv('FREE_DAILY_QUOTA', 10),
-    freeHistoryDays: intFromEnv('FREE_HISTORY_DAYS', 7),
+    freeDailyQuota: intFromEnv(env, 'FREE_DAILY_QUOTA', 10),
+    freeHistoryDays: intFromEnv(env, 'FREE_HISTORY_DAYS', 7),
 
     db: {
       driver: (env.DB_DRIVER || 'mysql').toLowerCase(),
       host: env.MYSQL_HOST || '127.0.0.1',
-      port: intFromEnv('MYSQL_PORT', 3306),
+      port: intFromEnv(env, 'MYSQL_PORT', 3306),
       user: env.MYSQL_USER || 'root',
       password: env.MYSQL_PASSWORD || '',
       database: env.MYSQL_DATABASE || 'naravisi',
