@@ -131,9 +131,21 @@ export function bisaTidur(apiBase) {
 export const WAKE = { maxMs: 90000, jedaMs: [2000, 3000, 5000, 8000, 10000], healthTimeoutMs: 10000, cekMs: 4000, idleMs: 10 * 60 * 1000 };
 export const WAKE_TEXT = 'Server sedang dinyalakan, tunggu sebentar.';
 
-/** Penyedia hosting gratis yang menidurkan server: Render (*.onrender.com) & Hugging Face Spaces (*.hf.space). */
+/**
+ * Domain hosting gratis yang menidurkan server bila lama tidak dipakai. Untuk domain ini, jawaban bukan JSON atau
+ * 502/503/504 berarti "server sedang dinyalakan" (bukan B-03). Tambah penyedia baru cukup dengan menambah satu baris.
+ */
+export const DOMAIN_SERVER_TIDUR = Object.freeze([
+  'b4a.run', // Back4app Containers (jalur utama)
+  'onrender.com', // Render Free (butuh kartu)
+  'hf.space', // Hugging Face Spaces Docker (butuh PRO)
+  'azurecontainerapps.io', // Azure Container Apps (cadangan Azure for Students; skala ke 0 saat sepi)
+]);
+
+/** true bila host = salah satu DOMAIN_SERVER_TIDUR atau subdomainnya (port diabaikan; "b4a.run.jahat.example" tidak). */
 export function isServerTidurHost(host) {
-  return /(^|\.)(onrender\.com|hf\.space)$/i.test(String(host || '').replace(/:\d+$/, ''));
+  const h = String(host || '').replace(/:\d+$/, '').toLowerCase();
+  return Boolean(h) && DOMAIN_SERVER_TIDUR.some((d) => h === d || h.endsWith(`.${d}`));
 }
 
 /** Pembaca pesan "server sedang dinyalakan". Bawaan: area pesan halaman + suara (lewat service worker / chrome.tts). */

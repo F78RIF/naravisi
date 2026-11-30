@@ -28,7 +28,7 @@ const area = (name) => ({
 });
 globalThis.chrome = { storage: { sync: area('sync'), local: area('local') }, runtime: { sendMessage: async () => ({}) } };
 
-const { apiFetch, ApiError, DEFAULTS, isNgrokHost, isServerTidurHost, KUNCI_KONTAK, normalisasiApiBase, serverHeaders, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
+const { apiFetch, ApiError, DEFAULTS, DOMAIN_SERVER_TIDUR, isNgrokHost, isServerTidurHost, KUNCI_KONTAK, normalisasiApiBase, serverHeaders, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
 
 // Waktu tunggu dipersingkat agar tes cepat (aslinya 90 dtk, jeda 2–10 dtk, cek awal 4 dtk, lama tidak dipakai 10 menit).
 assert.equal(WAKE.maxMs, 90000);
@@ -287,6 +287,57 @@ test('Render: habis waktu → SERVER_STARTING berpesan jelas (alamat API di Peng
   });
   assert.ok(Date.now() - mulai < 2000);
   assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+// ---------------------------------------------------------------------------
+// Back4app Containers (jalur utama, *.b4a.run): perlakuan sama seperti Render.
+// ---------------------------------------------------------------------------
+const B4A = 'https://naravisi-abc123.b4a.run/api/v1';
+
+test('Back4app: daftar domain server-tidur satu konstanta (b4a.run, onrender.com, hf.space, azurecontainerapps.io), tidak bisa diubah saat jalan', () => {
+  assert.deepEqual([...DOMAIN_SERVER_TIDUR], ['b4a.run', 'onrender.com', 'hf.space', 'azurecontainerapps.io']);
+  assert.equal(isServerTidurHost('naravisi.kuning-123.southeastasia.azurecontainerapps.io'), true);
+  assert.equal(Object.isFrozen(DOMAIN_SERVER_TIDUR), true);
+});
+
+test('Back4app: *.b4a.run dikenali (huruf besar & port diabaikan); domain mirip/palsu tidak', () => {
+  for (const h of ['naravisi-abc123.b4a.run', 'NARAVISI-ABC123.B4A.RUN:443', 'a.b.b4a.run', 'b4a.run']) assert.equal(isServerTidurHost(h), true, h);
+  for (const h of ['b4a.run.jahat.example', 'bukanb4a.run', 'b4a.running.id', 'b4a.app', 'back4app.com']) assert.equal(isServerTidurHost(h), false, h);
+});
+
+test('Back4app: 502 lalu HTML saat kontainer bangun → "Server sedang dinyalakan" SEKALI → coba ulang → sukses', async () => {
+  store.sync.apiBase = B4A;
+  let health = 0;
+  let n = 0;
+  fakeFetch((url) => {
+    if (url.endsWith('/health')) return (health += 1) < 2 ? html(502, 'Bad Gateway') : json(200, { status: 'ok' });
+    return (n += 1) === 1 ? html(200, '<title>Starting container</title>') : json(201, { text: 'Kucing di sofa' });
+  });
+  assert.deepEqual(await apiFetch('/descriptions', { method: 'POST', body: { a: 1 } }), { text: 'Kucing di sofa' });
+  assert.equal(n, 2);
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+test('Back4app: habis waktu → SERVER_STARTING menyebut host b4a.run, bisa dicoba lagi', async () => {
+  store.sync.apiBase = B4A;
+  fakeFetch(() => html(503));
+  await assert.rejects(apiFetch('/me'), (err) => {
+    assert.equal(err.code, 'SERVER_STARTING');
+    assert.match(err.message, /\(naravisi-abc123\.b4a\.run\) belum menyala setelah 0 detik/);
+    assert.equal(err.retryable, true);
+    return true;
+  });
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+test('Back4app: bangunkan → /health dulu bila kontak terakhir > 10 menit', async () => {
+  store.sync.apiBase = B4A;
+  store.local[KUNCI_KONTAK] = { apiBase: B4A, at: Date.now() - 11 * 60 * 1000 };
+  fakeFetch((url) => json(url.endsWith('/health') ? 200 : 201, { status: 'ok' }));
+  await apiFetch('/descriptions', { method: 'POST', body: { a: 1 }, bangunkan: true });
+  assert.match(calls[0].url, /\/health$/);
+  assert.match(calls[1].url, /\/descriptions$/);
+  assert.deepEqual(spoken, []);
 });
 
 test('B-03 tetap untuk domain lain: HTML 200 dari contoh.id → BAD_RESPONSE "bukan server NaraVisi", tanpa menunggu', async () => {

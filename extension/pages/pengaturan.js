@@ -70,7 +70,7 @@ async function renderServer() {
     const value = normalisasiApiBase(input.value);
     if (!value) {
       input.setAttribute('aria-invalid', 'true');
-      say('Alamat API harus diawali http:// atau https://, mis. https://nama-anda.onrender.com atau http://localhost:3000/api/v1.', 'error');
+      say('Alamat API harus diawali http:// atau https://, mis. https://nama-anda.b4a.run atau http://localhost:3000/api/v1.', 'error');
       input.focus();
       return;
     }
