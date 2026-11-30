@@ -13,6 +13,7 @@ diringkas ke modul aplikasi dan jalur absolutnya dipendekkan.
 | `extension-unit.log` | tes unit logika extension + coverage (30 Nov 2026, setelah perubahan Render) | `cd e2e && node --test --experimental-test-coverage --test-reporter=spec unit/` | 95/95 lulus |
 | `coverage-extension-unit.txt` | potongan laporan coverage dari log di atas | – | statement 94.47%, branch 90.66%, function 91.18% |
 | `e2e.log` | E2E: extension asli di Chromium + backend + dashboard Admin + server online tiruan (Render tidur/HTML loading, domain lain, ngrok) (30 Nov 2026) | `cd e2e && npm test` | 137/137 lulus, audit axe-core 16× |
+| `pemeriksaan-back4app/` | RAM server untuk Back4app 256 MB (heap Node 128 MB, BLIP mati) idle & selama 1 deskripsi; kontainer [BELUM DIUJI] | `node scripts/ukur-ram-server.mjs --lokal` | idle 154 MB, puncak 167 MB (< 230 MB); deskripsi Gemini 504 saat diukur |
 | `pemeriksaan-render/` | RAM server (BLIP mati) idle & selama 1 deskripsi; `docker stats` [BELUM DIUJI] | `node scripts/ukur-ram-server.mjs --lokal` | idle 154 MB, puncak 167 MB |
 
 Bukti uji manual (screenshot, rekaman) disimpan di `manual/` mengikuti nama berkas di `../PANDUAN_UJI_MANUAL.md`;

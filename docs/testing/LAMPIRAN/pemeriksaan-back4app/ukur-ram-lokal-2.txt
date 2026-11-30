@@ -1,0 +1,14 @@
+Pengukuran RAM server NaraVisi — 2026-11-30T14:58:15.812Z
+Mode: proses lokal Windows_NT 10.0.26200 (win32), Node v26.13.0; memori = working set seluruh pohon proses.
+ai-service: uvicorn --workers 1, CAPTION_PROVIDER=gemini, FALLBACK_PROVIDER=none, ENABLE_BLIP_FALLBACK=false.
+backend   : NODE_OPTIONS="--max-old-space-size=128", MALLOC_ARENA_MAX=2.
+/health: status=ok, ai.ok=true, provider=gemini, fallback_ready=false.
+Gambar uji: ai-service/eval/data/images/img-0001.jpg (60 KB).
+
+Idle (puncak 20 dtk)          : 154 MB   [python.exe#10632=4 MB, conhost.exe#9236=7 MB, python.exe#12160=72 MB, node.exe#25028=64 MB, conhost.exe#23084=7 MB]
+Selama 1 deskripsi (puncak)    : 167 MB   [python.exe#10632=4 MB, conhost.exe#9236=7 MB, python.exe#12160=79 MB, node.exe#25028=70 MB, conhost.exe#23084=7 MB]
+Sesudah deskripsi (puncak 3 dtk): 162 MB
+Deskripsi: HTTP 504, 25635 ms, provider=-, galat=AI_TIMEOUT
+Akun uji dihapus: HTTP 200
+Target Back4app Free (256 MB): < 230 MB → LULUS
+Target Render Free (512 MB): < 450 MB → LULUS

@@ -1,7 +1,9 @@
-# NaraVisi · deploy/huggingface/Dockerfile
-# Fungsi   : SATU image untuk Render (jalur UTAMA, render.yaml) atau Hugging Face Spaces (opsi; Space Docker kini butuh
-#            akun PRO): backend Node.js + ai-service Python dalam satu kontainer. Backend di PORT (Render mengisinya,
-#            bawaan image 7860 = port Space); ai-service hanya di 127.0.0.1:8000.
+# NaraVisi · deploy/huggingface/Dockerfile  (SALINAN IDENTIK: /Dockerfile di akar repo, untuk Back4app Root = /.
+#            Ubah keduanya bersamaan; kesamaannya dicek backend/test/render.test.js.)
+# Fungsi   : SATU image untuk Back4app Containers (jalur UTAMA, tanpa kartu), Render (render.yaml; butuh kartu) atau
+#            Hugging Face Spaces (Space Docker butuh akun PRO): backend Node.js + ai-service Python dalam satu kontainer.
+#            Backend di PORT (Back4app 8080, Render 10000 — diisi platform; bawaan image 7860 = port Space);
+#            ai-service hanya di 127.0.0.1:8000.
 # Kebutuhan: semua RF lewat backend, PF-04/PF-13 (Gemini + rantai cloud), RNF-07 (HTTPS disediakan Hugging Face)
 # Terkait  : render.yaml, deploy/huggingface/start.sh, deploy/huggingface/README.md, deploy/huggingface/siapkan-space.mjs,
 #            docs/DEPLOY_GRATIS.md, scripts/ukur-ram-server.mjs
@@ -9,10 +11,13 @@
 # Konteks build = AKAR REPO (atau folder hasil `npm run hf:siapkan` = dist/hf-space/, susunannya sama):
 #   backend/{package.json,package-lock.json,src,public,scripts}, ai-service/{requirements.txt,app,eval/data},
 #   deploy/huggingface/start.sh
-# Render (utama): render.yaml → Dockerfile Path = deploy/huggingface/Dockerfile, Docker Build Context = . (akar repo).
+# Back4app (utama): New App → Containers → repo GitHub → Root directory = / (memakai /Dockerfile, salinan file ini),
+#   Port = 8080 + variabel PORT=8080 (lihat docs/DEPLOY_GRATIS.md bagian 3).
+# Render (butuh kartu): render.yaml → Dockerfile Path = deploy/huggingface/Dockerfile, Docker Build Context = . (akar repo).
 # Hugging Face (opsi): Dockerfile disalin ke akar repo Space. Port: Render mengisi PORT sendiri; Hugging Face 7860.
 #
-# Hemat memori (Render Free = 512 MB): uvicorn 1 worker (start.sh), NODE_OPTIONS membatasi heap V8, MALLOC_ARENA_MAX=2
+# Hemat memori (Back4app Free = 256 MB, Render Free = 512 MB): uvicorn 1 worker (start.sh), NODE_OPTIONS membatasi heap V8
+# ±128 MB, MALLOC_ARENA_MAX=2
 # membatasi arena malloc glibc (Python & Node), pustaka berat (google-genai, torch) diimpor malas saat pertama dipakai.
 # Hasil ukur: docs/testing/LAMPIRAN/pemeriksaan-render/.
 #
@@ -82,11 +87,11 @@ ENV APP_ENV=production \
     DB_SSL=true \
     CAPTION_PROVIDER=gemini \
     MIDTRANS_IS_PRODUCTION=false \
-    NODE_OPTIONS="--max-old-space-size=192" \
+    NODE_OPTIONS="--max-old-space-size=128" \
     MALLOC_ARENA_MAX=2
 
 USER user
-EXPOSE 7860
+EXPOSE 7860 8080
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/app/start.sh"]

@@ -1,4 +1,4 @@
-// Deploy Render (jalur utama): render.yaml (Blueprint), hemat memori image, PORT dari Render.
+// Deploy Back4app (jalur utama, PORT=8080) & Render (render.yaml Blueprint): hemat memori image, PORT dari platform.
 // Rahasia TIDAK boleh ada di render.yaml: semua variabel selain nilai tetap harus `sync: false`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -82,11 +82,38 @@ describe('Deploy Render: render.yaml (Blueprint)', () => {
   });
 });
 
-describe('Deploy Render: hemat memori (512 MB)', () => {
+describe('Deploy Back4app Containers (jalur utama, *.b4a.run, PORT=8080)', () => {
+  const vars = envVars(blueprint); // variabel yang sama dengan render.yaml
+  it('PORT=8080 dari Back4app menimpa ENV image; PUBLIC_URL *.b4a.run diisi manual → konfigurasi production sah', () => {
+    const env = { ...dockerEnv(dockerfile), PORT: '8080' };
+    for (const v of vars) env[v.key] = v.value ?? 'isi-uji';
+    Object.assign(env, {
+      JWT_SECRET: 'x'.repeat(40), MYSQL_PORT: '4000', ADMIN_EMAIL: 'admin@contoh.id', ADMIN_PASSWORD: 'sandi-uji-panjang-12',
+      ALLOWED_ORIGINS: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', PUBLIC_URL: 'https://naravisi-abc123.b4a.run',
+    });
+    const c = loadConfig(env);
+    assert.equal(c.port, 8080);
+    assert.equal(c.publicUrl, 'https://naravisi-abc123.b4a.run');
+    assert.ok(c.db.ssl);
+  });
+
+  it('/Dockerfile (Root = / di Back4app) identik dengan deploy/huggingface/Dockerfile; port 8080 di-EXPOSE', () => {
+    const rapi = (t) => t.split(String.fromCharCode(13)).join('');
+    assert.equal(rapi(baca('Dockerfile')), rapi(dockerfile));
+    assert.match(dockerfile, /^EXPOSE .*8080/m);
+  });
+
+  it('start.sh: backend memakai PORT dari lingkungan (bukan angka tetap)', () => {
+    assert.match(startSh, /\$\{PORT:-7860\}/);
+    assert.doesNotMatch(startSh, /PORT=8080|--port 8080/);
+  });
+});
+
+describe('Deploy: hemat memori (Back4app 256 MB, Render 512 MB)', () => {
   it('image: NODE_OPTIONS membatasi heap V8, MALLOC_ARENA_MAX=2, BLIP mati bawaan', () => {
     const env = dockerEnv(dockerfile);
     assert.match(env.NODE_OPTIONS ?? '', /--max-old-space-size=(\d+)/);
-    assert.ok(Number(/--max-old-space-size=(\d+)/.exec(env.NODE_OPTIONS)[1]) <= 256);
+    assert.ok(Number(/--max-old-space-size=(\d+)/.exec(env.NODE_OPTIONS)[1]) <= 128, 'Back4app 256 MB: heap ≤ 128 MB');
     assert.equal(env.MALLOC_ARENA_MAX, '2');
     assert.match(dockerfile, /^ARG ENABLE_BLIP_FALLBACK=false$/m);
   });

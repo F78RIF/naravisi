@@ -1,7 +1,7 @@
 // NaraVisi · scripts/ukur-ram-server.mjs
 // Fungsi   : Mengukur pemakaian RAM server (backend Node.js + ai-service Python, BLIP MATI) saat idle dan selama SATU
-//            permintaan deskripsi (Gemini), untuk memastikan muat di Render Free (512 MB; target < 450 MB).
-// Kebutuhan: RNF (deploy Render), docs/DEPLOY_GRATIS.md
+//            permintaan deskripsi (Gemini), untuk memastikan muat di Back4app Free (256 MB; target < 230 MB = 90%) — juga Render (512 MB).
+// Kebutuhan: RNF (deploy Back4app/Render), docs/DEPLOY_GRATIS.md
 // Terkait  : render.yaml, deploy/huggingface/Dockerfile, deploy/huggingface/start.sh, docs/testing/LAMPIRAN/pemeriksaan-render/
 //
 // Dua mode:
@@ -249,7 +249,8 @@ const lines = [
   `Sesudah deskripsi (puncak 3 dtk): ${MB(sesudah.puncak?.total ?? 0)} MB`,
   `Deskripsi: HTTP ${desk.hasil.status}, ${lama} ms, provider=${desk.hasil.data?.provider ?? desk.hasil.data?.sumber ?? '-'}${ok ? '' : `, galat=${desk.hasil.data?.error?.code ?? '?'}`}`,
   `Akun uji dihapus: HTTP ${hapus.status}`,
-  `Target Render Free: < 450 MB → ${Math.max(idle.puncak?.total ?? 0, desk.puncak?.total ?? 0) < 450 * 1048576 ? 'LULUS' : 'MELEBIHI'}`,
+  `Target Back4app Free (256 MB): < 230 MB → ${Math.max(idle.puncak?.total ?? 0, desk.puncak?.total ?? 0) < 230 * 1048576 ? 'LULUS' : 'MELEBIHI'}`,
+  `Target Render Free (512 MB): < 450 MB → ${Math.max(idle.puncak?.total ?? 0, desk.puncak?.total ?? 0) < 450 * 1048576 ? 'LULUS' : 'MELEBIHI'}`,
 ];
 const teks = lines.join('\n') + '\n';
 process.stdout.write(teks);
