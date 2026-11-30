@@ -8,3 +8,4 @@ deploy/docker-compose.prod.yml text eol=lf
 deploy/**            text eol=lf
 *.conf               text eol=lf
 .env.production.example text eol=lf
+Dockerfile text eol=lf
