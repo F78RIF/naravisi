@@ -1,0 +1,6 @@
+Berkas dilacak dipindai : 288
+Commit di riwayat       : 97
+Berkas .env dilacak     : tidak ada
+Berkas .env di riwayat  : 2c7e0c2 A ai-service.env (0 byte)
+Temuan                  : 1
+  RIWAYAT 5ec5bd1  backend/test/production.test.js  Midtrans key (23 karakter)

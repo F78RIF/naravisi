@@ -469,7 +469,17 @@ berversi). Semua variabel di satu berkas `.env.production` (contoh: `.env.produc
 fail2ban, swap, cron DuckDNS & cadangan MySQL harian (`deploy/scripts/`). Extension dirilis sebagai ZIP ber-ID tetap
 (`npm run build:extension -- --api https://<domain> --key <kunci di luar repo>`, `docs/PASANG_EXTENSION.md`), halaman
 publik di GitHub Pages (`site/`, `docs/GITHUB_PAGES.md`). Langkah demi langkah + peringatan "Always Free":
-**`deploy/README.md`**; daftar centang: `docs/CHECKLIST_DEPLOY.md`.
+**`deploy/README.md`** (Oracle meminta verifikasi kartu kredit saat mendaftar).
+
+### 9. Server online tanpa kartu kredit (Hugging Face Spaces / Render + TiDB Cloud)
+
+Satu image Docker (`deploy/huggingface/Dockerfile`): backend di port 7860 + ai-service di 127.0.0.1, pengawas proses
+`start.sh`, data di MySQL online **TiDB Cloud Starter** lewat TLS (`DB_SSL=true`; tabel & Admin dibuat otomatis saat
+start). Rahasia di *Secrets* layanan, bukan berkas. Bila server gratis sedang tidur, extension membacakan "Server
+sedang dinyalakan, tunggu sebentar" dan mencoba ulang (maks. ±60 dtk). Cadangan demo dari laptop:
+`scripts\start-online-ngrok.ps1` (domain ngrok tetap). Extension: Microsoft Edge Add-ons (`docs/EDGE_ADDONS.md`) dan ZIP
+GitHub Releases. Langkah demi langkah: **`docs/DEPLOY_GRATIS.md`**; daftar centang: `docs/CHECKLIST_DEPLOY.md`; bukti
+dipakai pengguna: `docs/testing/UJI_PENGGUNA.md` + kartu *Ringkasan pemakaian* di Dashboard Admin.
 
 ## Aturan bisnis (ringkas)
 
