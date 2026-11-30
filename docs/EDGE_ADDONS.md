@@ -1,0 +1,201 @@
+# Mengirim NaraVisi ke Microsoft Edge Add-ons
+
+Panduan ini untuk **pemilik proyek** (Anda). Semua langkah di Partner Center dikerjakan sendiri dengan akun Microsoft
+Anda; tidak ada yang dikerjakan otomatis. Pendaftaran developer Edge Add-ons **gratis** dan tidak meminta kartu kredit
+(per dokumentasi Microsoft, November 2026 — periksa lagi saat mendaftar).
+
+Ringkas: buat paket → daftar Partner Center → isi listing (teks siap salin di bawah) → unggah → tunggu review
+(Microsoft menyebut hingga ±7 hari kerja) → tambahkan **ID Edge** ke `ALLOWED_ORIGINS` server.
+
+---
+
+## 1. Membuat paket untuk toko
+
+```powershell
+npm install
+npm run build:extension -- --api https://NAMA-AKUN-NAMA-SPACE.hf.space --toko
+```
+
+Hasil: `dist/naravisi-extension-1.2.0-edge.zip`.
+
+- `--toko` **tidak** memasang field `"key"` di `manifest.json`: Edge Add-ons memberi ID sendiri.
+- Paket diperiksa otomatis: `manifest.json` di akar ZIP, alamat API tertanam, tanpa `.pem`/`.env`, tanpa berkas tes,
+  contoh, sumber ikon SVG, atau dokumen internal (lisensi pihak ketiga tetap ikut).
+- Untuk ZIP GitHub Releases (dipasang manual di Chrome/Edge) pakai `--key` — lihat `docs/PASANG_EXTENSION.md`.
+
+## 2. ID extension Edge berbeda — tambahkan ke ALLOWED_ORIGINS
+
+| Paket | ID | Asal ID |
+|---|---|---|
+| ZIP Releases (`--key …pem`) | tetap, dicetak saat build | kunci `.pem` Anda |
+| Edge Add-ons (`--toko`) | **lain**, diberikan Microsoft | Partner Center → extension Anda → *Extension overview* / URL listing `microsoftedge.microsoft.com/addons/detail/…/<ID>` |
+
+Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Space Hugging Face (Settings → Variables and secrets),
+dipisah koma tanpa spasi:
+
+```
+chrome-extension://<ID-ZIP>,chrome-extension://<ID-EDGE>
+```
+
+Edge juga memakai skema `chrome-extension://`. Space menyala ulang otomatis setelah variabel diubah. Catatan teknis:
+extension memanggil API dari service worker ber-izin host, jadi permintaan tetap jalan walau ID belum ditambahkan;
+`ALLOWED_ORIGINS` mencegah **situs lain** memakai API dari browser pengguna, dan wajib terisi di mode production.
+
+## 3. Mendaftar Partner Center
+
+1. Buka <https://partner.microsoft.com/dashboard/microsoftedge/overview> → masuk dengan akun Microsoft.
+2. Isi formulir *Edge Developer Account Registration* (nama tampilan publisher, email kontak), setujui perjanjian.
+3. Setelah aktif: **Create new extension** → unggah `naravisi-extension-1.2.0-edge.zip`.
+
+## 4. Teks listing (siap salin)
+
+**Nama** (dari manifest): `NaraVisi`
+
+**Kategori:** Accessibility · **Bahasa listing:** Indonesia (utama) + English
+
+### Deskripsi pendek — Indonesia (≤ 132 karakter)
+
+```
+Deskripsi gambar dengan AI yang dibacakan suara untuk pengguna tunanetra. Tekan Alt+Shift+K, pilih gambar, dengarkan.
+```
+
+### Short description — English (≤ 132 characters)
+
+```
+AI image descriptions read aloud for blind and low-vision users. Press Alt+Shift+K, pick an image, listen.
+```
+
+### Deskripsi panjang — Indonesia
+
+```
+NaraVisi membantu pengguna tunanetra dan low vision "melihat" gambar di halaman web lewat suara.
+
+Cara pakai:
+• Tekan Alt+Shift+K di halaman mana pun. NaraVisi menemukan gambar dan menampilkannya dalam daftar yang bisa dijelajahi dengan panah atas/bawah.
+• Tekan Enter pada gambar. Deskripsi dari AI dibacakan dengan suara dan ditampilkan sebagai teks.
+• Spasi = jeda/lanjut, R = ulang, S = berhenti, L = laporkan deskripsi yang keliru, Esc = tutup.
+
+Fitur:
+• Dirancang untuk keyboard dan pembaca layar (NVDA, Narator): label lengkap, pengumuman status, kontras tinggi, lolos audit WCAG 2.2 AA otomatis.
+• Deskripsi kilat di perangkat Anda sendiri: benda, warna, tulisan (OCR), dan kode QR dibaca lokal tanpa mengirim gambar.
+• Bila server atau AI tidak tersedia, NaraVisi tetap membacakan "Deskripsi sederhana (tanpa AI)".
+• Riwayat deskripsi, pengaturan kecepatan/nada/suara, bahasa Indonesia atau Inggris.
+• Akun Gratis: 10 deskripsi per hari. Premium Bulanan tersedia; pembayaran masih mode uji Midtrans Sandbox (tidak ada uang sungguhan).
+
+Privasi: gambar hanya dikirim ke server bila Anda memilihnya. File gambar tidak disimpan. Riwayat dan akun bisa dihapus kapan saja.
+
+NaraVisi adalah proyek mata kuliah Implementasi dan Pengujian Perangkat Lunak.
+```
+
+### Long description — English
+
+```
+NaraVisi helps blind and low-vision users understand images on web pages through speech.
+
+How to use:
+• Press Alt+Shift+K on any page. NaraVisi finds the images and lists them; move with the Up/Down arrow keys.
+• Press Enter on an image. An AI description is read aloud and shown as text.
+• Space = pause/resume, R = repeat, S = stop, L = report a wrong description, Esc = close.
+
+Features:
+• Built for keyboard and screen reader users (NVDA, Narrator): full labels, status announcements, high contrast, automated WCAG 2.2 AA audits.
+• Instant on-device hints: objects, colours, text (OCR) and QR codes are read locally without sending the image.
+• If the server or AI is unavailable, NaraVisi still reads a "simple description (no AI)".
+• Description history, speech rate/pitch/voice settings, Indonesian or English descriptions.
+• Free account: 10 descriptions per day. A monthly Premium plan exists; payments run in Midtrans Sandbox test mode (no real money).
+
+Privacy: an image is sent to the server only when you choose it. Image files are not stored. You can delete your history and account at any time.
+
+NaraVisi is a university software implementation and testing project.
+```
+
+> Jangan menyebut nama browser lain (mis. "Chrome") di listing Edge.
+
+## 5. Alasan setiap permission (kolom *justification* / catatan reviewer)
+
+| Permission | Alasan |
+|---|---|
+| `<all_urls>` (host) | Gambar di halaman yang dibaca pengguna sering berasal dari domain/CDN lain; extension harus mengambil byte gambar **yang dipilih pengguna** dari domain itu untuk dideskripsikan. Juga untuk mengumumkan jumlah gambar saat halaman dibuka dan fitur *Baca berurutan* (bawaan mati, perlu persetujuan). Isi halaman tidak dikirim ke server. |
+| `activeTab` | Menyuntik panel NaraVisi ke tab aktif saat pengguna menekan Alt+Shift+K. |
+| `scripting` | Memasang panel (content script) dan pemindai gambar ke halaman. |
+| `storage` | Menyimpan sesi login (token) dan pengaturan suara di penyimpanan extension (tidak dapat dibaca situs web). |
+| `tts` | Membacakan deskripsi dan pesan pemandu dengan mesin suara browser. |
+| `offscreen` | Dokumen tersembunyi untuk pemrosesan lokal (deteksi benda, OCR, QR, konversi SVG) tanpa mengirim gambar. |
+| `commands` (manifest) | Pintasan Alt+Shift+K (pindai) dan Alt+Shift+V (menu). |
+
+Remote code: **tidak ada**. Semua pustaka (MediaPipe, Tesseract, jsQR, Transformers.js) ada di dalam paket. Model offline
+opsional (Florence-2) baru diunduh dari huggingface.co **setelah** pengguna menyetujuinya di Pengaturan, dan berupa bobot
+model, bukan kode.
+
+## 6. Praktik privasi (isian Partner Center)
+
+| Pertanyaan | Jawaban |
+|---|---|
+| Mengumpulkan data pribadi? | **Ya**: nama & email akun; gambar yang dipilih pengguna (diteruskan ke penyedia AI, tidak disimpan); teks deskripsi, alamat gambar & halaman di riwayat; status pembayaran (tanpa data kartu). |
+| Dijual/dipakai untuk iklan? | Tidak. |
+| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini (deskripsi), cadangan AI cloud bila diaktifkan, Midtrans Sandbox (pembayaran), penyedia hosting (Hugging Face, TiDB Cloud). |
+| Enkripsi saat dikirim | Ya, HTTPS; database lewat TLS. |
+| Pengguna bisa menghapus data | Ya: hapus riwayat & hapus akun di halaman Profil. |
+| URL Kebijakan Privasi | **https://f78rif.github.io/naravisi/privasi.html** (aktifkan GitHub Pages dulu: `docs/GITHUB_PAGES.md`) |
+
+## 7. Catatan untuk reviewer (salin ke *Notes for certification*)
+
+```
+NaraVisi is an accessibility extension that describes images aloud for blind users.
+
+Test account (Free plan, 10 descriptions/day):
+  Email:    <PENGUJI_EMAIL>
+  Password: <PENGUJI_PASSWORD>
+
+How to test:
+1. After installing, a "Selamat datang NaraVisi" tab opens. Click "Masuk" (Sign in) and use the account above.
+2. Open any news site with photos (e.g. https://www.antaranews.com).
+3. Press Alt+Shift+K. A panel lists the images found. Use the Down arrow, then Enter.
+4. A description is shown and read aloud. Space pauses, R repeats, S stops, Esc closes.
+
+Notes:
+- The server runs on a free host and may sleep when idle. The first request can take up to about 60 seconds;
+  the extension says "Server sedang dinyalakan, tunggu sebentar" (server is starting) and retries automatically.
+- The UI language is Indonesian.
+- Premium payment uses Midtrans SANDBOX (test mode). No real payment is possible or required.
+- <all_urls> is needed to fetch the bytes of the image the user selects, which usually lives on a different domain/CDN.
+```
+
+Membuat akun penguji di database online (sandi **tidak** ditulis di repo atau dokumen; simpan di pengelola sandi):
+
+```powershell
+cd backend
+$env:DB_DRIVER='mysql'; $env:DB_SSL='true'
+$env:MYSQL_HOST='<host TiDB>'; $env:MYSQL_PORT='4000'; $env:MYSQL_USER='<user>'; $env:MYSQL_PASSWORD='<sandi DB>'; $env:MYSQL_DATABASE='naravisi'
+$env:PENGUJI_EMAIL='penguji@contoh.id'; $env:PENGUJI_PASSWORD='<sandi kuat minimal 12 karakter>'
+npm run db:penguji
+```
+
+Atau tanpa terminal: daftar biasa lewat popup extension dengan email penguji.
+
+## 8. Gambar yang harus Anda siapkan
+
+| Berkas | Ukuran | Isi |
+|---|---|---|
+| Logo toko (wajib) | 300 × 300 px (rasio 1:1) | `extension/icons/icon128.png` diperbesar, atau ekspor ulang `extension/icons/*.svg` |
+| Small promotional tile (diminta Partner Center) | 440 × 280 px | logo + tulisan "NaraVisi — gambar jadi suara" |
+| Screenshot 1 | 1280 × 800 | panel NaraVisi terbuka di situs berita, daftar gambar terlihat |
+| Screenshot 2 | 1280 × 800 | deskripsi tampil setelah Enter (status "Deskripsi gambar … siap") |
+| Screenshot 3 | 1280 × 800 | popup: profil + sisa kuota + tombol Pindai |
+| Screenshot 4 | 1280 × 800 | halaman Pengaturan suara (kecepatan, nada, suara) |
+| Screenshot 5 | 1280 × 800 | halaman Riwayat |
+| Screenshot 6 (opsional) | 1280 × 800 | halaman Premium dengan tanda **Sandbox** |
+
+Ambil dari Edge dengan zoom 100%, jendela 1280 × 800 (DevTools → *Toggle device toolbar* → ukuran khusus). Jangan
+tampilkan email/nama sungguhan selain akun penguji.
+
+## 9. Setelah disetujui
+
+1. Salin **ID Edge** dan tautan listing.
+2. Tambahkan ID ke `ALLOWED_ORIGINS` (bagian 2).
+3. Pasang dari toko di laptop/HP teman (Edge Android mendukung extension terbatas — uji di desktop) dan jalankan uji
+   di `docs/testing/UJI_PENGGUNA.md`.
+4. Catat tanggal terbit & tautan di `docs/CHECKLIST_DEPLOY.md`.
+
+Bila ditolak: baca alasan di Partner Center, perbaiki, naikkan `version` di `extension/manifest.json`, buat paket lagi,
+kirim ulang.

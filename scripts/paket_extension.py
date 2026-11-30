@@ -13,6 +13,8 @@ Opsi untuk server production:
                            di manifest sehingga ID extension tetap; ID dicetak untuk ALLOWED_ORIGINS.
                            Bisa juga lewat variabel NARAVISI_EXTENSION_KEY.
   --tanpa-florence         (opsional) tanpa pustaka Transformers.js (PF-10 dimatikan; ZIP ±20 MB lebih kecil).
+  --toko                   paket untuk Microsoft Edge Add-ons (atau Chrome Web Store): TANPA field "key" — toko memberi
+                           ID sendiri (berbeda dari ID ZIP). Nama berkas: naravisi-extension-<versi>-edge.zip.
 
 Izin host tetap "<all_urls>": dibutuhkan untuk mengunduh byte gambar dari situs/CDN mana pun (RF-09) dan menyuntik
 pengumuman jumlah gambar & Baca berurutan saat halaman dibuka (PF-01, PF-02). Alamat API dan huggingface.co (unduhan
@@ -22,6 +24,9 @@ Pemakaian (dari folder repo):
   npm run build:extension                                                    # pengembangan (localhost)
   npm run build:extension -- --api https://naravisi-saya.duckdns.org --key "%USERPROFILE%\\naravisi-rahasia\\naravisi-extension.pem"
   python -I scripts/paket_extension.py --api https://… --key …              # bila extension/vendor sudah diisi
+  npm run build:extension -- --api https://nama-naravisi.hf.space --key "E:\\kunci-naravisi\\naravisi-extension.pem"  # ZIP Releases
+  npm run build:extension -- --api https://nama-naravisi.hf.space --toko                                         # Edge Add-ons
+  npm run build:extension -- --api https://nama-anda.ngrok-free.app --key …                                   # cadangan ngrok
 """
 import argparse
 import hashlib
@@ -109,7 +114,13 @@ def main(argv=None):
     ap.add_argument("--api", help="alamat server production, mis. https://naravisi-saya.duckdns.org")
     ap.add_argument("--key", default=os.environ.get("NARAVISI_EXTENSION_KEY"), help="berkas kunci extension (.pem) di luar repo")
     ap.add_argument("--tanpa-florence", action="store_true", help="tanpa Transformers.js (PF-10 tidak tersedia)")
+    ap.add_argument("--toko", action="store_true", help='paket Edge Add-ons / Chrome Web Store: tanpa field "key"')
     a = ap.parse_args(argv)
+    if a.toko and a.key and a.key != os.environ.get("NARAVISI_EXTENSION_KEY"):
+        print("GAGAL: --toko tidak memakai --key (toko memberi ID sendiri). Hapus --key.")
+        return 1
+    if a.toko:
+        a.key = None
 
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
     vendor = [v for v in VENDOR_WAJIB if not (a.tanpa_florence and v.startswith("vendor/transformers/"))]
@@ -131,7 +142,7 @@ def main(argv=None):
 
     version = manifest["version"]
     DIST.mkdir(exist_ok=True)
-    out = DIST / f"naravisi-extension-{version}.zip"
+    out = DIST / f"naravisi-extension-{version}{'-edge' if a.toko else ''}.zip"
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for p, rel in pilih_berkas(a.tanpa_florence):
             if rel == "manifest.json":
@@ -154,6 +165,15 @@ def main(argv=None):
         if terlarang:
             print(f"GAGAL: berkas rahasia ikut terbungkus: {terlarang}")
             return 1
+        # Tanpa berkas tes/dokumen internal (lisensi pihak ketiga boleh).
+        internal = sorted(n for n in names if not KEEP_PATTERN.search(n)
+                          and (SKIP_PATTERN.search(n) or n.endswith((".md", ".map", ".ts"))))
+        if internal:
+            print(f"GAGAL: berkas tes/dokumen internal ikut terbungkus: {internal[:5]}")
+            return 1
+        if a.toko and "key" in packed:
+            print('GAGAL: paket toko tidak boleh memuat field "key".')
+            return 1
 
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     ukuran = out.stat().st_size / 1024 / 1024
@@ -163,13 +183,16 @@ def main(argv=None):
     print(f"Berkas  : {len(names)}")
     print(f"Ukuran  : {ukuran:.1f} MB")
     print(f"SHA-256 : {digest}")
-    if info:
+    if a.toko:
+        print("ID      : diberikan Microsoft Edge Add-ons setelah dikirim (Partner Center > halaman extension).")
+        print("          Tambahkan ke ALLOWED_ORIGINS server: chrome-extension://<ID Edge>, dipisah koma dengan ID ZIP.")
+    elif info:
         print(f"ID      : {info['id']}")
-        print(f"Isi di server (.env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}")
+        print(f"Isi di server (Secrets Space / .env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}")
     else:
         print("ID      : (tanpa --key: ID berbeda di tiap komputer; untuk rilis production pakai --key)")
 
-    if base or info:
+    if (base or info) and not a.toko:
         tag = f"v{version}"
         rilis = DIST / f"RILIS-{version}.md"
         rilis.write_text(

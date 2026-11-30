@@ -46,3 +46,18 @@ export async function seedAdmin(db, { nama, email, password }) {
   await db.run('INSERT INTO pengaturan_aksesibilitas (user_id) VALUES (?)', [res.insertId]);
   return true;
 }
+
+/**
+ * Akun penguji (reviewer Microsoft Edge Add-ons / teman penguji) berperan pengguna biasa. Idempoten: akun yang sudah
+ * ada tidak diubah. Sandi berasal dari variabel lingkungan, tidak pernah ditulis di repo.
+ */
+export async function seedTester(db, { nama, email, password }) {
+  const exists = await db.get('SELECT user_id FROM users WHERE email = ?', [email.toLowerCase()]);
+  if (exists) return false;
+  const res = await db.run(
+    'INSERT INTO users (nama, email, kata_sandi, peran, status_akun, tanggal_registrasi) VALUES (?, ?, ?, ?, ?, ?)',
+    [nama, email.toLowerCase(), await hashPassword(password), 'pengguna', 'aktif', toSqlDateTime()],
+  );
+  await db.run('INSERT INTO pengaturan_aksesibilitas (user_id) VALUES (?)', [res.insertId]);
+  return true;
+}

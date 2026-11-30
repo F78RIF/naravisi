@@ -1,6 +1,6 @@
 # Kebijakan Privasi NaraVisi
 
-Berlaku untuk extension Chrome NaraVisi versi 1.1.0 dan server NaraVisi. Pembaruan terakhir: 15 November 2026 (PF-09..PF-13).
+Berlaku untuk extension NaraVisi versi 1.2.0 (Microsoft Edge & Google Chrome) dan server NaraVisi. Pembaruan terakhir: 30 November 2026 (server online gratis).
 
 NaraVisi membantu pengguna tunanetra memahami gambar di halaman web. Dokumen ini menjelaskan data apa yang diproses,
 di mana, dan untuk apa, dengan bahasa sederhana.
@@ -47,6 +47,9 @@ dimatikan di **Pengaturan → Otomatis** ("Deskripsi kilat tanpa AI", "Sebutkan 
   Penyedia dicoba berurutan: bila penyedia pertama gagal (mis. kuota habis), gambar yang sama dikirim ke penyedia
   berikutnya. BLIP berjalan di server NaraVisi sendiri.
 * **Midtrans** (hanya untuk pembayaran Premium, mode Sandbox/simulasi).
+* **Penyedia hosting**: server NaraVisi berjalan di **Hugging Face Spaces** (atau **Render** sebagai cadangan, atau laptop
+  pengelola lewat **ngrok** saat demo). Akun, riwayat teks, dan transaksi disimpan di basis data MySQL online
+  (**TiDB Cloud**) dengan koneksi terenkripsi TLS. File gambar tidak disimpan di mana pun.
 * Fitur lokal pada bagian 1 **tidak** melibatkan pihak ketiga mana pun.
 
 ## 4. Hak Anda

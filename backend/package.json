@@ -12,7 +12,8 @@
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
     "test": "node --no-warnings=ExperimentalWarning --test \"test/**/*.test.js\"",
-    "cek:penanda": "node ../scripts/cek-penanda.js"
+    "cek:penanda": "node ../scripts/cek-penanda.js",
+    "db:penguji": "node --env-file-if-exists=.env scripts/seed-penguji.js"
   },
   "dependencies": {
     "express": "^5.1.0",
