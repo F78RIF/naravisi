@@ -1,0 +1,55 @@
+# NaraVisi · render.yaml
+# Fungsi   : Blueprint Render (jalur deploy UTAMA): SATU web service Docker gratis yang menjalankan backend Node.js +
+#            ai-service Python dalam satu kontainer (image deploy/huggingface/Dockerfile, konteks build = akar repo).
+# Kebutuhan: semua RF lewat backend, PF-04/PF-13 (Gemini + rantai cloud), RNF-07 (HTTPS disediakan Render)
+# Terkait  : deploy/huggingface/Dockerfile, deploy/huggingface/start.sh, docs/DEPLOY_GRATIS.md, docs/CHECKLIST_DEPLOY.md
+#
+# Cara pakai: dashboard.render.com → New → Blueprint → pilih repo GitHub ini → Render membaca berkas ini dan MEMINTA
+# nilai setiap variabel `sync: false` (rahasia TIDAK pernah ditulis di repo). Lihat docs/DEPLOY_GRATIS.md bagian 3.
+#
+# Render Free: 512 MB RAM, 0,1 CPU, tidur setelah 15 menit tanpa trafik (bangun ±1 menit), 750 jam instans/bulan.
+# PORT diisi Render sendiri (bawaan 10000) dan dibaca backend; ai-service tetap di 127.0.0.1:8000 (tidak terbuka).
+# PUBLIC_URL tidak perlu diisi: start.sh mengambilnya dari RENDER_EXTERNAL_URL (https://<nama>.onrender.com).
+services:
+  - type: web
+    name: naravisi
+    runtime: docker
+    plan: free
+    region: singapore # terdekat ke Indonesia; pilih region TiDB yang sama (AWS ap-southeast-1)
+    dockerfilePath: ./deploy/huggingface/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true # setiap git push ke cabang utama → build & deploy ulang
+    envVars:
+      # --- nilai tetap (bukan rahasia) ---
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_BLIP_FALLBACK # BLIP butuh ±2 GB RAM → mati di Render Free; cadangan AI lewat CAPTION_CHAIN cloud
+        value: "false"
+      - key: MIDTRANS_IS_PRODUCTION # NaraVisi memakai Midtrans SANDBOX (tanpa penagihan uang sungguhan)
+        value: "false"
+      # --- diisi manual di dashboard (sync: false = nilai tidak disimpan di repo) ---
+      - key: JWT_SECRET
+        sync: false
+      - key: MYSQL_HOST
+        sync: false
+      - key: MYSQL_PORT # TiDB Cloud Starter: 4000
+        sync: false
+      - key: MYSQL_USER
+        sync: false
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_DATABASE
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: MIDTRANS_SERVER_KEY # Server Key SANDBOX (SB-Mid-server-…)
+        sync: false
+      - key: ALLOWED_ORIGINS # chrome-extension://<ID Chrome>,chrome-extension://<ID Edge>
+        sync: false
