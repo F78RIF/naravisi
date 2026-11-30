@@ -1,15 +1,15 @@
 // NaraVisi · backend/src/services/adminService.js
 // Fungsi   : Pengelolaan pengguna oleh Admin.
-// Kebutuhan: RF-27, RF-28, RF-29, RF-30
+// Kebutuhan: RF-27, RF-28, RF-29, RF-30, bukti pemakaian deploy (ringkasan agregat)
 // Terkait  : accountService.js, subscriptionService.js, tabel users/riwayat_deskripsi/transaksi
 
 import { Errors } from '../lib/errors.js';
 import { hashPassword } from '../lib/password.js';
-import { sqlToIso } from '../lib/time.js';
+import { addDays, dateInTz, sqlToIso, systemClock, toSqlDateTime } from '../lib/time.js';
 import * as v from '../lib/validate.js';
 
 /** Pengelolaan pengguna oleh Admin: RF-27..RF-30 (UC-ADM-01..04). */
-export function createAdminService({ db, accounts, subscriptions }) {
+export function createAdminService({ db, config, clock = systemClock(), accounts, subscriptions }) {
   async function mapUser(u) {
     const sub = await subscriptions.status(u.user_id);
     return {
@@ -144,5 +144,61 @@ export function createAdminService({ db, accounts, subscriptions }) {
     });
   }
 
-  return { listUsers, getUser, createUser, updateUser, deleteUser };
+  // Ringkasan pemakaian untuk bukti deploy (dashboard Admin): hanya angka agregat, tanpa nama/email/isi deskripsi.
+  // "Deskripsi" = permintaan AI yang berhasil (kuota_harian; permintaan gagal dikembalikan, jadi tidak terhitung).
+  // Riwayat yang dihapus pengguna tetap terhitung; akun yang dihapus tidak (baris kuotanya ikut terhapus).
+  async function stats(query = {}) {
+    const raw = query.hari ?? 14;
+    const hari = Number(raw);
+    if (!Number.isInteger(hari) || hari < 1 || hari > 90) {
+      throw Errors.validation('hari', 'Jumlah hari harus bilangan bulat 1–90.');
+    }
+    const today = subscriptions.today();
+    const dates = Array.from({ length: hari }, (_, i) => addDays(today, i - hari + 1)); // lama → baru
+    const from = dates[0];
+
+    const count = async (sql, params = []) => Number((await db.get(sql, params))?.n ?? 0);
+    const totalPengguna = await count("SELECT COUNT(*) AS n FROM users WHERE peran = 'pengguna'");
+    const penggunaAktif = await count("SELECT COUNT(*) AS n FROM users WHERE peran = 'pengguna' AND status_akun = 'aktif'");
+    const penggunaPremium = await count(
+      `SELECT COUNT(DISTINCT l.user_id) AS n FROM langganan l JOIN users u ON u.user_id = l.user_id
+        WHERE u.peran = 'pengguna' AND l.tanggal_berakhir >= ?`,
+      [today],
+    );
+    const totalDeskripsi = await count('SELECT COALESCE(SUM(jumlah_permintaan), 0) AS n FROM kuota_harian');
+
+    const perTanggal = new Map(dates.map((d) => [d, { tanggal: d, deskripsi: 0, pemakai: 0, pendaftar_baru: 0 }]));
+    const rows = await db.all(
+      `SELECT tanggal, SUM(jumlah_permintaan) AS jumlah, SUM(CASE WHEN jumlah_permintaan > 0 THEN 1 ELSE 0 END) AS pemakai
+         FROM kuota_harian WHERE tanggal >= ? GROUP BY tanggal`,
+      [from],
+    );
+    for (const r of rows) {
+      const hariIni = perTanggal.get(String(r.tanggal).slice(0, 10));
+      if (hariIni) Object.assign(hariIni, { deskripsi: Number(r.jumlah), pemakai: Number(r.pemakai) });
+    }
+    // tanggal_registrasi disimpan UTC; dikelompokkan per tanggal WITA (APP_TZ) seperti kuota.
+    const regs = await db.all(
+      "SELECT tanggal_registrasi FROM users WHERE peran = 'pengguna' AND tanggal_registrasi >= ?",
+      [`${addDays(from, -1)} 00:00:00`],
+    );
+    for (const r of regs) {
+      const d = dateInTz(config.timeZone, new Date(sqlToIso(r.tanggal_registrasi)));
+      const hariIni = perTanggal.get(d);
+      if (hariIni) hariIni.pendaftar_baru += 1;
+    }
+
+    return {
+      dibuat: sqlToIso(toSqlDateTime(clock.now())),
+      zona_waktu: config.timeZone,
+      hari,
+      total_pengguna: totalPengguna,
+      pengguna_aktif: penggunaAktif,
+      pengguna_premium: penggunaPremium,
+      total_deskripsi: totalDeskripsi,
+      per_hari: dates.map((d) => perTanggal.get(d)),
+    };
+  }
+
+  return { listUsers, getUser, createUser, updateUser, deleteUser, stats };
 }

@@ -100,7 +100,8 @@ Semua endpoint bertanda **user** wajib `Authorization: Bearer <JWT>` (didapat da
 | Admin | `GET /admin/users?q&page` · `POST /admin/users` | admin | RF-27, RF-28 | |
 | Admin | `GET/PATCH/DELETE /admin/users/:id` | admin | RF-29, RF-30 | tidak bisa menonaktifkan/menghapus diri sendiri; Admin aktif terakhir tidak bisa dihapus/diturunkan/dinonaktifkan (409 `LAST_ADMIN`); `DELETE` wajib body `{konfirmasi_email}` = email pengguna itu, respons `{dihapus, riwayat_dihapus, transaksi_dianonimkan}` |
 | Admin | `GET /admin/reports?status` · `PATCH /admin/reports/:id` | admin | RF-21, RF-22 | `ditinjau` wajib `tindak_lanjut` |
+| Admin | `GET /admin/stats?hari=14` | admin | bukti pemakaian | angka agregat tanpa data pribadi: `{total_pengguna, pengguna_aktif, pengguna_premium, total_deskripsi, per_hari:[{tanggal, deskripsi, pemakai, pendaftar_baru}]}`; `hari` 1–90 (400 `VALIDATION_ERROR` di luar itu); per tanggal WITA (`APP_TZ`); Admin tidak dihitung |
 
-Halaman HTML: `GET /admin/` (dashboard), `GET /pay/finish`, `GET|POST /pay/simulate/:orderId` (hanya mode simulasi).
+Halaman HTML: `GET /` (beranda server / halaman Space), `GET /admin/` (dashboard), `GET /pay/finish`, `GET|POST /pay/simulate/:orderId` (hanya mode simulasi).
 
 Kode error tambahan: `UNAUTHORIZED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS`, `WRONG_PASSWORD`, `ACCOUNT_DISABLED`, `FORBIDDEN`, `LAST_ADMIN` (409: Admin aktif terakhir), `EMAIL_TAKEN`, `VALIDATION_ERROR` (+`details.field`), `NOT_FOUND`, `QUOTA_EXCEEDED`, `PREMIUM_REQUIRED`, `SHORTCUT_CONFLICT`, `PAYMENT_GATEWAY_ERROR`, `INVALID_SIGNATURE`, `PAYMENT_MISMATCH` (400: nominal/order notifikasi atau Status API ≠ database), `PAYMENT_UNCONFIRMED` (409: transaksi tidak dikenal Status API Midtrans).

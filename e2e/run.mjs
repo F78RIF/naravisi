@@ -1720,6 +1720,22 @@ try {
     await adm.locator('#app-view:not([hidden])').waitFor();
   });
 
+  await step('Admin: ringkasan pemakaian — jumlah pengguna & deskripsi per hari sesuai database, tanpa email', async () => {
+    const card = adm.locator('#stats');
+    await card.locator('#stats-body tr').first().waitFor();
+    const pengguna = await backend.db.get("SELECT COUNT(*) AS n FROM users WHERE peran = 'pengguna'");
+    const total = await backend.db.get('SELECT COALESCE(SUM(jumlah_permintaan), 0) AS n FROM kuota_harian');
+    const nilai = async (label) => (await card.locator('.stat', { hasText: label }).locator('dd').innerText()).replace(/\./g, '');
+    assert.equal(await nilai('Pengguna terdaftar'), String(pengguna.n));
+    assert.equal(await nilai('Total deskripsi berhasil'), String(total.n));
+    assert.equal(await card.locator('#stats-body tr').count(), 14);
+    assert.match(await card.locator('#stats-caption').innerText(), /14 hari terakhir, zona Asia\/Makassar/);
+    assert.doesNotMatch(await card.innerText(), /@/); // tanpa email (data pribadi)
+    await adm.getByRole('button', { name: 'Muat ulang ringkasan' }).click();
+    await adm.locator('#toast', { hasText: 'Ringkasan pemakaian dimuat ulang.' }).waitFor();
+    assert.deepEqual(await a11yAudit(adm), []);
+  });
+
   await step('UC-ADM-02: daftar pengguna menampilkan pengguna Premium', async () => {
     const row = adm.locator('#users-body tr', { hasText: 'rifat@uji.id' });
     await row.waitFor();

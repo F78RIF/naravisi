@@ -1,5 +1,5 @@
 // NaraVisi · backend/public/admin/admin.js
-// Fungsi   : Dashboard Admin: masuk, kelola pengguna, tinjau laporan (memanggil /api/v1/admin/*).
+// Fungsi   : Dashboard Admin: masuk, ringkasan pemakaian, kelola pengguna, tinjau laporan (memanggil /api/v1/admin/*).
 // Kebutuhan: RF-21, RF-22, RF-27, RF-28, RF-29, RF-30, RNF-10
 // Terkait  : index.html, backend/src/services/adminService.js, reportService.js
 
@@ -111,7 +111,7 @@ async function enter(token) {
   writeToken(token);
   $('admin-name').textContent = me.nama;
   showApp(true);
-  await loadUsers();
+  await Promise.all([loadUsers(), loadStats()]);
   $('main').focus();
 }
 
@@ -131,6 +131,39 @@ $('login-form').addEventListener('submit', async (e) => {
 });
 
 $('logout').addEventListener('click', () => logout());
+
+// ---------------------------------------------------------------------------
+// Ringkasan pemakaian (bukti aplikasi dipakai) — GET /admin/stats, angka agregat saja
+// ---------------------------------------------------------------------------
+const fmtDay = (ymd) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fmtNum = (n) => Number(n).toLocaleString('id-ID');
+
+async function loadStats() {
+  try {
+    const s = await api('GET', '/admin/stats?hari=14');
+    const totals = [
+      ['Pengguna terdaftar', s.total_pengguna],
+      ['Pengguna aktif', s.pengguna_aktif],
+      ['Pengguna Premium', s.pengguna_premium],
+      ['Total deskripsi berhasil', s.total_deskripsi],
+    ];
+    $('stats-total').replaceChildren(...totals.map(([k, v]) => el('div', { class: 'stat' }, el('dt', {}, k), el('dd', {}, fmtNum(v)))));
+    $('stats-caption').textContent = `Deskripsi per hari (${s.hari} hari terakhir, zona ${s.zona_waktu})`;
+    $('stats-body').replaceChildren(
+      ...[...s.per_hari].reverse().map((d) =>
+        el('tr', {}, el('td', {}, fmtDay(d.tanggal)), el('td', {}, fmtNum(d.deskripsi)), el('td', {}, fmtNum(d.pemakai)), el('td', {}, fmtNum(d.pendaftar_baru))),
+      ),
+    );
+    $('stats-note').textContent = `Diperbarui ${fmtDate(s.dibuat)}. Angka gabungan tanpa nama atau email; akun Admin tidak dihitung.`;
+  } catch (err) {
+    $('stats-note').textContent = `Ringkasan gagal dimuat: ${err.message}`;
+  }
+}
+$('stats-refresh').addEventListener('click', async () => {
+  await loadStats();
+  toast('Ringkasan pemakaian dimuat ulang.');
+});
 
 // ---------------------------------------------------------------------------
 // Tab

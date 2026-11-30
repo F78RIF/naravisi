@@ -41,6 +41,21 @@
     </section>
 
     <section id="app-view" hidden>
+      <!-- Ringkasan pemakaian (bukti aplikasi dipakai): hanya angka agregat, tanpa nama/email -->
+      <section id="stats" class="card stats" aria-labelledby="stats-title">
+        <div class="toolbar">
+          <h2 id="stats-title">Ringkasan pemakaian</h2>
+          <button type="button" id="stats-refresh">Muat ulang ringkasan</button>
+        </div>
+        <dl class="stat-grid" id="stats-total"></dl>
+        <table>
+          <caption id="stats-caption">Deskripsi per hari</caption>
+          <thead><tr><th scope="col">Tanggal</th><th scope="col">Deskripsi berhasil</th><th scope="col">Pengguna yang memakai</th><th scope="col">Pendaftar baru</th></tr></thead>
+          <tbody id="stats-body"></tbody>
+        </table>
+        <p class="hint" id="stats-note"></p>
+      </section>
+
       <div role="tablist" aria-label="Menu Admin" class="tabs">
         <button role="tab" id="tab-users" aria-controls="panel-users" aria-selected="true">Pengguna</button>
         <button role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="false" tabindex="-1">Laporan deskripsi</button>

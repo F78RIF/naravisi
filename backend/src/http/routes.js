@@ -104,6 +104,8 @@ export function buildRoutes(s) {
     { method: 'GET', path: '/api/v1/me/subscription', auth: 'user', handler: async ({ user }) => ok(await s.payments.subscription(user.id)) },
 
     // --- Admin (RF-21, RF-22, RF-27..30) ----------------------------------
+    // Ringkasan pemakaian (angka agregat, tanpa data pribadi) — bukti aplikasi dipakai setelah deploy
+    { method: 'GET', path: '/api/v1/admin/stats', auth: 'admin', handler: async ({ query }) => ok(await s.admin.stats(query)) },
     // [RF-28] Admin: daftar pengguna — GET /admin/users → admin.listUsers
     { method: 'GET', path: '/api/v1/admin/users', auth: 'admin', handler: async ({ query }) => ok(await s.admin.listUsers(query)) },
     // [RF-27] Admin: tambah pengguna — POST /admin/users → admin.createUser

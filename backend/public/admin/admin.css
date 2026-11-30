@@ -86,3 +86,11 @@ dialog h2 { margin: 0 0 6px; font-size: 20px; }
   .report { grid-template-columns: 1fr; }
   .report img { width: 100%; height: 180px; }
 }
+
+/* Ringkasan pemakaian */
+.stats { margin-bottom: 20px; }
+.stats h2 { margin: 0; font-size: 20px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.stat dt { font-size: 14px; color: var(--muted); font-weight: 600; }
+.stat dd { margin: 2px 0 0; font-size: 26px; font-weight: 700; }

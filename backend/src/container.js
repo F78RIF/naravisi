@@ -25,7 +25,7 @@ export function createServices({ db, config, aiClient, clock = systemClock(), mi
   const settings = createSettingsService({ db });
   const reports = createReportService({ db, clock, history });
   const payments = createPaymentService({ db, config, clock, subscriptions, midtrans: mt });
-  const admin = createAdminService({ db, accounts, subscriptions });
+  const admin = createAdminService({ db, config, clock, accounts, subscriptions });
   const descriptions = createDescriptionService({
     aiClient,
     maxImageBytes: config.maxImageBytes,
