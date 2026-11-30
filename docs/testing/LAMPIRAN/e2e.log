@@ -170,6 +170,7 @@ Profil (UC-AKUN-02..04)
 
 Dashboard Admin (UC-ADM-01..04, UC-LAP-02..03)
   ✔ login Admin
+  ✔ Admin: ringkasan pemakaian — jumlah pengguna & deskripsi per hari sesuai database, tanpa email
   ✔ UC-ADM-02: daftar pengguna menampilkan pengguna Premium
   ✔ UC-ADM-01: tambah pengguna
   ✔ UC-ADM-02 alt: pencarian
@@ -199,6 +200,11 @@ Gabungan lapis lokal (PF-06..PF-08)
   ✔ PF-09: "Sebutkan orientasi" (bawaan nonaktif) dinyalakan → "Gambar mendatar." ikut dibacakan
   ✔ Lapis lokal: Baca berurutan tidak melewati gambar hampir polos yang bertulisan
 
+Server online: Space tidur & cadangan ngrok (deploy)
+  ✔ Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil
+  ✔ Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)
+  ✔ cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan; status server "terhubung"
+
 Kondisi gagal (RNF-06, RNF-12)
   ✔ belum masuk → panel meminta login & menawarkan tombol Masuk
   ✔ Alt+Shift+K saat belum masuk → dibacakan & tab masuk terbuka, fokus di Email
@@ -212,5 +218,5 @@ Kondisi gagal (RNF-06, RNF-12)
   ✔ PF-06: teks di gambar dibaca lokal (Tesseract ind+eng, tanpa CDN): satu baris, beberapa baris, tanpa teks
   ✔ tidak ada error JavaScript di semua halaman
 
-131/131 skenario lulus
-Audit axe-core 4.14.0: 15 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa
+135/135 skenario lulus
+Audit axe-core 4.14.0: 16 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa

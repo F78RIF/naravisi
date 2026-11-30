@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
-| Versi | 1.1.0, commit dasar `8904872` |
-| Tanggal pengujian | 29 November 2026 |
+| Versi | 1.2.0; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, T-06..T-09, coverage 5.0) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -57,6 +57,8 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F5 | `deleteUser + assertNotLastAdmin` | `backend/src/services/adminService.js:109` | konfirmasi email & Admin terakhir (RF-30) | 17 | 12 | 6 | **7** | 7 lulus | 0 |
 | F6 | `CaptionRouter.describe` | `ai-service/app/service.py:282` | alur Gemini → cadangan (PF-04/PF-13) | 26 | 19 | 8 | **9** | 8 lulus | 2 |
 | F7 | `urutkanBaris` | `extension/shared/ocr.js:31` | urutan atas→bawah, kiri→kanan (PF-06) | 10 | 8 | 3 | **4** | 4 lulus | 0 |
+| F8 | `tandaServerTidur` | `extension/shared/config.js:152` | server online tidur → pesan & coba ulang (deploy, RNF-12) | 15 | 10 | 6 | **7** | 7 lulus | 0 |
+| F9 | `mysqlSslFrom` | `backend/src/config.js:49` | TLS ke MySQL online TiDB/Aiven (deploy, RNF-07) | 28 | 20 | 9 | **10** | 10 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -1334,7 +1336,398 @@ Rank vektor-edge dari 4 jalur di atas = 4 = V(G), jadi jalur-jalur ini saling in
 | J3 | "Bawah" (y 100–120) lalu "Atas" (y 10–30) | ["Atas", "Bawah"] | ["Atas", "Bawah"] | Lulus | U:whitebox-urutan "jalur 3: dua baris berjauhan → deret baru; yang di atas dibaca dulu walau datang belakangan"; U:ocr "PF-06: baris diurutkan atas→bawah, lalu kiri→kanan untuk baris yang sejajar" |
 | J4 | "Kanan" (x 200, pusat 22) lalu "Kiri" (x 0, pusat 20) | ["Kiri", "Kanan"] | ["Kiri", "Kanan"] | Lulus | U:whitebox-urutan "jalur 4: dua baris sejajar (selisih pusat < setengah tinggi) → satu deret, dibaca kiri→kanan" |
 
+### F8 — Deteksi "server online sedang tidur" (ditambahkan 30 November 2026)
+
+- **Fungsi:** `tandaServerTidur` · **Lokasi:** `extension/shared/config.js:152` (baris 152–163) · **Kebutuhan:** RNF-12 (deploy Hugging Face / Render)
+- Dipanggil `apiFetch` untuk server bukan-localhost. Bernilai benar → "Server sedang dinyalakan, tunggu sebentar" dibacakan, `/health` ditunggu, permintaan diulang sekali. Fungsi tidak diekspor, jadi diuji lewat `apiFetch` dengan `Response` tiruan; jumlah pesan yang dibacakan menunjukkan nilai kembaliannya.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+152  function tandaServerTidur(res, data, host) {
+153    if (!res) return true;
+154    if ([502, 503, 504].includes(res.status) && !data?.error?.code) return true;
+155    if (res.redirected && res.url) {
+156      try {
+157        return new URL(res.url).host !== host;
+158      } catch {
+159        return false;
+160      }
+161    }
+162    return false;
+163  }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 153 | tidak ada jawaban (`!res`)? | **keputusan** |
+| 2 | 154 | status 502/503/504? | **keputusan** |
+| 3 | 154 | tanpa kode galat NaraVisi? | **keputusan** |
+| 4 | 155 | dialihkan (`redirected`)? | **keputusan** |
+| 5 | 155 | `res.url` terisi? | **keputusan** |
+| 6 | 156–157 | `new URL(res.url)` berhasil? | **keputusan** (try/catch) |
+| 7 | 153/154 | return true (tidur) | proses |
+| 8 | 157 | return host tujuan ≠ host API | proses |
+| 9 | 159/162 | return false (bukan tidur) | proses |
+| 10 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. tidak ada jawaban?"}
+  N2{"2. status 502/503/504?"}
+  N3{"3. tanpa kode galat NaraVisi?"}
+  N4{"4. dialihkan?"}
+  N5{"5. url terisi?"}
+  N6{"6. new URL(url) berhasil?"}
+  N7["7. return true"]
+  N8["8. return host tujuan ≠ host API"]
+  N9["9. return false"]
+  N10(["Selesai"])
+  S --> N1
+  N1 -->|ya| N7
+  N1 -->|tidak| N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N4
+  N3 -->|ya| N7
+  N3 -->|tidak| N4
+  N4 -->|ya| N5
+  N4 -->|tidak| N9
+  N5 -->|ya| N6
+  N5 -->|tidak| N9
+  N6 -->|ya| N8
+  N6 -->|galat| N9
+  N7 --> N10
+  N8 --> N10
+  N9 --> N10
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n1 -->|Y| n7
+  n1 -->|T| n2
+  n2 -->|Y| n3
+  n2 -->|T| n4
+  n3 -->|Y| n7
+  n3 -->|T| n4
+  n4 -->|Y| n5
+  n4 -->|T| n9
+  n5 -->|Y| n6
+  n5 -->|T| n9
+  n6 -->|Y| n8
+  n6 -->|T| n9
+  n7 --> n10
+  n8 --> n10
+  n9 --> n10
+```
+
+**3. Cyclomatic Complexity**
+
+- **E = 15**, **N = 10**, node predikat **P = 6** (node 1–6).
+- Cara 1: V(G) = E − N + 2 = 15 − 10 + 2 = **7**
+- Cara 2: V(G) = P + 1 = 6 + 1 = **7**
+- Cara 3: 6 region tertutup (satu per node keputusan) + 1 region luar = **7**
+- **V(G) = 7.**
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 7 → 10
+- **J2:** 1 → 2 → 3 → 7 → 10
+- **J3:** 1 → 2 → 3 → 4 → 9 → 10
+- **J4:** 1 → 2 → 4 → 9 → 10
+- **J5:** 1 → 2 → 4 → 5 → 6 → 8 → 10
+- **J6:** 1 → 2 → 4 → 5 → 9 → 10
+- **J7:** 1 → 2 → 4 → 5 → 6 → 9 → 10
+
+Rank vektor-edge 7 jalur = 7 = V(G) (eliminasi Gauss, dihitung dengan skrip Python `fractions`); semua 15 edge dilalui.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | fetch gagal tersambung | tidur → pesan 1×, diulang | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 1: tidak tersambung (res = null) → tidur" |
+| J2 | 503 bukan JSON | tidur | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 2: 503 tanpa kode NaraVisi → tidur" |
+| J3 | 503 `AI_UNAVAILABLE` | bukan tidur, galat AI diteruskan | `AI_UNAVAILABLE`, pesan 0× | Lulus | U:whitebox-server "jalur 3: 503 DENGAN kode NaraVisi…" |
+| J4 | 200 JSON | bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 4: 200 JSON biasa…" |
+| J5 | dialihkan ke huggingface.co / ke host sendiri | host lain → tidur; host sama → bukan | `{ulang:true}` lalu `{sama:true}` | Lulus | U:whitebox-server "jalur 5: dialihkan ke host lain → tidur; …host yang sama → bukan tidur" |
+| J6 | `redirected` tanpa url | bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 6: dialihkan tetapi url kosong…" |
+| J7 | url `"bukan url"` | catch → bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 7: dialihkan ke url tidak sah → catch…" |
+
+### F9 — Konfigurasi TLS MySQL online (ditambahkan 30 November 2026)
+
+- **Fungsi:** `mysqlSslFrom` · **Lokasi:** `backend/src/config.js:49` (baris 49–75) · **Kebutuhan:** RNF-07 (koneksi terenkripsi ke TiDB Cloud / Aiven)
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+49  export function mysqlSslFrom(env) {
+50    const raw = String(env.DB_SSL ?? '').trim();
+51    if (FALSE_RE.test(raw)) return null;
+52    if (!TRUE_RE.test(raw)) throw new Error(`DB_SSL harus true atau false, didapat "${env.DB_SSL}".`);
+53    const rejectRaw = String(env.DB_SSL_REJECT_UNAUTHORIZED ?? '').trim();
+54    const ssl = { minVersion: 'TLSv1.2', rejectUnauthorized: !/^(0|false|no|tidak)$/i.test(rejectRaw) };
+55    let ca = String(env.DB_SSL_CA ?? '').trim();
+56    if (!ca && env.DB_SSL_CA_FILE) {
+57      try {
+58        ca = readFileSync(env.DB_SSL_CA_FILE, 'utf8').trim();
+59      } catch (err) {
+60        throw new Error(`DB_SSL_CA_FILE tidak dapat dibaca (${env.DB_SSL_CA_FILE}): ${err.code || err.message}`);
+61      }
+62    }
+63    if (ca) {
+64      ca = ca.replace(/\\n/g, '\n');
+65      if (!ca.includes('-----BEGIN CERTIFICATE-----')) {
+66        const decoded = /^[A-Za-z0-9+/=\s]+$/.test(ca) ? Buffer.from(ca, 'base64').toString('utf8') : '';
+67        if (!decoded.includes('-----BEGIN CERTIFICATE-----')) {
+68          throw new Error('DB_SSL_CA bukan sertifikat PEM (harus memuat "-----BEGIN CERTIFICATE-----" atau base64-nya).');
+69        }
+70        ca = decoded.trim();
+71      }
+72      ssl.ca = ca;
+73    }
+74    return ssl;
+75  }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 50–51 | `DB_SSL` kosong/false? | **keputusan** |
+| 2 | 52 | bukan nilai "true"? | **keputusan** |
+| 3 | 53–55 | ssl dasar, ca = DB_SSL_CA | proses |
+| 4 | 56 | ca kosong? | **keputusan** |
+| 5 | 56 | DB_SSL_CA_FILE terisi? | **keputusan** |
+| 6 | 57–58 | baca berkas berhasil? | **keputusan** (try/catch) |
+| 7 | 60 | throw galat berkas | proses |
+| 8 | 63 | ca terisi? | **keputusan** |
+| 9 | 64–65 | ganti `\n`; tanpa "BEGIN CERTIFICATE"? | **keputusan** |
+| 10 | 66 | hanya karakter base64? | **keputusan** |
+| 11 | 66 | decoded = dekode base64 | proses |
+| 12 | 66 | decoded = '' | proses |
+| 13 | 67 | decoded tanpa "BEGIN CERTIFICATE"? | **keputusan** |
+| 14 | 68 | throw bukan PEM | proses |
+| 15 | 70 | ca = decoded | proses |
+| 16 | 72 | ssl.ca = ca | proses |
+| 17 | 74 | return ssl | proses |
+| 18 | 51 | return null | proses |
+| 19 | 52 | throw DB_SSL | proses |
+| 20 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. DB_SSL kosong/false?"}
+  N2{"2. bukan nilai true?"}
+  N3["3. ssl dasar, ca = DB_SSL_CA"]
+  N4{"4. ca kosong?"}
+  N5{"5. DB_SSL_CA_FILE terisi?"}
+  N6{"6. baca berkas berhasil?"}
+  N7["7. throw galat berkas"]
+  N8{"8. ca terisi?"}
+  N9{"9. tanpa BEGIN CERTIFICATE?"}
+  N10{"10. hanya karakter base64?"}
+  N11["11. decoded = dekode base64"]
+  N12["12. decoded = ''"]
+  N13{"13. decoded tanpa BEGIN?"}
+  N14["14. throw bukan PEM"]
+  N15["15. ca = decoded"]
+  N16["16. ssl.ca = ca"]
+  N17["17. return ssl"]
+  N18["18. return null"]
+  N19["19. throw DB_SSL"]
+  N20(["Selesai"])
+  S --> N1
+  N1 -->|ya| N18
+  N1 -->|tidak| N2
+  N2 -->|ya| N19
+  N2 -->|tidak| N3
+  N3 --> N4
+  N4 -->|ya| N5
+  N4 -->|tidak| N8
+  N5 -->|ya| N6
+  N5 -->|tidak| N8
+  N6 -->|ya| N8
+  N6 -->|galat| N7
+  N8 -->|ya| N9
+  N8 -->|tidak| N17
+  N9 -->|ya| N10
+  N9 -->|tidak| N16
+  N10 -->|ya| N11
+  N10 -->|tidak| N12
+  N11 --> N13
+  N12 --> N13
+  N13 -->|ya| N14
+  N13 -->|tidak| N15
+  N15 --> N16
+  N16 --> N17
+  N17 --> N20
+  N18 --> N20
+  N19 --> N20
+  N7 --> N20
+  N14 --> N20
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1)) -->|Y| n18((18))
+  n1 -->|T| n2((2))
+  n2 -->|Y| n19((19))
+  n2 -->|T| n3((3))
+  n3 --> n4((4))
+  n4 -->|Y| n5((5))
+  n4 -->|T| n8((8))
+  n5 -->|Y| n6((6))
+  n5 -->|T| n8
+  n6 -->|Y| n8
+  n6 -->|T| n7((7))
+  n8 -->|Y| n9((9))
+  n8 -->|T| n17((17))
+  n9 -->|Y| n10((10))
+  n9 -->|T| n16((16))
+  n10 -->|Y| n11((11))
+  n10 -->|T| n12((12))
+  n11 --> n13((13))
+  n12 --> n13
+  n13 -->|Y| n14((14))
+  n13 -->|T| n15((15))
+  n15 --> n16
+  n16 --> n17
+  n17 --> n20((20))
+  n18 --> n20
+  n19 --> n20
+  n7 --> n20
+  n14 --> n20
+```
+
+**3. Cyclomatic Complexity**
+
+- **E = 28**, **N = 20**, node predikat **P = 9** (node 1, 2, 4, 5, 6, 8, 9, 10, 13).
+- Cara 1: V(G) = E − N + 2 = 28 − 20 + 2 = **10**
+- Cara 2: V(G) = P + 1 = 9 + 1 = **10**
+- Cara 3: 9 region tertutup + 1 region luar = **10**
+- **V(G) = 10.**
+
+**4. Jalur independen (basis path)** — awalan "1 → 2 → 3 → 4" ditulis "…4":
+
+- **J1:** 1 → 18 → 20
+- **J2:** 1 → 2 → 19 → 20
+- **J3:** …4 → 5 → 8 → 17 → 20
+- **J4:** …4 → 8 → 9 → 16 → 17 → 20
+- **J5:** …4 → 5 → 6 → 8 → 9 → 16 → 17 → 20
+- **J6:** …4 → 5 → 6 → 7 → 20
+- **J7:** …4 → 8 → 9 → 10 → 11 → 13 → 15 → 16 → 17 → 20
+- **J8:** …4 → 8 → 9 → 10 → 11 → 13 → 14 → 20
+- **J9:** …4 → 8 → 9 → 10 → 12 → 13 → 14 → 20
+- **J10:** …4 → 5 → 6 → 8 → 17 → 20
+
+Rank vektor-edge 10 jalur = 10 = V(G) (eliminasi Gauss); semua 28 edge dilalui.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | `DB_SSL=false` | null | null | Lulus | B:whitebox-deploy "jalur 1: DB_SSL=false → null"; B:deploy "DB_SSL kosong/false → tanpa TLS…" |
+| J2 | `DB_SSL=ya-dong` | galat "DB_SSL harus true atau false" | galat sesuai | Lulus | B:whitebox-deploy "jalur 2: DB_SSL tidak dikenal → galat" |
+| J3 | `DB_SSL=true` | `{minVersion:'TLSv1.2', rejectUnauthorized:true}` | sama | Lulus | B:whitebox-deploy "jalur 3: TLS tanpa CA & tanpa berkas → TLS dasar" |
+| J4 | CA PEM + berkas (tidak ada) | ca = PEM; berkas tidak dibaca | sama | Lulus | B:whitebox-deploy "jalur 4: DB_SSL_CA berisi PEM → dipakai; DB_SSL_CA_FILE diabaikan" |
+| J5 | berkas PEM (CRLF) | ca = PEM | sama | Lulus | B:whitebox-deploy "jalur 5: DB_SSL_CA_FILE ada berisi PEM → dipakai" |
+| J6 | berkas tidak ada | galat "DB_SSL_CA_FILE tidak dapat dibaca" | galat sesuai | Lulus | B:whitebox-deploy "jalur 6: DB_SSL_CA_FILE tidak ada → galat" |
+| J7 | base64(PEM) | ca = PEM | sama | Lulus | B:whitebox-deploy "jalur 7: CA base64 dari PEM → didekode" |
+| J8 | base64("abc") | galat "bukan sertifikat PEM" | galat sesuai | Lulus | B:whitebox-deploy "jalur 8: CA base64 yang BUKAN PEM → galat" |
+| J9 | `sertifikat?!` | galat "bukan sertifikat PEM" | galat sesuai | Lulus | B:whitebox-deploy "jalur 9: CA berkarakter non-base64 → galat" |
+| J10 | berkas berisi spasi saja | TLS dasar tanpa `ca` | sama | Lulus | B:whitebox-deploy "jalur 10: berkas CA kosong → TLS dasar tanpa ca" |
+
 ## 5. Code coverage
+
+### 5.0 Pembaruan 30 November 2026 (pasca perbaikan bug & deploy)
+
+Diukur ulang 30 November 2026 setelah tes B-01..B-03, deploy, ngrok, ringkasan Admin, dan F8/F9 ditambahkan.
+Log: `LAMPIRAN/backend-test-coverage.log`, `LAMPIRAN/extension-unit.log` (keduanya dari jalan ulang hari ini).
+Tabel 5.1–5.3 di bawahnya adalah hasil 29 November 2026 dan dipertahankan sebagai riwayat.
+
+| Suite | Tes | Statement % | Branch % | Function % |
+|---|---|---|---|---|
+| Backend (`backend/test`) | 236/236 lulus | **94.32** | **90.92** | **94.36** |
+| Logika extension (`e2e/unit`) | 75/75 lulus | **94.21** | **90.25** | **89.58** |
+| ai-service | 124/124 + 22 subtes lulus | ≈ 90% baris (kode ai-service tidak diubah sejak 29 Nov; lihat 5.3) | – | – |
+
+Backend per modul (30 Nov 2026):
+
+| Modul | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `scripts/seed-penguji.js` | 100.00 | 33.33 | 100.00 | – |
+| `src/app.js` | 89.53 | 66.67 | 55.56 | 70, 75-82 |
+| `src/config.js` | 97.77 | 95.83 | 100.00 | 135-136, 138-139 |
+| `src/container.js` | 100.00 | 66.67 | 100.00 | – |
+| `src/db/index.js` | 62.55 | 83.33 | 90.00 | 49-50, 56-57, 116-170, 199-207, 211-230 |
+| `src/db/migrate.js` | 91.75 | 79.31 | 87.50 | 26-30, 44-46 |
+| `src/db/seed.js` | 100.00 | 71.43 | 100.00 | – |
+| `src/http/cors.js` | 100.00 | 100.00 | 100.00 | – |
+| `src/http/dispatch.js` | 100.00 | 92.31 | 100.00 | – |
+| `src/http/nodeServer.js` | 96.67 | 96.00 | 100.00 | 56, 79-81 |
+| `src/http/pages.js` | 98.13 | 80.00 | 77.78 | 106-107 |
+| `src/http/routes.js` | 100.00 | 100.00 | 97.22 | – |
+| `src/lib/errors.js` | 96.69 | 100.00 | 93.33 | 110-113 |
+| `src/lib/image.js` | 100.00 | 95.92 | 100.00 | – |
+| `src/lib/jwt.js` | 92.59 | 77.78 | 100.00 | 36-37, 46-47 |
+| `src/lib/password.js` | 100.00 | 87.50 | 100.00 | – |
+| `src/lib/rateLimit.js` | 97.22 | 93.33 | 100.00 | 14 |
+| `src/lib/time.js` | 94.59 | 88.89 | 80.00 | 36-37 |
+| `src/lib/validate.js` | 97.44 | 96.36 | 100.00 | 58-59 |
+| `src/server.js` | 46.30 | 14.29 | 0.00 | 24-30, 32-36, 38-54 |
+| `src/services/accountService.js` | 98.82 | 92.86 | 100.00 | 147-148 |
+| `src/services/adminService.js` | 100.00 | 89.19 | 100.00 | – |
+| `src/services/aiClient.js` | 95.29 | 86.36 | 100.00 | 35-36, 77-78 |
+| `src/services/descriptionService.js` | 100.00 | 97.73 | 100.00 | – |
+| `src/services/historyService.js` | 100.00 | 75.00 | 100.00 | – |
+| `src/services/midtransClient.js` | 97.78 | 78.57 | 85.71 | 28-29 |
+| `src/services/paymentService.js` | 100.00 | 92.06 | 100.00 | – |
+| `src/services/quotaService.js` | 100.00 | 100.00 | 100.00 | – |
+| `src/services/reportService.js` | 100.00 | 97.30 | 100.00 | – |
+| `src/services/settingsService.js` | 94.12 | 94.12 | 100.00 | 52-58 |
+| `src/services/subscriptionService.js` | 100.00 | 100.00 | 100.00 | – |
+
+| Modul extension (`extension/shared/`) | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `extension/shared/config.js` | 82.75 | 84.27 | 64.29 | 59-60, 63-64, 68-70, 73-74, 95-96, 112-113, 124-125, 134-143, 171-172, 183-184, 259-264, 287-290, 294-298, 301-308, 312-313 |
+| `extension/shared/deskripsi-ai.js` | 98.43 | 87.50 | 100.00 | 83-84 |
+| `extension/shared/deteksi.js` | 100.00 | 95.92 | 100.00 | – |
+| `extension/shared/lapis-lokal.js` | 100.00 | 95.59 | 100.00 | – |
+| `extension/shared/ocr.js` | 100.00 | 81.97 | 100.00 | – |
+| `extension/shared/orientasi.js` | 100.00 | 100.00 | 100.00 | – |
+| `extension/shared/paket-model.js` | 100.00 | 100.00 | 100.00 | – |
+| `extension/shared/qr.js` | 100.00 | 91.30 | 100.00 | – |
+| `extension/shared/warna.js` | 100.00 | 96.55 | 100.00 | – |
+
+Catatan:
+- `extension/shared/config.js` kini ikut diukur karena tes unit baru (`api-config`, `whitebox-server`) mengimpornya; bagian
+  yang belum tercakup (sesi, `refreshProfile`, pembaca pesan bawaan) bergantung pada `chrome.*` sungguhan dan diuji lewat E2E.
+  Inilah sebab total extension turun dari 99.69% ke 94.21%: bukan karena tes lama hilang, tetapi berkas baru masuk hitungan.
+- `src/db/index.js` tetap rendah: driver MySQL (pool, TLS, pembuatan database) tidak dijalankan tes otomatis (SQLite);
+  logika murninya (`mysqlConnectionOptions`, `mysqlSchemaStatements`, `ensureMysqlSchema`) diuji di `deploy.test.js`.
+  Koneksi TLS sungguhan ke TiDB Cloud = DP-04/DP-06 di dokumen Black Box [BELUM DIUJI].
+
 
 Diukur 29 November 2026, apa adanya (tidak dibulatkan ulang). Log lengkap: `LAMPIRAN/backend-test-coverage.log`,
 `LAMPIRAN/extension-unit.log`, `LAMPIRAN/ai-service-coverage-trace.txt`.
@@ -1443,7 +1836,13 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 | T-04 | Notifikasi Midtrans dengan status yang tidak dikenal (mis. `authorize`, `refund`) belum diuji. | Celah tes | Ditambah tes F4-J5, J8: dijawab "diterima, diabaikan", status transaksi tidak berubah (sesuai desain). |
 | T-05 | Fungsi pengurutan gambar & pengisian `alt` di `content/content.js` berada di dalam closure content script sehingga tidak bisa diimpor tes unit tanpa mengubah kode. | Keterbatasan uji | Tidak diubah; diuji black box lewat E2E ("layout grid dengan order CSS → urutan visual…", "setelah dideskripsikan: alt asli bermakna tidak ditimpa…"). |
 
-**Tidak ditemukan bug** yang mengubah perilaku program, sehingga tidak ada commit `fix(...)`.
+| T-06 | (30 Nov 2026) **Bug B-01**: `loadConfig(env)` membaca angka dari `process.env`, bukan argumen `env` (mis. `MYSQL_PORT=4000` TiDB terbaca 3306). | **Bug** | Diperbaiki (commit `fix(backend)` 30352c7); tes `backend/test/config.test.js` gagal 0/2 di kode lama, lulus 2/2. |
+| T-07 | (30 Nov 2026) **Bug B-02**: alamat server tanpa `/api/v1` di Pengaturan disimpan apa adanya → semua permintaan 404. | **Bug** | Diperbaiki (113dace); `normalisasiApiBase` + tes unit & langkah E2E. |
+| T-08 | (30 Nov 2026) **Bug B-03**: jawaban 2xx bukan JSON (halaman peringatan ngrok, portal Wi-Fi) dikembalikan `null` → TypeError tanpa pesan. | **Bug** | Diperbaiki (c142493); `BAD_RESPONSE` dengan pesan yang dibacakan. |
+| T-09 | Jalur F8-J6/J7 (`redirected` tanpa url / url tidak sah) dan F9-J8/J10 (base64 non-PEM, berkas CA kosong) belum dicakup tes deploy. | Celah tes | Ditambah `e2e/unit/whitebox-server.test.mjs` dan `backend/test/whitebox-deploy.test.js`; semua lulus tanpa mengubah kode. |
+
+Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
+masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya.
 
 ## 7. Ringkasan & kesimpulan
 
@@ -1456,14 +1855,18 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 | F5 `deleteUser + assertNotLastAdmin` | 7 | 7 | 7 | 0 |
 | F6 `CaptionRouter.describe` | 9 | 10 | 8 | 2 |
 | F7 `urutkanBaris` | 4 | 4 | 4 | 0 |
-| **Total** | **55** | **56** | **53** | **3** |
+| F8 `tandaServerTidur` | 7 | 7 | 7 | 0 |
+| F9 `mysqlSslFrom` | 10 | 10 | 10 | 0 |
+| **Total** | **72** | **73** | **70** | **3** |
 
-1. Ketujuh fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Kesembilan fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 56 jalur dasar, **53 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
+2. Dari 73 jalur dasar, **70 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
    tertulis (T-01, T-02). Tidak ada jalur layak yang tanpa tes.
-3. Coverage backend 94.49% statement / 90.64% branch / 93.50% function, logika extension 99.69% / 91.76% / 100%, ai-service ≈ 90% baris (branch tidak terukur karena pytest-cov
+3. Coverage 30 November 2026: backend 94.32% statement / 90.92% branch / 94.36% function, logika extension 94.21% / 90.25% /
+   89.58% (turun karena `config.js` kini ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak terukur karena pytest-cov
    tidak terpasang).
-4. Semua suite lulus pada 29 November 2026: backend 192/192, ai-service 121/121 (+22 subtes), unit extension 52/52,
-   E2E 131/131.
+4. Semua suite lulus pada 30 November 2026: backend 236/236, ai-service 124/124 (+22 subtes), unit extension 75/75,
+   E2E 135/135 (29 November 2026: 192, 121, 52, 131).
+5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; F8 dan F9 menguji logika deploy baru.

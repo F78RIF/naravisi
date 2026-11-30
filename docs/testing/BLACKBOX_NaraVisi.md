@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.1.0 (`extension/manifest.json`), commit dasar `8904872` |
-| Tanggal pengujian | 29 November 2026 |
+| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6` |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -50,13 +50,13 @@ langkah di luar batas diuji. Batas yang diuji di dokumen ini:
 **Sumber Hasil Aktual.** Setiap Hasil Aktual di bawah berasal dari tes otomatis yang **benar-benar dijalankan pada
 29 November 2026**. Log mentahnya ada di `docs/testing/LAMPIRAN/`. Nama tes ditulis sebagai bukti dengan kode:
 
-| Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 |
+| Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 → 30 Nov 2026 |
 |---|---|---|---|
-| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 lulus (141 tes lama + 10 BVA + 41 tes jalur white box) |
+| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 → **226/226** lulus (+11 tes awal 30 Nov, +23 tes bug/deploy/Admin) |
 | **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 192 di atas) | idem | 10/10 lulus |
-| **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 lulus |
-| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 lulus |
-| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 lulus (+22 subtes) |
+| **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 → **135/135** lulus |
+| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 → **68/68** lulus |
+| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 → **124/124** lulus (+22 subtes) |
 
 Kasus yang hanya dapat dibuktikan dengan perangkat sungguhan (suara nyata, NVDA, Chrome biasa, Midtrans Sandbox,
 model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikosongkan** dan langkahnya ada di
@@ -251,17 +251,105 @@ Fitur ini tidak ada di SRS v1.1; dicatat di `docs/PERUBAHAN_SRS_SDD.md`.
 | BB-PF13-01 | PF-13 Rantai AI cloud | 429 Gemini → OpenRouter → HF | galat HTTP palsu | `/caption` | pindah berurutan; provider berikutnya tidak dipanggil bila sudah berhasil | Sesuai. P "test_429_gemini_lanjut_ke_openrouter_lalu_hf_tidak_dipanggil", "test_429_openrouter_lanjut_ke_hf" | Lulus |
 | BB-PF13-02 | PF-13 | Provider tanpa kunci & semua gagal | kunci kosong; semua 5xx | start / `/caption` | dilewati otomatis; semua gagal → respons jelas bukan 500; kunci tidak tercetak | Sesuai. P "test_provider_tanpa_kunci_dilewati_otomatis", "test_semua_gagal_respons_jelas_bukan_500", "test_load_settings_rantai_dan_kunci_tidak_tercetak" | Lulus |
 
-## 5. Ringkasan
+## 5. Kasus uji perbaikan bug & deploy (30 November 2026)
 
-Dihitung dari tabel di atas (bagian 3 dan 4).
+Ditambahkan setelah perbaikan bug B-01..B-03 dan persiapan deploy online (Hugging Face Spaces / Render + MySQL online,
+cadangan ngrok). Setiap bug punya tes yang **gagal di kode lama** dan lulus setelah perbaikan (B-01 dibuktikan dengan
+menjalankan tes yang sama terhadap `config.js` versi lama: 0/2 lulus → 2/2 lulus).
+
+Kode bukti tambahan: **B:config** `backend/test/config.test.js`, **B:deploy** `deploy.test.js`, **B:ngrok**
+`ngrok.test.js`, **B:adminStats** `adminStats.test.js`, **B:penguji** `penguji.test.js`, **U:api**
+`e2e/unit/api-config.test.mjs`, **U:paket** `e2e/unit/paket-extension.test.mjs`. **A** = dijalankan agen secara manual
+di laptop (bukan tes otomatis; dicatat apa adanya).
+
+### 5.1 Regresi bug yang diperbaiki
+
+| ID Uji | Bug | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-BUG-01 | B-01 | `loadConfig(env)` membaca angka dari env yang diberikan | `MYSQL_PORT=4000` di argumen, `3307` di `process.env`; juga PORT, AI_TIMEOUT_MS, kuota | `loadConfig({...})` | port 4000 (bukan 3307/3306); angka tak sah di argumen → galat menyebut variabelnya | Sesuai. B:config "nilai angka diambil dari env argumen, bukan process.env", "angka tidak sah di env argumen tetap ditolak dengan nama variabelnya" | Lulus |
+| BB-BUG-02 | B-02 | Alamat server tanpa `/api/v1` di Pengaturan | `https://nama-anda.hf.space`, `http://127.0.0.1:<port>`; tidak sah: `localhost:3000`, `https://a.id/api?x=1`, `https://u:p@a.id` | ketik lalu Simpan alamat | dilengkapi `…/api/v1`, server "terhubung"; yang tidak sah ditolak | Sesuai. U:api "B-02: alamat server tanpa jalur dilengkapi /api/v1…", "B-02: kosong → alamat bawaan…"; E "alamat API & status server ada di Pengaturan" | Lulus |
+| BB-BUG-03 | B-03 | Server menjawab 200 berupa HTML (bukan NaraVisi) | halaman HTML 200 | `apiFetch('/me')` | `BAD_RESPONSE` "…menjawab, tetapi bukan server NaraVisi. Periksa alamat API di Pengaturan"; JSON normal tetap dikembalikan | Sesuai. U:api "B-03: jawaban 200 berupa HTML…", "B-03: jawaban JSON normal tetap dikembalikan apa adanya" | Lulus |
+
+### 5.2 Server online (Hugging Face Spaces / Render) & basis data online
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-DEP-01 | RNF-12 | Server tidur: tidak tersambung | permintaan pertama gagal; `/health` 503 dua kali lalu ok | Enter pada gambar | "Server sedang dinyalakan, tunggu sebentar" dibacakan **sekali**, `/health` diperiksa, permintaan diulang **sekali**, deskripsi berhasil, 1 riwayat | Sesuai. U:api "server tidur: tidak tersambung → …"; E "Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil" | Lulus |
+| BB-DEP-02 | RNF-12 | Proxy menjawab 502/503/504 HTML | 502, 503, 504 tanpa kode NaraVisi | POST `/descriptions` | menunggu lalu diulang dengan body yang sama | Sesuai. U:api "server tidur: 503/502/504 HTML dari proxy → menunggu; POST diulang dengan body yang sama" | Lulus |
+| BB-DEP-03 | RNF-06 | 503 dari NaraVisi sendiri **bukan** server tidur (EP) | `503 AI_UNAVAILABLE` (JSON) | POST `/descriptions` | langsung dilaporkan, tanpa menunggu & tanpa pesan menyala | Sesuai. U:api "503 dengan kode galat NaraVisi (mis. AI_UNAVAILABLE) BUKAN server tidur…" | Lulus |
+| BB-DEP-04 | RNF-12 | Server tidak bangun dalam batas waktu (BVA batas tunggu) | selalu 503; batas diperkecil (uji) | Enter | `SERVER_STARTING` "…belum menyala setelah N detik. Coba lagi…", bisa dicoba lagi; panel memberi deskripsi sederhana lokal | Sesuai. U:api "server tidak bangun dalam batas waktu → SERVER_STARTING…"; E "Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan" | Lulus |
+| BB-DEP-05 | RNF-12 | Permintaan dialihkan ke host lain (halaman Space) | redirect ke huggingface.co | `apiFetch('/me')` | dianggap tidur, tunggu, ulang | Sesuai. U:api "server tidur lalu dialihkan ke host lain…" | Lulus |
+| BB-DEP-06 | RNF-12 | Server lokal mati tidak ditunggu (EP) | `localhost:3000`, `127.0.0.1:9` | `apiFetch` / Enter | langsung "Tidak dapat terhubung…", tanpa pesan menyala | Sesuai. U:api "server lokal (localhost) tidak menjawab → langsung…"; E "server mati → pesan koneksi dibacakan" | Lulus |
+| BB-DEP-07 | PF-02 | Baca berurutan tidak menyela pembaca layar | `onWaking: null` | permintaan otomatis | menunggu tanpa membacakan | Sesuai. U:api "onWaking: null → menunggu tanpa membacakan…" | Lulus |
+| BB-DEP-08 | RF-09 | Batas waktu permintaan tidak diulang | `TimeoutError` | POST `/descriptions` | `TIMEOUT`, 1 permintaan (kuota tidak terpakai dua kali) | Sesuai. U:api "batas waktu (TIMEOUT) tidak diulang…" | Lulus |
+| BB-DEP-09 | RNF-07 | TLS MySQL mati (EP) | `DB_SSL` kosong/`false`/`0`/`no` | `mysqlSslFrom` | tanpa TLS (MySQL lokal seperti dulu) | Sesuai. B:deploy "DB_SSL kosong/false → tanpa TLS…" | Lulus |
+| BB-DEP-10 | RNF-07 | TLS MySQL tanpa CA (TiDB Cloud) | `DB_SSL=true` | `mysqlSslFrom` | TLS ≥ 1.2, sertifikat diperiksa | Sesuai. B:deploy "DB_SSL=true tanpa CA → TLS ≥ 1.2, sertifikat server tetap diperiksa…" | Lulus |
+| BB-DEP-11 | RNF-07 | Sertifikat CA (Aiven) dalam 4 bentuk | PEM, PEM dengan `\n` tertulis, base64, berkas | `mysqlSslFrom` | semuanya terbaca sebagai PEM utuh; berkas hilang → galat jelas | Sesuai. B:deploy "DB_SSL_CA berisi PEM dengan "\n" tertulis, atau base64 PEM…", "DB_SSL_CA_FILE → isi berkas dipakai…" | Lulus |
+| BB-DEP-12 | RNF-06 | Nilai TLS tidak sah | `DB_SSL=mungkin`, CA bukan sertifikat | `mysqlSslFrom` | galat menyebut `DB_SSL` / `DB_SSL_CA` | Sesuai. B:deploy "nilai salah ditolak dengan pesan yang menyebut variabelnya" | Lulus |
+| BB-DEP-13 | RNF-07 | Konfigurasi production HF + TiDB diterima | PUBLIC_URL `*.hf.space`, port 4000, `DB_SSL=true` | `loadConfig` | diterima; `DB_AUTO_SETUP=false` mematikan skema otomatis | Sesuai. B:deploy "production + DB_SSL=true tetap diterima…", "opsi koneksi mysql2: ssl hanya ada bila DB_SSL=true…" | Lulus |
+| BB-DEP-14 | Deploy | Skema otomatis di MySQL kosong | tabel `users` belum ada / sudah ada | start server | semua tabel dibuat berurutan (users dulu); bila sudah ada tidak menyentuh apa pun | Sesuai. B:deploy "tabel users belum ada → semua tabel dibuat berurutan…", "tabel users sudah ada → tidak menjalankan apa pun…", "schema.mysql.sql dipecah menjadi pernyataan…" | Lulus |
+| BB-DEP-15 | Deploy | Beranda server (halaman Space) | `GET /` | buka alamat server | HTML bahasa Indonesia, tautan status & Admin, header CSP | Sesuai. B:deploy "GET / → halaman HTML berbahasa Indonesia…" | Lulus |
+| BB-DEP-16 | Deploy | Pengawas proses `start.sh`: satu mati → semua berhenti | backend dimatikan paksa | jalankan `start.sh` (ai-service mock + backend SQLite) | ai-service ikut dihentikan, kode keluar 1, `PUBLIC_URL` dari `SPACE_HOST` | A (30 Nov 2026, Git Bash di Windows): health ok, beranda tampil; setelah backend dimatikan supervisor keluar kode 1 dan port 8000 bebas; log "PUBLIC_URL diambil dari SPACE_HOST". **Di kontainer Linux [BELUM DIUJI]** (Docker tidak terpasang di laptop) | Lulus (lokal) |
+
+### 5.3 Cadangan ngrok
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-NG-01 | Deploy | Header `ngrok-skip-browser-warning` hanya ke domain ngrok (EP) | `*.ngrok-free.app/.dev`, `*.ngrok.app/.dev/.io`; bukan: `nama.hf.space`, `ngrok-free.app.jahat.example` | `apiFetch`, cek `/health`, Enter | header dikirim ke ngrok saja; halaman peringatan ngrok tidak muncul; deskripsi berhasil | Sesuai. U:api "cadangan ngrok: domain ngrok dikenali…", "cadangan ngrok: apiFetch mengirim header…"; E "cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan…" | Lulus |
+| BB-NG-02 | RNF-10 | CORS mengizinkan header ngrok untuk origin extension; origin lain tetap ditolak | `chrome-extension://abc`, `https://situs-lain.example` | `corsHeaders` | Allow-Headers memuat header ngrok; origin lain tanpa ACAO | Sesuai. B:ngrok "header ngrok-skip-browser-warning diizinkan untuk origin extension", "origin lain tetap tidak mendapat izin CORS" | Lulus |
+| BB-NG-03 | Deploy | Validasi skrip `start-online-ngrok.ps1` | tanpa domain; domain `contoh.hf.space` | jalankan skrip | "Domain ngrok belum diisi…"; "…bukan domain ngrok…"; tidak menyalakan apa pun | A (30 Nov 2026): kedua pesan GAGAL muncul sesuai. Jalan penuh dengan ngrok sungguhan **[BELUM DIUJI]** (ngrok belum terpasang) | Lulus (validasi) |
+
+### 5.4 Ringkasan pemakaian Admin, paket rilis, akun penguji
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-ADM-01 | RNF-10 | Ringkasan hanya untuk Admin | token pengguna; tanpa token | GET `/admin/stats` | 403; 401 | Sesuai. B:adminStats "hanya Admin; pengguna biasa 403, tanpa token 401" | Lulus |
+| BB-ADM-02 | Bukti pemakaian | Jumlah pengguna & deskripsi per hari | 4 pengguna, 3+1 deskripsi berhasil di dua hari, 1 gagal | GET `/admin/stats?hari=3`; dashboard | total pengguna 4, deskripsi 4, per hari [0,3,1], pemakai [0,2,1], pendaftar [0,3,1]; dashboard = database | Sesuai. B:adminStats "jumlah pengguna & deskripsi per hari (WITA) dihitung benar; deskripsi gagal tidak terhitung"; E "Admin: ringkasan pemakaian — jumlah pengguna & deskripsi per hari sesuai database, tanpa email" | Lulus |
+| BB-ADM-03 | RNF-13 | Tanpa data pribadi | – | GET `/admin/stats` | tidak ada nama, email, URL, isi deskripsi | Sesuai. B:adminStats "tanpa data pribadi…" | Lulus |
+| BB-ADM-04 | BVA | Batas parameter `hari` | 1, 90 (dalam); 0, 91, `abc`, 2.5 (luar) | GET `/admin/stats?hari=…` | 200 dengan 1/90 baris; lainnya 400 field `hari` | Sesuai. B:adminStats "batas nilai hari: 1 dan 90 diterima; 0, 91, "abc" ditolak 400" | Lulus |
+| BB-PKT-01 | Rilis | Paket Edge Add-ons | `--api https://nama-naravisi.hf.space/ --toko` | `paket_extension.py` | ZIP `…-edge.zip` tanpa `key`, API `…/api/v1`, versi = manifest, tanpa tes/dokumen internal/rahasia | Sesuai. U:paket "paket Edge Add-ons (--toko): tanpa "key", API HF tertanam…" | Lulus |
+| BB-PKT-02 | Rilis | Masukan paket tidak sah | `--api http://…`; `--toko --key` | `paket_extension.py` | keduanya ditolak dengan pesan jelas | Sesuai. U:paket "alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak" | Lulus |
+| BB-PKT-03 | Rilis | Akun penguji reviewer | email huruf besar, sandi 25 karakter; ulang; sandi 6 karakter | `npm run db:penguji` | dibuat sebagai pengguna biasa, sandi tidak tercetak, idempoten; sandi < 12 ditolak | Sesuai. B:penguji "membuat pengguna biasa…", "email tidak valid / sandi < 12 karakter…", "seedTester langsung: idempoten" | Lulus |
+
+## 6. Uji di lingkungan deploy (diisi pemilik proyek)
+
+Dijalankan **setelah** server online aktif (`docs/DEPLOY_GRATIS.md`). Kolom Hasil Aktual & Status sengaja
+**[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`.
+
+| ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|
+| DP-01 | Health server online | buka `https://<server>/api/v1/health` di browser | `"status":"ok"` dan `"ai":{"ok":true,…}` | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-02 | Beranda server | buka `https://<server>/` | halaman "Server NaraVisi berjalan" | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-03 | Server tidur → pesan & coba ulang | biarkan server tidur (Space: Settings → Pause lalu buka lagi; Render: tunggu > 15 menit), lalu Alt+Shift+K → Enter | "Server sedang dinyalakan, tunggu sebentar" terdengar, lalu deskripsi muncul ≤ ±60 dtk | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-06 | Data tetap setelah server dinyalakan ulang | Space: Settings → Restart (atau Factory rebuild) | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-08 | Dashboard Admin & ringkasan | `https://<server>/admin/` → masuk Admin | kartu Ringkasan pemakaian sesuai jumlah pengguna/deskripsi uji | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-10 | ID Edge ditambahkan | setelah listing disetujui, tambah ID Edge ke `ALLOWED_ORIGINS`, ulangi DP-09 dengan versi toko | header ACAO muncul untuk ID Edge | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-11 | Dari HP dengan data seluler | matikan Wi-Fi HP, buka DP-01 | `"status":"ok"` | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-12 | Cadangan ngrok end-to-end | `scripts\start-online-ngrok.ps1 -Domain <domain>`, extension rilis ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
+
+## 7. Ringkasan
+
+Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) dihitung terpisah.
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [UJI MANUAL] (belum diuji) | Belum diuji (fitur belum ada) |
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| **Total** | **150** | **140** | **0** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5) | 29 | 29 | 0 | 0 | 0 |
+| **Total** | **179** | **169** | **0** | **9** | **1** |
 
-- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026.
+| Uji di lingkungan deploy (bagian 6) | 13 kasus | – | – | 13 [BELUM DIUJI] | – |
+
+- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026 maupun jalan ulang 30 November 2026
+  (backend 226/226, ai-service 124/124 + 22 subtes, unit extension 68/68, e2e 135/135).
+- 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.
+- 2 kasus bagian 5 (BB-DEP-16, BB-NG-03) dibuktikan dengan uji asap agen di laptop, bukan tes otomatis; bagian yang
+  butuh kontainer Linux / ngrok sungguhan ditandai [BELUM DIUJI] di kolom Hasil Aktual.
 - 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).
   Setelah dijalankan, isi kolom Hasil Aktual dan ubah Status menjadi Lulus/Gagal, lalu perbarui tabel ini.
 - 1 kasus (PF-12 perintah suara) tidak dapat diuji karena fiturnya belum dibuat.

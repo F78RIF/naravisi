@@ -2,14 +2,15 @@
 
 Panduan ini untuk semua kasus bertanda **[UJI MANUAL]** di `docs/testing/BLACKBOX_NaraVisi.md`. Kasus-kasus itu
 tidak bisa dibuktikan oleh tes otomatis karena membutuhkan perangkat sungguhan: suara speaker, pembaca layar NVDA,
-Google Chrome biasa, akun **Midtrans SANDBOX**, dan model AI asli.
+Google Chrome biasa, akun **Midtrans SANDBOX**, dan model AI asli. Bagian 8 berisi uji di lingkungan deploy (server
+online Hugging Face/Render, database TiDB Cloud, cadangan ngrok) untuk kasus DP-01..DP-13.
 
 Setelah setiap kasus selesai:
 1. Isi kolom **Hasil Aktual** di `BLACKBOX_NaraVisi.md` dengan apa yang benar-benar terlihat/terdengar.
 2. Ganti **Status** `[UJI MANUAL]` menjadi **Lulus** atau **Gagal**.
 3. Simpan screenshot ke `docs/testing/LAMPIRAN/manual/` dengan nama yang disebut di tiap langkah (mis.
    `BB-25-11_1_snap.png`).
-4. Perbarui tabel Ringkasan (bagian 5) di dokumen black box, lalu buat ulang versi Word:
+4. Perbarui tabel Ringkasan (bagian 7) di dokumen black box, lalu buat ulang versi Word:
    `python -I scripts/md_ke_docx.py docs/testing/BLACKBOX_NaraVisi.md docs/testing/BLACKBOX_NaraVisi.docx --landscape`.
 
 Tips screenshot di Windows: **Win + Shift + S** (pilih area) lalu tempel di Paint dan simpan sebagai PNG. Untuk bukti
@@ -22,7 +23,7 @@ suara, rekam layar dengan **Win + Alt + R** (Xbox Game Bar, merekam suara sistem
 | 0.1 | Jalankan MySQL (Laragon). Di `backend/`: `npm run db:setup` lalu `npm start` | terminal: server berjalan di port 3000; `http://localhost:3000/api/v1/health` → `status: ok` |
 | 0.2 | Di `ai-service/`: `.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --env-file .env` | log `Layanan AI siap: gemini-…` (lalu `Provider cadangan siap: BLIP …`) |
 | 0.3 | Atau jalankan semuanya sekaligus: `powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1` | ketiga layanan menjawab `/health` |
-| 0.4 | Chrome → `chrome://extensions` → aktifkan *Developer mode* → **Load unpacked** → folder `extension/`. Salin ID extension ke `ALLOWED_ORIGINS=chrome-extension://<ID>` di `backend/.env`, restart backend | kartu NaraVisi 1.1.0 tampil tanpa galat |
+| 0.4 | Chrome → `chrome://extensions` → aktifkan *Developer mode* → **Load unpacked** → folder `extension/`. Salin ID extension ke `ALLOWED_ORIGINS=chrome-extension://<ID>` di `backend/.env`, restart backend | kartu NaraVisi 1.2.0 tampil tanpa galat |
 | 0.5 | Catat versi: Chrome (`chrome://version`), NVDA (menu NVDA → Bantuan → Tentang), Windows | tulis di bagian 1.1 dokumen black box |
 
 Jangan pernah menampilkan isi `.env` di screenshot (kunci Gemini dan server key Midtrans).
@@ -142,7 +143,32 @@ Hasil Aktual dan beri Status **Gagal (lingkungan)** dengan alasan.
 | 1 | Pengaturan NaraVisi → status AI di perangkat | "tersedia" | | `BB-PF11-02_1_status.png` |
 | 2 | Matikan backend, Alt+Shift+K → Enter | deskripsi dari AI bawaan Chrome dibacakan | | `BB-PF11-02_2_panel.png` |
 
-## 8. Daftar periksa bukti
+## 8. DP-01..DP-13 — Uji di lingkungan deploy (30 November 2026)
+
+Untuk tabel bagian 6 di `BLACKBOX_NaraVisi.md`. Jalankan setelah server online aktif (`docs/DEPLOY_GRATIS.md`). Ganti
+`<server>` dengan alamat Anda (mis. `nama-akun-naravisi.hf.space` atau `naravisi.onrender.com`). Simpan screenshot di
+`docs/testing/LAMPIRAN/manual/deploy/`. Isi Hasil Aktual dengan yang benar-benar terlihat; bila gagal tulis pesannya.
+
+| ID | Langkah | Yang harus terlihat / terdengar | Screenshot |
+|---|---|---|---|
+| DP-01 | Browser → `https://<server>/api/v1/health` | JSON `"status":"ok"`, `"ai":{"ok":true,…}` | `DP-01_health.png` |
+| DP-02 | `https://<server>/` | "Server NaraVisi berjalan" + tautan status & Admin | `DP-02_beranda.png` |
+| DP-03 | Hugging Face: Space → Settings → **Pause** lalu **Restart**/buka lagi (Render: biarkan ±20 menit tanpa dipakai). Segera Alt+Shift+K → panah bawah → Enter | suara "Server sedang dinyalakan, tunggu sebentar", lalu deskripsi ≤ ±60 dtk; catat lama tunggunya | `DP-03_panel.png` + rekaman `DP-03.mp4` |
+| DP-04 | Pasang extension rilis (Edge Add-ons/ZIP), daftar akun baru, keluar, masuk. TiDB Cloud → SQL Editor: `SELECT user_id, peran, tanggal_registrasi FROM users ORDER BY user_id DESC LIMIT 3;` | akun baru ada (jangan potret kolom email/sandi) | `DP-04_popup.png`, `DP-04_tidb.png` |
+| DP-05 | 3 gambar dari situs berita, Enter tiap gambar | deskripsi Gemini dibacakan; tulis waktu tiap gambar | `DP-05_1..3.png` |
+| DP-06 | Space → Settings → **Restart Space** (atau Factory rebuild); setelah menyala buka Riwayat | akun & riwayat masih ada | `DP-06_riwayat.png` |
+| DP-07 | dashboard.sandbox.midtrans.com → Settings → Payment → Notification URL `https://<server>/api/v1/payments/notification` → simpan. Popup → Premium → Beli → QRIS → simulator (bagian 3) → Cek status | Premium aktif; di dashboard Sandbox transaksi berstatus settlement; log Space menulis notifikasi diterima | `DP-07_premium.png`, `DP-07_sandbox.png` |
+| DP-08 | `https://<server>/admin/` → masuk Admin → kartu Ringkasan pemakaian → Muat ulang | angka sesuai uji di atas | `DP-08_ringkasan.png` |
+| DP-09 | Di halaman Riwayat extension: F12 → Network → klik permintaan `history` → Response Headers. Lalu buka situs lain (mis. example.com) → F12 → Console: `fetch('https://<server>/api/v1/plans').then(r=>r.json()).then(console.log)` | extension: `access-control-allow-origin: chrome-extension://<ID>`; situs lain: galat CORS di Console | `DP-09_ext.png`, `DP-09_situs.png` |
+| DP-10 | Setelah Edge Add-ons menyetujui: tambah ID Edge ke `ALLOWED_ORIGINS` (Settings Space), tunggu restart, ulangi DP-09 dengan versi toko | header ACAO berisi ID Edge | `DP-10.png` |
+| DP-11 | HP: matikan Wi-Fi, pakai data seluler, buka DP-01 | `"status":"ok"` | `DP-11_hp.png` |
+| DP-12 | Laptop: `powershell -ExecutionPolicy Bypass -File scripts\start-online-ngrok.ps1 -Domain <domain-ngrok>`; extension rilis ngrok; Enter pada gambar; selesai: `scripts\stop-online-ngrok.ps1` | deskripsi berhasil; tidak ada halaman "You are about to visit" | `DP-12_panel.png` |
+| DP-13 | Jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi, screenshot ringkasan sebelum/sesudah | `bukti/ringkasan-*.png` |
+
+Bila DP-03 gagal: catat pesan yang terdengar & waktu tunggu; lihat log Space (tab **Logs**). Bila server butuh > 60 dtk
+untuk menyala, NaraVisi akan berkata "belum menyala setelah 60 detik" — tekan Enter lagi dan catat sebagai temuan.
+
+## 9. Daftar periksa bukti
 
 | Kasus | Bukti wajib |
 |---|---|
@@ -155,6 +181,7 @@ Hasil Aktual dan beri Status **Gagal (lingkungan)** dengan alasan.
 | BB-PF04-04 | `BB-PF04-04_1_health.png`, `_3_panel.png`, `_3_log.png` |
 | BB-PF10-02 | `BB-PF10-02_1_unduh.png`, `_3_panel.png`, `_4_hapus.png` |
 | BB-PF11-02 | `BB-PF11-02_1_status.png`, `_2_panel.png` |
+| DP-01..DP-13 | berkas `DP-xx_*.png` di `LAMPIRAN/manual/deploy/` (bagian 8) |
 
 Uji manual lain yang tidak termasuk kasus black box ini (MySQL sungguhan M-06, respons non-AI M-02, uji pengguna
 tunanetra M-05, lapis lokal M-07) tetap ada di `docs/PENGUJIAN.md` bagian 4.
