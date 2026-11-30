@@ -93,19 +93,32 @@ export async function createSqliteDb(filename = ':memory:') {
 // ---------------------------------------------------------------------------
 // MySQL 8.4 (mysql2) — basis data utama sesuai SRS 2.4
 // ---------------------------------------------------------------------------
-export async function createMysqlDb(cfg) {
-  const mysql = (await import('mysql2/promise')).default;
-  const pool = mysql.createPool({
+/** Opsi koneksi mysql2 bersama (pool & koneksi tunggal db:setup). TLS hanya bila DB_SSL=true. */
+export function mysqlConnectionOptions(cfg, { withDatabase = true } = {}) {
+  return {
     host: cfg.host,
     port: cfg.port,
     user: cfg.user,
     password: cfg.password,
-    database: cfg.database,
-    connectionLimit: 10,
+    ...(withDatabase ? { database: cfg.database } : {}),
+    ...(cfg.ssl ? { ssl: cfg.ssl } : {}),
+    // MySQL online gratis (TiDB Serverless/Aiven) bisa lambat menjawab koneksi pertama & memutus koneksi menganggur.
+    connectTimeout: 20000,
+    enableKeepAlive: true,
     dateStrings: true, // DATE/DATETIME dikembalikan sebagai string, sama seperti SQLite
     timezone: 'Z',
     decimalNumbers: true,
     charset: 'utf8mb4',
+  };
+}
+
+export async function createMysqlDb(cfg) {
+  const mysql = (await import('mysql2/promise')).default;
+  const pool = mysql.createPool({
+    ...mysqlConnectionOptions(cfg),
+    connectionLimit: 10,
+    maxIdle: 2,
+    idleTimeout: 60000, // tutup koneksi menganggur sebelum diputus server
   });
 
   const wrapError = (err) => {
@@ -156,10 +169,60 @@ export async function createMysqlDb(cfg) {
   return api;
 }
 
+/** Pernyataan SQL di schema.mysql.sql, satu per elemen, tanpa baris komentar. */
+export function mysqlSchemaStatements(sql = mysqlSchemaSql()) {
+  return sql
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .split(/;\s*(?:\n|$)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Basis data MySQL kosong (deploy pertama ke MySQL online) → buat semua tabel dari schema.mysql.sql.
+ * Semua pernyataan memakai CREATE TABLE IF NOT EXISTS, jadi aman dijalankan ulang dan tidak menyentuh data.
+ * Mengembalikan jumlah pernyataan yang dijalankan (0 bila tabel `users` sudah ada).
+ */
+export async function ensureMysqlSchema(db) {
+  const rows = await db.all(
+    "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'",
+  );
+  if (rows.length) return 0;
+  const statements = mysqlSchemaStatements();
+  for (const sql of statements) await db.run(sql);
+  return statements.length;
+}
+
+/** Database belum ada (mis. TiDB Cloud baru) → CREATE DATABASE IF NOT EXISTS lewat koneksi tanpa nama database. */
+async function createMysqlDatabase(cfg) {
+  const mysql = (await import('mysql2/promise')).default;
+  const conn = await mysql.createConnection(mysqlConnectionOptions(cfg, { withDatabase: false }));
+  try {
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${cfg.database.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  } finally {
+    await conn.end();
+  }
+}
+
 export async function createDb(dbConfig) {
   if (dbConfig.driver === 'sqlite') return createSqliteDb(dbConfig.sqlitePath);
   if (dbConfig.driver === 'mysql') {
-    const db = await createMysqlDb(dbConfig);
+    let db = await createMysqlDb(dbConfig);
+    if (dbConfig.autoSetup) {
+      try {
+        await db.get('SELECT 1 AS ok');
+      } catch (err) {
+        if (err?.code !== 'ER_BAD_DB_ERROR') throw err;
+        await db.close();
+        await createMysqlDatabase(dbConfig);
+        console.log(`✔ Database "${dbConfig.database}" dibuat.`);
+        db = await createMysqlDb(dbConfig);
+      }
+      const made = await ensureMysqlSchema(db);
+      if (made) console.log(`✔ Skema MySQL dibuat otomatis (${made} tabel).`);
+    }
     const added = await migrate(db); // MySQL lama: tambah kolom baru (boleh NULL), data tetap
     if (added.length) console.log(`✔ Migrasi: kolom ${added.join(', ')} ditambahkan.`);
     return db;

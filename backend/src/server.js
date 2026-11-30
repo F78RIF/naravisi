@@ -8,7 +8,7 @@ import { ConfigError, loadConfig } from './config.js';
 import { createServices } from './container.js';
 import { createDb } from './db/index.js';
 import { schemaVersion } from './db/migrate.js';
-import { seedPlans } from './db/seed.js';
+import { seedAdmin, seedPlans } from './db/seed.js';
 import { createAiClient } from './services/aiClient.js';
 
 let config;
@@ -26,6 +26,17 @@ if (!process.env.JWT_SECRET) {
 }
 const db = await createDb(config.db);
 await seedPlans(db);
+// Deploy online (Hugging Face Spaces) tidak punya terminal untuk "npm run db:setup": akun Admin awal dibuat dari env
+// saat start bila belum ada. Akun yang sudah ada tidak diubah (sandi tidak ditimpa).
+if (config.db.autoSetup && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+  const nama = process.env.ADMIN_NAME || 'Admin NaraVisi';
+  if (await seedAdmin(db, { nama, email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })) {
+    console.log(`✔ Akun Admin ${process.env.ADMIN_EMAIL} dibuat.`);
+  }
+}
+if (config.db.ssl && !config.db.ssl.rejectUnauthorized) {
+  console.warn('PERINGATAN: DB_SSL_REJECT_UNAUTHORIZED=false — sertifikat MySQL tidak diperiksa. Isi DB_SSL_CA sebagai gantinya.');
+}
 const skema = await schemaVersion(db);
 
 const aiClient = createAiClient({ baseUrl: config.aiServiceUrl, timeoutMs: config.aiTimeoutMs });
@@ -36,7 +47,7 @@ app.listen(config.port, () => {
   console.log(`Mode              : ${config.appEnv}`);
   console.log(`NaraVisi API      : ${config.publicUrl}/api/v1`);
   console.log(`Dashboard Admin   : ${config.publicUrl}/admin/`);
-  console.log(`Basis data        : ${config.db.driver === 'mysql' ? `MySQL ${config.db.host}:${config.db.port}/${config.db.database}` : `SQLite ${config.db.sqlitePath}`}`);
+  console.log(`Basis data        : ${config.db.driver === 'mysql' ? `MySQL ${config.db.host}:${config.db.port}/${config.db.database}${config.db.ssl ? ' (TLS)' : ''}` : `SQLite ${config.db.sqlitePath}`}`);
   console.log(`Versi skema DB    : ${skema}`);
   console.log(`Layanan AI        : ${config.aiServiceUrl}`);
   console.log(`Pembayaran        : ${services.payments.mode}`);

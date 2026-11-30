@@ -3,7 +3,7 @@
 // Kebutuhan: RF-01..RF-30
 // Terkait  : services/*.js, dispatch.js, docs/API.md
 
-import { finishPage, simulatePage, simulateResultPage } from './pages.js';
+import { finishPage, homePage, simulatePage, simulateResultPage } from './pages.js';
 
 /**
  * Tabel rute REST API NaraVisi — satu sumber kebenaran untuk adaptor Express
@@ -127,6 +127,9 @@ export function buildRoutes(s) {
       method: 'PATCH', path: '/api/v1/admin/reports/:id', auth: 'admin',
       handler: async ({ user, params, body }) => ok(await s.reports.updateStatus(user.id, params.id, body)),
     },
+
+    // Beranda server (halaman Space Hugging Face) — bukan JSON 404 bila alamat server dibuka di browser
+    { method: 'GET', path: '/', handler: async () => ({ status: 200, html: homePage() }) },
 
     // --- Halaman pembayaran -----------------------------------------------
     // [RF-25] Pembayaran & aktivasi Premium — halaman kembali dari Midtrans

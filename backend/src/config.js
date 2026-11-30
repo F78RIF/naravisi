@@ -3,6 +3,7 @@
 // Kebutuhan: RNF-09 (JWT_SECRET), RF-25 (Midtrans), RNF-07 (production wajib HTTPS)
 // Terkait  : server.js, container.js, .env.example
 
+import { readFileSync } from 'node:fs';
 import { parseAllowedOrigins } from './http/cors.js';
 
 function intFromEnv(env, name, fallback) {
@@ -34,6 +35,43 @@ function trustProxyFrom(raw) {
   const n = Number(String(raw).trim());
   if (!Number.isInteger(n) || n < 0) throw new Error(`TRUST_PROXY harus bilangan bulat ≥ 0, didapat "${raw}"`);
   return n;
+}
+
+const TRUE_RE = /^(1|true|ya|yes|on|required)$/i;
+const FALSE_RE = /^(0|false|tidak|no|off)?$/i;
+
+/**
+ * TLS ke MySQL online (TiDB Cloud Serverless, Aiven, dll.). DB_SSL=true → koneksi wajib TLS ≥ 1.2 dan sertifikat server
+ * diperiksa. Sertifikat CA (bila penyedia memakai CA sendiri, mis. Aiven) dari DB_SSL_CA (isi PEM; baris baru boleh ditulis
+ * sebagai "\n", atau base64 dari berkas PEM) atau DB_SSL_CA_FILE (jalur berkas). Tanpa CA → daftar CA bawaan
+ * Node.js (cukup untuk TiDB Cloud). Mengembalikan null bila TLS tidak dipakai.
+ */
+export function mysqlSslFrom(env) {
+  const raw = String(env.DB_SSL ?? '').trim();
+  if (FALSE_RE.test(raw)) return null;
+  if (!TRUE_RE.test(raw)) throw new Error(`DB_SSL harus true atau false, didapat "${env.DB_SSL}".`);
+  const rejectRaw = String(env.DB_SSL_REJECT_UNAUTHORIZED ?? '').trim();
+  const ssl = { minVersion: 'TLSv1.2', rejectUnauthorized: !/^(0|false|no|tidak)$/i.test(rejectRaw) };
+  let ca = String(env.DB_SSL_CA ?? '').trim();
+  if (!ca && env.DB_SSL_CA_FILE) {
+    try {
+      ca = readFileSync(env.DB_SSL_CA_FILE, 'utf8').trim();
+    } catch (err) {
+      throw new Error(`DB_SSL_CA_FILE tidak dapat dibaca (${env.DB_SSL_CA_FILE}): ${err.code || err.message}`);
+    }
+  }
+  if (ca) {
+    ca = ca.replace(/\\n/g, '\n');
+    if (!ca.includes('-----BEGIN CERTIFICATE-----')) {
+      const decoded = /^[A-Za-z0-9+/=\s]+$/.test(ca) ? Buffer.from(ca, 'base64').toString('utf8') : '';
+      if (!decoded.includes('-----BEGIN CERTIFICATE-----')) {
+        throw new Error('DB_SSL_CA bukan sertifikat PEM (harus memuat "-----BEGIN CERTIFICATE-----" atau base64-nya).');
+      }
+      ca = decoded.trim();
+    }
+    ssl.ca = ca;
+  }
+  return ssl;
 }
 
 /** APP_ENV=development|production; kosong → production bila NODE_ENV=production, selain itu development. */
@@ -127,6 +165,10 @@ export function loadConfig(env = process.env) {
       password: env.MYSQL_PASSWORD || '',
       database: env.MYSQL_DATABASE || 'naravisi',
       sqlitePath: env.SQLITE_PATH || './data/naravisi.sqlite',
+      // TLS untuk MySQL online (DB_SSL=true). null = tanpa TLS (MySQL lokal / jaringan Docker internal).
+      ssl: mysqlSslFrom(env),
+      // Membuat database & tabel otomatis saat start bila belum ada (DB_AUTO_SETUP=false untuk mematikan).
+      autoSetup: !/^(0|false|no|tidak)$/i.test(String(env.DB_AUTO_SETUP ?? '').trim()),
     },
 
     midtrans: {

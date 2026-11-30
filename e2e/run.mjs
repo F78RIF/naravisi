@@ -201,6 +201,33 @@ const site = http.createServer((req, res) => {
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const SITE = `http://127.0.0.1:${site.address().port}`;
 
+// Server online tiruan di depan backend uji (deploy): nama host *.naravisi.test dipetakan ke 127.0.0.1
+// lewat --host-resolver-rules. "Space tidur" = 503 HTML sampai proxy.sleepUntil.
+const proxy = { sleepUntil: 0, sleeping: 0, health: 0 };
+const backendUrl = new URL(backend.base);
+const onlineProxy = http.createServer((req, res) => {
+  if (Date.now() < proxy.sleepUntil) {
+    proxy.sleeping += 1;
+    res.writeHead(503, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end('<!doctype html><title>Space sedang menyala</title><p>Starting…</p>');
+  }
+  if (req.url.endsWith('/health')) proxy.health += 1;
+  const up = http.request(
+    { hostname: backendUrl.hostname, port: backendUrl.port, path: req.url, method: req.method, headers: { ...req.headers, host: backendUrl.host } },
+    (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    },
+  );
+  up.on('error', () => {
+    res.writeHead(502);
+    res.end();
+  });
+  req.pipe(up);
+});
+await new Promise((r) => onlineProxy.listen(0, '127.0.0.1', r));
+const HF_API = `http://nama-naravisi.naravisi.test:${onlineProxy.address().port}/api/v1`;
+
 // ---------------------------------------------------------------------------
 // Chromium + extension
 // ---------------------------------------------------------------------------
@@ -210,7 +237,11 @@ const context = await chromium.launchPersistentContext(profileDir, {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1100, height: 820 },
-  args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
+  args: [
+    `--disable-extensions-except=${extensionDir}`,
+    `--load-extension=${extensionDir}`,
+    '--host-resolver-rules=MAP *.naravisi.test 127.0.0.1',
+  ],
 });
 context.on('page', (p) => p.on('dialog', (d) => d.accept()));
 
@@ -2253,6 +2284,70 @@ try {
   await pf.close();
 
   // =========================================================================
+  section('Server online: Space tidur (deploy)');
+
+  // Akun sendiri agar kuota & riwayat skenario lain tidak bergeser.
+  const online = await (await fetch(`${API}/auth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ nama: 'Uji Online', email: 'online@uji.id', kata_sandi: 'sandiku123' }),
+  })).json();
+  const sesiSebelum = await sw.evaluate(async () => (await chrome.storage.local.get('nvSession')).nvSession ?? null);
+  const pakaiServer = (base) => sw.evaluate(async ([b, s]) => {
+    await chrome.storage.sync.set({ apiBase: b });
+    await chrome.storage.local.set({ nvSession: s });
+  }, [base, { token: online.token, user: online.user, savedAt: Date.now() }]);
+  const deskripsikanGambarKedua = async () => {
+    await page.bringToFront();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await toggleOn(`${SITE}/berita.html`);
+    await page.locator('#nv-list').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+  };
+
+  await step('Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil', async () => {
+    try {
+      await pakaiServer(HF_API);
+      Object.assign(proxy, { sleeping: 0, health: 0, sleepUntil: Date.now() + 4000 });
+      const awal = (await spoken()).length;
+      await deskripsikanGambarKedua();
+      await text.filter({ hasText: 'Deskripsi uji untuk gambar' }).waitFor({ timeout: 45000 });
+      const ucapan = (await spoken()).slice(awal);
+      assert.equal(ucapan.filter((t) => t === 'Server sedang dinyalakan, tunggu sebentar.').length, 1, ucapan.join(' | '));
+      assert.ok(proxy.sleeping >= 2, `503 saat tidur: ${proxy.sleeping}`); // permintaan pertama + ≥ 1 cek /health
+      assert.ok(proxy.health >= 1, 'GET /health dipakai untuk menunggu');
+      const r = await backend.db.get('SELECT COUNT(*) AS n FROM riwayat_deskripsi WHERE user_id = ?', [online.user.user_id]);
+      assert.equal(Number(r.n), 1); // diulang SEKALI setelah bangun → satu deskripsi, satu kuota
+    } finally {
+      proxy.sleepUntil = 0;
+    }
+  });
+
+  await step('Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)', async () => {
+    const batas = await sw.evaluate(() => {
+      const lama = { ...globalThis.naraVisi.WAKE };
+      Object.assign(globalThis.naraVisi.WAKE, { maxMs: 3000, intervalMs: 1000 });
+      return lama;
+    });
+    try {
+      await pakaiServer(HF_API);
+      proxy.sleepUntil = Date.now() + 120000;
+      await deskripsikanGambarKedua();
+      await status.filter({ hasText: 'belum menyala setelah 3 detik' }).waitFor({ timeout: 20000 });
+      assert.match(await host.getAttribute('data-last-spoken') ?? '', /belum menyala|Deskripsi sederhana/);
+    } finally {
+      proxy.sleepUntil = 0;
+      await sw.evaluate((lama) => Object.assign(globalThis.naraVisi.WAKE, lama), batas);
+      await sw.evaluate(async ([b, s]) => {
+        await chrome.storage.sync.set({ apiBase: b });
+        if (s) await chrome.storage.local.set({ nvSession: s });
+        else await chrome.storage.local.remove('nvSession');
+      }, [API, sesiSebelum]);
+    }
+  });
+
   section('Kondisi gagal (RNF-06, RNF-12)');
 
   await step('belum masuk → panel meminta login & menawarkan tombol Masuk', async () => {
@@ -2443,6 +2538,7 @@ try {
   await context.close();
   rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 });
   site.close();
+  onlineProxy.close();
   await backend.close();
 }
 

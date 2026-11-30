@@ -116,31 +116,125 @@ export function normalisasiApiBase(raw) {
   return `${u.origin}${jalur || '/api/v1'}`;
 }
 
+/** Server lokal (localhost) tidak pernah "tidur": bila tidak menjawab, berarti belum dijalankan → langsung lapor. */
+export function bisaTidur(apiBase) {
+  try {
+    return !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(new URL(apiBase).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Server online gratis (Hugging Face Spaces) tidur bila lama tidak dipakai; permintaan pertama membangunkannya.
+export const WAKE = { maxMs: 60000, intervalMs: 5000, healthTimeoutMs: 8000 };
+export const WAKE_TEXT = 'Server sedang dinyalakan, tunggu sebentar.';
+
+/** Pembaca pesan "server sedang dinyalakan". Bawaan: area pesan halaman + suara (lewat service worker / chrome.tts). */
+let wakeNotifier = async (text) => {
+  if (typeof document !== 'undefined') {
+    const box = document.getElementById('msg') ?? document.getElementById('message');
+    if (box) {
+      box.dataset.tone = 'info';
+      box.textContent = text;
+    }
+    await chrome.runtime.sendMessage({ type: 'NV_SPEAK', text });
+  } else {
+    chrome.tts?.speak(text, { lang: 'id-ID', enqueue: false }, () => void chrome.runtime.lastError);
+  }
+};
+export function setWakeNotifier(fn) {
+  wakeNotifier = fn;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Jawaban proxy/penyedia, bukan dari NaraVisi: tidak tersambung, 502/503/504 tanpa kode galat NaraVisi, dialihkan ke host lain. */
+function tandaServerTidur(res, data, host) {
+  if (!res) return true;
+  if ([502, 503, 504].includes(res.status) && !data?.error?.code) return true;
+  if (res.redirected && res.url) {
+    try {
+      return new URL(res.url).host !== host;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/** Membacakan pesan sekali, lalu memeriksa GET /health tiap WAKE.intervalMs sampai server menjawab (maks. WAKE.maxMs). */
+export async function tungguServerBangun(apiBase, { onWaking } = {}) {
+  const notify = onWaking === undefined ? wakeNotifier : onWaking;
+  try {
+    await notify?.(WAKE_TEXT);
+  } catch {
+    // pesan gagal dibacakan (mis. halaman ditutup) — tetap tunggu
+  }
+  const mulai = Date.now();
+  for (;;) {
+    try {
+      const res = await fetch(`${apiBase}/health`, {
+        headers: { accept: 'application/json', ...serverHeaders(apiBase) },
+        signal: AbortSignal.timeout(WAKE.healthTimeoutMs),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.status === 'ok') return true;
+    } catch {
+      // belum bangun
+    }
+    if (Date.now() - mulai + WAKE.intervalMs > WAKE.maxMs) break;
+    await sleep(WAKE.intervalMs);
+  }
+  throw new ApiError(
+    'SERVER_STARTING',
+    `Server NaraVisi (${apiHost(apiBase)}) belum menyala setelah ${Math.round(WAKE.maxMs / 1000)} detik. Coba lagi beberapa saat lagi.`,
+    503,
+  );
+}
+
+/** Header tambahan menurut alamat server (kosong untuk server biasa). */
+export function serverHeaders() {
+  return {};
+}
+
 // [RNF-09] Autentikasi token — setiap panggilan API membawa Authorization: Bearer <token>
 // [RNF-06] Pesan error jelas — galat server → ApiError berpesan bahasa Indonesia
-/** Memanggil REST API NaraVisi dengan token sesi. */
-export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, auth = true } = {}) {
+/**
+ * Memanggil REST API NaraVisi dengan token sesi. Server online yang sedang tidur (tidak tersambung, 502/503/504 dari
+ * proxy Hugging Face) → "Server sedang dinyalakan, tunggu sebentar" dibacakan, tunggu sampai /health menjawab
+ * (maks. ±60 dtk), lalu permintaan diulang SEKALI. `onWaking`: pengganti pembaca pesan (null = diam).
+ * Batas waktu (TIMEOUT) tidak diulang: permintaan mungkin sudah sampai server (kuota bisa terpakai dua kali).
+ */
+export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, auth = true, onWaking } = {}) {
   const { apiBase } = await getSettings();
   const host = apiHost(apiBase);
-  const headers = { accept: 'application/json' };
+  const headers = { accept: 'application/json', ...serverHeaders(apiBase) };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (auth) {
     const session = await getSession();
     if (session?.token) headers.authorization = `Bearer ${session.token}`;
   }
+  const payload = body === undefined ? undefined : JSON.stringify(body);
 
-  let res;
-  try {
-    res = await fetch(`${apiBase}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (err) {
-    if (err?.name === 'TimeoutError') {
-      throw new ApiError('TIMEOUT', `Server NaraVisi (${host}) terlalu lama menjawab. Coba lagi.`, 0);
+  async function kirim() {
+    try {
+      return await fetch(`${apiBase}${path}`, { method, headers, body: payload, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+      if (err?.name === 'TimeoutError') {
+        throw new ApiError('TIMEOUT', `Server NaraVisi (${host}) terlalu lama menjawab. Coba lagi.`, 0);
+      }
+      return null; // tidak ada jawaban sama sekali
     }
+  }
+
+  let res = await kirim();
+  let data = res ? await res.json().catch(() => null) : null;
+  if (bisaTidur(apiBase) && tandaServerTidur(res, data, host)) {
+    await tungguServerBangun(apiBase, { onWaking });
+    res = await kirim();
+    data = res ? await res.json().catch(() => null) : null;
+  }
+  if (!res) {
     // Tidak ada jawaban sama sekali: server belum dijalankan, port salah, atau jaringan putus.
     throw new ApiError(
       'BACKEND_UNREACHABLE',
@@ -149,7 +243,6 @@ export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, 
     );
   }
 
-  const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && auth) await clearSession();
     const code = data?.error?.code;

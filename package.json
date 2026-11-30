@@ -8,6 +8,7 @@
     "build:extension": "npm run vendor && python -I scripts/paket_extension.py",
     "test:e2e": "npm --prefix e2e test",
     "extension:kunci": "node scripts/kunci-extension.mjs buat --out",
-    "extension:id": "node scripts/kunci-extension.mjs id --key"
+    "extension:id": "node scripts/kunci-extension.mjs id --key",
+    "hf:siapkan": "node deploy/huggingface/siapkan-space.mjs"
   }
 }

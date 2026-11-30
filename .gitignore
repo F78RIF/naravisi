@@ -17,6 +17,8 @@ e2e/demo/raw/
 backend/data/
 .cache/
 huggingface/
+# …kecuali konfigurasi deploy Hugging Face Spaces (bukan cache model)
+!deploy/huggingface/
 *.safetensors
 *.webm
 

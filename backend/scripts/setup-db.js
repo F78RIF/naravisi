@@ -1,21 +1,20 @@
 // NaraVisi · backend/scripts/setup-db.js
 // Fungsi   : Menyiapkan basis data: database & tabel, paket Premium, akun Admin.
-// Pemakaian: npm run db:setup   (membaca .env)
+// Pemakaian: npm run db:setup   (membaca .env). Di server online (Hugging Face) tidak perlu: server.js melakukan
+//            hal yang sama otomatis saat start (DB_AUTO_SETUP, bawaan aktif).
 // Kebutuhan: RF-23, RF-27
 // Terkait  : src/db/index.js, src/db/seed.js
 import { loadConfig } from '../src/config.js';
-import { createDb, mysqlSchemaSql } from '../src/db/index.js';
+import { createDb, mysqlConnectionOptions, mysqlSchemaSql } from '../src/db/index.js';
 import { seedAdmin, seedPlans } from '../src/db/seed.js';
 
 const config = loadConfig();
 
 if (config.db.driver === 'mysql') {
   const mysql = (await import('mysql2/promise')).default;
+  // Opsi koneksi sama dengan server (termasuk TLS bila DB_SSL=true), tanpa nama database agar bisa CREATE DATABASE.
   const conn = await mysql.createConnection({
-    host: config.db.host,
-    port: config.db.port,
-    user: config.db.user,
-    password: config.db.password,
+    ...mysqlConnectionOptions(config.db, { withDatabase: false }),
     multipleStatements: true,
   });
   await conn.query(

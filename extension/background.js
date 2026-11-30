@@ -4,7 +4,8 @@
 // Terkait  : content/content.js, offscreen/offscreen.js, offscreen/deteksi-objek.js, shared/config.js, shared/guide.js, backend/src/http/routes.js
 
 import {
-  ApiError, apiFetch, AUTO_DAILY_MAX, AUTO_MAX_PER_PAGE, AUTO_RESERVE, getSession, getSettings, getTts, MAX_IMAGE_BYTES, refreshProfile, setSession,
+  ApiError, apiFetch, AUTO_DAILY_MAX, AUTO_MAX_PER_PAGE, AUTO_RESERVE, getSession, getSettings, getTts, MAX_IMAGE_BYTES, refreshProfile, serverHeaders,
+  setSession, setWakeNotifier, WAKE,
 } from './shared/config.js';
 import { layakDilewati } from './shared/deteksi.js';
 import { kalimatBenda, kalimatSederhanaLengkap, layakDilewatiLengkap } from './shared/lapis-lokal.js';
@@ -40,6 +41,9 @@ export async function speakGuide(text) {
     void chrome.runtime.lastError; // perangkat tanpa mesin suara: abaikan, teks tetap ada di aria-live
   });
 }
+
+// Server online sedang tidur (Hugging Face Spaces): pesan "Server sedang dinyalakan" dibacakan pemandu suara.
+setWakeNotifier((text) => speakGuide(text));
 
 /** Belum/tidak lagi masuk: bacakan alasannya lalu buka tab masuk. */
 async function sendToLogin(message) {
@@ -603,6 +607,8 @@ const LOCAL_TIMEOUT_MS = 8000; // detektor macet (mis. perangkat sangat lambat) 
 // ditolak, atau AI_BLOCKED (filter keamanan; gambar sengaja tidak dideskripsikan).
 const SIMPLE_FALLBACK_CODES = new Set([
   'BACKEND_UNREACHABLE', 'TIMEOUT', 'SERVER_ERROR', 'INTERNAL', 'AI_UNAVAILABLE', 'AI_TIMEOUT', 'AI_FAILED', 'AI_BUSY', 'QUOTA_EXCEEDED',
+  'SERVER_STARTING', // server online belum bangun setelah ±60 dtk
+  'BAD_RESPONSE', // alamat menjawab, tetapi bukan server NaraVisi
 ]);
 
 // Uji otomatis dapat memasang detektor tiruan lewat globalThis.naraVisi.fakeDetector =
@@ -728,6 +734,8 @@ async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId 
     data = await apiFetch('/descriptions', {
       method: 'POST',
       timeoutMs: 30000,
+      // Server tidur: dibacakan + ditulis di area pesan panel; mode otomatis diam (tidak menyela pembaca layar).
+      onWaking: auto ? null : (text) => wakeNotice(text, sender),
       body: {
         image_base64: imageBase64,
         image_url: src && !src.startsWith('data:') && !src.startsWith('blob:') ? src : null,
@@ -761,6 +769,15 @@ async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId 
   return data;
 }
 
+/** "Server sedang dinyalakan…" → suara pemandu + live region panel di tab pengirim. */
+async function wakeNotice(text, sender) {
+  await speakGuide(text);
+  const tabId = sender?.tab?.id;
+  if (tabId == null) return;
+  const target = sender.documentId ? { documentId: sender.documentId } : { frameId: sender.frameId ?? 0 };
+  await chrome.tabs.sendMessage(tabId, { type: 'NV_LIVE', text }, target).catch(() => {});
+}
+
 // [RF-20] Melaporkan deskripsi — mengirim laporan ke POST /api/v1/reports
 async function sendReport({ riwayatId, kategori, catatan }) {
   const text = (v) => (typeof v === 'string' ? v.slice(0, 1000) : undefined);
@@ -775,7 +792,7 @@ async function sendReport({ riwayatId, kategori, catatan }) {
 async function backendHealth() {
   const { apiBase } = await getSettings();
   try {
-    const res = await fetch(`${apiBase}/health`, { signal: AbortSignal.timeout(4000) });
+    const res = await fetch(`${apiBase}/health`, { headers: serverHeaders(apiBase), signal: AbortSignal.timeout(4000) });
     if (!res.ok) return { ok: false, apiBase };
     return { ok: true, apiBase, ...(await res.json()) };
   } catch {
@@ -914,4 +931,5 @@ globalThis.naraVisi = {
   togglePanel, toggleActiveTab, openPage, handleScanCommand, onCommand, announceImageCount, spokenLog, rejectReason,
   autoDescribePage, enableFocusDescribe, startupGreeting, isExcluded, autoLog, autoBlockedReason, detectObjects, detectImage,
   readCodes, readCodesImage, simpanTautanQr, qrLink, readText, readTextImage, warmOcr, statusAiBawaan, modelOffline, statusModel,
+  backendHealth, WAKE,
 };

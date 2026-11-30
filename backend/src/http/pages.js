@@ -1,5 +1,5 @@
 // NaraVisi · backend/src/http/pages.js
-// Fungsi   : Halaman HTML kecil: selesai bayar, bayar SIMULASI, halaman galat.
+// Fungsi   : Halaman HTML kecil: beranda server, selesai bayar, bayar SIMULASI, halaman galat.
 // Kebutuhan: RF-25
 // Terkait  : routes.js, services/paymentService.js
 
@@ -83,6 +83,22 @@ export function finishPage() {
     `<h1 role="status">Terima kasih</h1>
      <p>Pembayaran Anda sedang diproses. Tutup tab ini lalu buka menu <strong>Premium</strong> di NaraVisi
      untuk melihat status langganan.</p>`,
+  );
+}
+
+// Halaman beranda server (mis. halaman Space Hugging Face): menjelaskan bahwa ini server API, bukan aplikasinya.
+export function homePage() {
+  return layout(
+    'Server NaraVisi',
+    `<h1>Server NaraVisi berjalan</h1>
+     <p>Ini server API untuk extension browser <strong>NaraVisi</strong> — deskripsi gambar yang dibacakan dengan suara
+     untuk pengguna tunanetra. Halaman ini sendiri tidak perlu dibuka.</p>
+     <p>Cara memakai: pasang extension NaraVisi, lalu tekan <strong>Alt+Shift+K</strong> di halaman web mana pun.</p>
+     <ul>
+       <li><a href="api/v1/health">Status server</a> (untuk pengecekan)</li>
+       <li><a href="admin/">Dashboard Admin</a> (khusus Admin)</li>
+     </ul>
+     <p class="note">Pembayaran Premium memakai Midtrans <strong>Sandbox</strong> (uji coba, tanpa uang sungguhan).</p>`,
   );
 }
 
