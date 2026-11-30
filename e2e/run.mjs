@@ -201,13 +201,20 @@ const site = http.createServer((req, res) => {
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const SITE = `http://127.0.0.1:${site.address().port}`;
 
-// Server online tiruan di depan backend uji (deploy): nama host *.naravisi.test & *.ngrok.io dipetakan ke 127.0.0.1
-// lewat --host-resolver-rules. "Space tidur" = 503 HTML sampai proxy.sleepUntil; host ngrok tanpa header
-// ngrok-skip-browser-warning = halaman peringatan HTML 200 (perilaku ngrok gratis).
-const proxy = { sleepUntil: 0, sleeping: 0, health: 0, ngrokWarnings: 0, ngrokHeaders: 0 };
+// Server online tiruan di depan backend uji (deploy): nama host *.onrender.com, *.naravisi.test & *.ngrok.io dipetakan
+// ke 127.0.0.1 lewat --host-resolver-rules. "Server tidur" sampai proxy.sleepUntil = 503 HTML (sleepMode '503') atau
+// halaman HTML "loading" 200 ala Render (sleepMode 'html'); host bukan-naravisi.* = selalu HTML 200 (bukan server
+// NaraVisi, B-03); host ngrok tanpa header ngrok-skip-browser-warning = halaman peringatan HTML 200 (ngrok gratis).
+// proxy.log = urutan "METODE /jalur" yang diterima (untuk memeriksa /health dipanggil sebelum POST /descriptions).
+const proxy = { sleepUntil: 0, sleepMode: '503', sleeping: 0, health: 0, ngrokWarnings: 0, ngrokHeaders: 0, log: [] };
 const backendUrl = new URL(backend.base);
 const onlineProxy = http.createServer((req, res) => {
   const hostName = String(req.headers.host || '').split(':')[0];
+  proxy.log.push(`${req.method} ${req.url}`);
+  if (hostName.startsWith('bukan-naravisi.')) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end('<!doctype html><title>Login Wi-Fi</title><p>Silakan masuk ke jaringan.</p>');
+  }
   if (hostName.endsWith('.ngrok.io')) {
     if (!req.headers['ngrok-skip-browser-warning']) {
       proxy.ngrokWarnings += 1;
@@ -217,8 +224,12 @@ const onlineProxy = http.createServer((req, res) => {
     proxy.ngrokHeaders += 1;
   } else if (Date.now() < proxy.sleepUntil) {
     proxy.sleeping += 1;
+    if (proxy.sleepMode === 'html') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end('<!doctype html><title>Service waking up</title><p>Your service is waking up…</p>');
+    }
     res.writeHead(503, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end('<!doctype html><title>Space sedang menyala</title><p>Starting…</p>');
+    return res.end('<!doctype html><title>Server sedang menyala</title><p>Starting…</p>');
   }
   if (req.url.endsWith('/health')) proxy.health += 1;
   const up = http.request(
@@ -235,7 +246,8 @@ const onlineProxy = http.createServer((req, res) => {
   req.pipe(up);
 });
 await new Promise((r) => onlineProxy.listen(0, '127.0.0.1', r));
-const HF_API = `http://nama-naravisi.naravisi.test:${onlineProxy.address().port}/api/v1`;
+const RENDER_API = `http://naravisi-uji.onrender.com:${onlineProxy.address().port}/api/v1`;
+const LAIN_API = `http://bukan-naravisi.naravisi.test:${onlineProxy.address().port}/api/v1`;
 const NGROK_API = `http://contoh-naravisi.ngrok.io:${onlineProxy.address().port}/api/v1`;
 
 // ---------------------------------------------------------------------------
@@ -250,7 +262,7 @@ const context = await chromium.launchPersistentContext(profileDir, {
   args: [
     `--disable-extensions-except=${extensionDir}`,
     `--load-extension=${extensionDir}`,
-    '--host-resolver-rules=MAP *.naravisi.test 127.0.0.1, MAP *.ngrok.io 127.0.0.1',
+    '--host-resolver-rules=MAP *.onrender.com 127.0.0.1, MAP *.naravisi.test 127.0.0.1, MAP *.ngrok.io 127.0.0.1',
   ],
 });
 context.on('page', (p) => p.on('dialog', (d) => d.accept()));
@@ -2310,7 +2322,7 @@ try {
   await pf.close();
 
   // =========================================================================
-  section('Server online: Space tidur & cadangan ngrok (deploy)');
+  section('Server online: Render tidur, domain lain & cadangan ngrok (deploy)');
 
   // Akun sendiri agar kuota & riwayat skenario lain tidak bergeser.
   const online = await (await fetch(`${API}/auth/register`, {
@@ -2333,40 +2345,78 @@ try {
     await page.keyboard.press('Enter');
   };
 
-  await step('Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil', async () => {
+  const jumlahRiwayatOnline = async () =>
+    Number((await backend.db.get('SELECT COUNT(*) AS n FROM riwayat_deskripsi WHERE user_id = ?', [online.user.user_id])).n);
+  const ucapanBangun = (u) => u.filter((t) => t === 'Server sedang dinyalakan, tunggu sebentar.').length;
+
+  await step('Render tidur (503) & lama tidak dipakai → /health dulu, "Server sedang dinyalakan" dibacakan sekali, deskripsi berhasil', async () => {
     try {
-      await pakaiServer(HF_API);
-      Object.assign(proxy, { sleeping: 0, health: 0, sleepUntil: Date.now() + 4000 });
+      await pakaiServer(RENDER_API); // alamat baru → belum ada kontak → /health dipanggil sebelum gambar dikirim
+      Object.assign(proxy, { sleeping: 0, health: 0, log: [], sleepMode: '503', sleepUntil: Date.now() + 4000 });
       const awal = (await spoken()).length;
+      const riwayatAwal = await jumlahRiwayatOnline();
       await deskripsikanGambarKedua();
       await text.filter({ hasText: 'Deskripsi uji untuk gambar' }).waitFor({ timeout: 45000 });
       const ucapan = (await spoken()).slice(awal);
-      assert.equal(ucapan.filter((t) => t === 'Server sedang dinyalakan, tunggu sebentar.').length, 1, ucapan.join(' | '));
-      assert.ok(proxy.sleeping >= 2, `503 saat tidur: ${proxy.sleeping}`); // permintaan pertama + ≥ 1 cek /health
+      assert.equal(ucapanBangun(ucapan), 1, ucapan.join(' | '));
+      assert.equal(proxy.log[0], 'GET /api/v1/health', proxy.log.join(', ')); // dibangunkan sebelum POST berat
+      assert.ok(proxy.sleeping >= 2, `503 saat tidur: ${proxy.sleeping}`);
       assert.ok(proxy.health >= 1, 'GET /health dipakai untuk menunggu');
-      const r = await backend.db.get('SELECT COUNT(*) AS n FROM riwayat_deskripsi WHERE user_id = ?', [online.user.user_id]);
-      assert.equal(Number(r.n), 1); // diulang SEKALI setelah bangun → satu deskripsi, satu kuota
+      assert.equal(proxy.log.filter((l) => l === 'POST /api/v1/descriptions').length, 1); // POST dikirim setelah bangun saja
+      assert.equal(await jumlahRiwayatOnline(), riwayatAwal + 1); // satu deskripsi, satu kuota
     } finally {
       proxy.sleepUntil = 0;
     }
   });
 
-  await step('Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)', async () => {
+  await step('Render mengirim halaman HTML "loading" (200) → dianggap sedang dinyalakan, dicoba ulang, deskripsi berhasil', async () => {
+    try {
+      await pakaiServer(RENDER_API);
+      // Kontak baru saja → tanpa /health awal: POST pertama langsung menerima halaman HTML loading Render.
+      await sw.evaluate((b) => chrome.storage.local.set({ nvApiKontak: { apiBase: b, at: Date.now() } }), RENDER_API);
+      Object.assign(proxy, { sleeping: 0, health: 0, log: [], sleepMode: 'html', sleepUntil: Date.now() + 3000 });
+      const awal = (await spoken()).length;
+      const riwayatAwal = await jumlahRiwayatOnline();
+      await deskripsikanGambarKedua();
+      await text.filter({ hasText: 'Deskripsi uji untuk gambar' }).waitFor({ timeout: 45000 });
+      const ucapan = (await spoken()).slice(awal);
+      assert.equal(ucapanBangun(ucapan), 1, ucapan.join(' | '));
+      assert.equal(proxy.log[0], 'POST /api/v1/descriptions', proxy.log.join(', '));
+      assert.ok(proxy.log.includes('GET /api/v1/health'));
+      assert.equal(proxy.log.filter((l) => l === 'POST /api/v1/descriptions').length, 2); // HTML loading + ulang
+      assert.equal(await jumlahRiwayatOnline(), riwayatAwal + 1); // yang pertama tidak sampai backend → kuota sekali
+    } finally {
+      proxy.sleepUntil = 0;
+      proxy.sleepMode = '503';
+    }
+  });
+
+  await step('Render tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan (bukan menunggu selamanya)', async () => {
     const batas = await sw.evaluate(() => {
       const lama = { ...globalThis.naraVisi.WAKE };
-      Object.assign(globalThis.naraVisi.WAKE, { maxMs: 3000, intervalMs: 1000 });
+      Object.assign(globalThis.naraVisi.WAKE, { maxMs: 3000, jedaMs: [500, 1000] });
       return lama;
     });
     try {
-      await pakaiServer(HF_API);
-      proxy.sleepUntil = Date.now() + 120000;
+      await pakaiServer(RENDER_API);
+      Object.assign(proxy, { sleepMode: 'html', sleepUntil: Date.now() + 120000 });
       await deskripsikanGambarKedua();
       await status.filter({ hasText: 'belum menyala setelah 3 detik' }).waitFor({ timeout: 20000 });
       assert.match(await host.getAttribute('data-last-spoken') ?? '', /belum menyala|Deskripsi sederhana/);
     } finally {
-      proxy.sleepUntil = 0;
+      Object.assign(proxy, { sleepUntil: 0, sleepMode: '503' });
       await sw.evaluate((lama) => Object.assign(globalThis.naraVisi.WAKE, lama), batas);
     }
+  });
+
+  await step('domain lain menjawab HTML (bukan Render/HF) → pesan B-03 "bukan server NaraVisi", tanpa "sedang dinyalakan"', async () => {
+    await pakaiServer(LAIN_API);
+    proxy.log = [];
+    const awal = (await spoken()).length;
+    await deskripsikanGambarKedua();
+    await status.filter({ hasText: 'bukan server NaraVisi' }).waitFor({ timeout: 20000 });
+    assert.equal(ucapanBangun((await spoken()).slice(awal)), 0);
+    assert.equal(proxy.log.filter((l) => l === 'POST /api/v1/descriptions').length, 1); // tidak diulang
   });
 
   await step('cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan; status server "terhubung"', async () => {

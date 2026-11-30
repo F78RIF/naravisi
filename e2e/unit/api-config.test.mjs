@@ -1,7 +1,9 @@
 // NaraVisi · e2e/unit/api-config.test.mjs
 // Fungsi   : Tes unit shared/config.js (alamat API & apiFetch) dengan chrome.* dan fetch tiruan, tanpa browser.
 //            B-02: alamat server tanpa /api/v1 dilengkapi. B-03: jawaban 2xx bukan JSON → galat jelas, bukan null.
-//            Deploy: server online tidur (Hugging Face) → pesan dibacakan, tunggu /health, ulang sekali (maks. ±60 dtk).
+//            Deploy: server online tidur (Render / Hugging Face) → pesan dibacakan SEKALI, tunggu /health dengan jeda
+//            bertahap, ulang permintaan (maks. ±90 dtk); halaman HTML "loading" Render dianggap tidur, domain lain → B-03.
+//            Endpoint berat (bangunkan) → /health dulu bila kontak terakhir > 10 menit.
 //            Cadangan ngrok: header ngrok-skip-browser-warning hanya untuk domain ngrok.
 // Kebutuhan: RF-17, RNF-06, RNF-12
 // Pemakaian: cd e2e && npm run test:unit
@@ -26,11 +28,15 @@ const area = (name) => ({
 });
 globalThis.chrome = { storage: { sync: area('sync'), local: area('local') }, runtime: { sendMessage: async () => ({}) } };
 
-const { apiFetch, ApiError, DEFAULTS, isNgrokHost, normalisasiApiBase, serverHeaders, setWakeNotifier, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
+const { apiFetch, ApiError, DEFAULTS, isNgrokHost, isServerTidurHost, KUNCI_KONTAK, normalisasiApiBase, serverHeaders, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
 
-// Waktu tunggu dipersingkat agar tes cepat (aslinya 60 dtk / 5 dtk).
+// Waktu tunggu dipersingkat agar tes cepat (aslinya 90 dtk, jeda 2–10 dtk, cek awal 4 dtk, lama tidak dipakai 10 menit).
+assert.equal(WAKE.maxMs, 90000);
+assert.deepEqual(WAKE.jedaMs, [2000, 3000, 5000, 8000, 10000]);
+assert.equal(WAKE.idleMs, 600000);
 WAKE.maxMs = 80;
-WAKE.intervalMs = 10;
+WAKE.jedaMs = [10];
+WAKE.cekMs = 50;
 const spoken = [];
 setWakeNotifier(async (t) => spoken.push(t));
 
@@ -221,4 +227,138 @@ test('cadangan ngrok: apiFetch mengirim header ngrok-skip-browser-warning; serve
   store.sync.apiBase = HF;
   await apiFetch('/me');
   assert.equal('ngrok-skip-browser-warning' in calls[0].init.headers, false);
+});
+
+// ---------------------------------------------------------------------------
+// Render Free (jalur utama): halaman HTML "loading" saat bangun, jeda bertahap ±90 dtk, /health sebelum endpoint berat.
+// ---------------------------------------------------------------------------
+const RENDER = 'https://naravisi.onrender.com/api/v1';
+
+test('Render: domain *.onrender.com & *.hf.space dikenali sebagai server yang bisa tidur; domain lain/mirip tidak', () => {
+  for (const h of ['naravisi.onrender.com', 'NAMA.ONRENDER.COM:443', 'nama-naravisi.hf.space']) assert.equal(isServerTidurHost(h), true, h);
+  for (const h of ['onrender.com.jahat.example', 'bukanonrender.com', 'contoh.id', 'localhost:3000', '']) assert.equal(isServerTidurHost(h), false, h);
+});
+
+test('Render: HTML loading (200) → "Server sedang dinyalakan" dibacakan SEKALI → coba ulang → sukses', async () => {
+  store.sync.apiBase = RENDER;
+  let health = 0;
+  let me = 0;
+  fakeFetch((url) => {
+    if (url.endsWith('/health')) return (health += 1) < 2 ? html(200, '<title>Service waking up</title>') : json(200, { status: 'ok' });
+    return (me += 1) === 1 ? html(200, '<title>Service waking up</title>') : json(200, { nama: 'Rina' });
+  });
+  assert.deepEqual(await apiFetch('/me'), { nama: 'Rina' });
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+  assert.equal(health, 2); // HTML di /health juga = belum bangun
+  assert.equal(me, 2);
+});
+
+test('Render: 503 → coba ulang → sukses; HTML 404 dari Render juga dianggap sedang dinyalakan', async () => {
+  for (const pertama of [() => html(503), () => html(404, 'Not Found')]) {
+    store.sync.apiBase = RENDER;
+    spoken.length = 0;
+    let n = 0;
+    fakeFetch((url) => (url.endsWith('/health') ? json(200, { status: 'ok' }) : (n += 1) === 1 ? pertama() : json(201, { ok: true })));
+    assert.deepEqual(await apiFetch('/descriptions', { method: 'POST', body: { a: 1 } }), { ok: true });
+    assert.equal(n, 2);
+    assert.deepEqual(spoken, [WAKE_TEXT]);
+  }
+});
+
+test('Render: /health sudah sehat tetapi permintaan masih HTML → diulang lagi (tanpa pesan kedua) sampai sukses', async () => {
+  store.sync.apiBase = RENDER;
+  let n = 0;
+  fakeFetch((url) => (url.endsWith('/health') ? json(200, { status: 'ok' }) : (n += 1) <= 2 ? html(200) : json(200, { ok: 3 })));
+  assert.deepEqual(await apiFetch('/me'), { ok: 3 });
+  assert.equal(n, 3);
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+test('Render: habis waktu → SERVER_STARTING berpesan jelas (alamat API di Pengaturan), tidak menunggu selamanya', async () => {
+  store.sync.apiBase = RENDER;
+  fakeFetch(() => html(200, '<title>Service waking up</title>'));
+  const mulai = Date.now();
+  await assert.rejects(apiFetch('/me'), (err) => {
+    assert.equal(err.code, 'SERVER_STARTING');
+    assert.match(err.message, /\(naravisi\.onrender\.com\) belum menyala setelah 0 detik/);
+    assert.match(err.message, /Pengaturan/);
+    assert.equal(err.retryable, true);
+    return true;
+  });
+  assert.ok(Date.now() - mulai < 2000);
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+test('B-03 tetap untuk domain lain: HTML 200 dari contoh.id → BAD_RESPONSE "bukan server NaraVisi", tanpa menunggu', async () => {
+  store.sync.apiBase = 'https://contoh.id/api/v1';
+  fakeFetch(() => html(200));
+  await assert.rejects(apiFetch('/me'), (err) => err.code === 'BAD_RESPONSE' && /contoh\.id menjawab, tetapi bukan server NaraVisi/.test(err.message));
+  assert.equal(calls.length, 1);
+  assert.deepEqual(spoken, []);
+});
+
+test('jeda bertahap: pemeriksaan /health makin jarang (jedaMs) hingga batas waktu', async () => {
+  const lama = { maxMs: WAKE.maxMs, jedaMs: WAKE.jedaMs };
+  Object.assign(WAKE, { maxMs: 200, jedaMs: [10, 30, 60] });
+  try {
+    const waktu = [];
+    fakeFetch((url) => {
+      if (url.endsWith('/health')) waktu.push(Date.now());
+      return html(503);
+    });
+    await assert.rejects(tungguServerBangun(RENDER, { onWaking: null }), (e) => e.code === 'SERVER_STARTING');
+    const jarak = waktu.slice(1).map((t, i) => t - waktu[i]);
+    assert.ok(jarak.length >= 3, `cek /health: ${waktu.length}`);
+    assert.ok(jarak[0] >= 8 && jarak[1] >= 27 && jarak[2] >= 57, `jarak: ${jarak.join(', ')}`);
+  } finally {
+    Object.assign(WAKE, lama);
+  }
+});
+
+test('bangunkan: kontak terakhir > 10 menit → GET /health dulu, baru POST; kontak baru-baru ini → langsung POST', async () => {
+  store.sync.apiBase = RENDER;
+  fakeFetch((url) => (url.endsWith('/health') ? json(200, { status: 'ok' }) : json(201, { ok: true })));
+  store.local[KUNCI_KONTAK] = { apiBase: RENDER, at: Date.now() - 11 * 60 * 1000 };
+  await apiFetch('/descriptions', { method: 'POST', body: {}, bangunkan: true });
+  assert.deepEqual(calls.map((c) => c.url.split('/').pop()), ['health', 'descriptions']);
+  assert.ok(Date.now() - store.local[KUNCI_KONTAK].at < 1000); // kontak dicatat ulang
+  calls.length = 0;
+  await apiFetch('/descriptions', { method: 'POST', body: {}, bangunkan: true });
+  assert.deepEqual(calls.map((c) => c.url.split('/').pop()), ['descriptions']);
+  assert.deepEqual(spoken, []); // server sudah bangun → tidak ada pesan
+});
+
+test('bangunkan: belum pernah kontak / ganti alamat → /health dulu; tanpa bangunkan atau di localhost → tidak', async () => {
+  store.sync.apiBase = RENDER;
+  fakeFetch((url) => (url.endsWith('/health') ? json(200, { status: 'ok' }) : json(200, { ok: true })));
+  store.local[KUNCI_KONTAK] = { apiBase: 'https://lama.onrender.com/api/v1', at: Date.now() };
+  await apiFetch('/descriptions', { method: 'POST', body: {}, bangunkan: true });
+  assert.equal(calls[0].url, `${RENDER}/health`);
+  delete store.local[KUNCI_KONTAK];
+  calls.length = 0;
+  await apiFetch('/me');
+  assert.deepEqual(calls.map((c) => c.url.split('/').pop()), ['me']);
+  store.sync.apiBase = 'http://localhost:3000/api/v1';
+  delete store.local[KUNCI_KONTAK];
+  calls.length = 0;
+  await apiFetch('/descriptions', { method: 'POST', body: {}, bangunkan: true });
+  assert.deepEqual(calls.map((c) => c.url.split('/').pop()), ['descriptions']);
+});
+
+test('bangunkan: server tidur → pesan dibacakan SEKALI, tunggu /health, lalu POST dikirim SEKALI (kuota tidak terpakai dua kali)', async () => {
+  store.sync.apiBase = RENDER;
+  let health = 0;
+  fakeFetch((url) => (url.endsWith('/health') ? ((health += 1) < 3 ? html(200) : json(200, { status: 'ok' })) : json(201, { ok: true })));
+  assert.deepEqual(await apiFetch('/descriptions', { method: 'POST', body: { a: 1 }, bangunkan: true }), { ok: true });
+  assert.equal(calls.filter((c) => c.url.endsWith('/descriptions')).length, 1);
+  assert.equal(health, 3);
+  assert.deepEqual(spoken, [WAKE_TEXT]);
+});
+
+test('bangunkan: domain lain menjawab HTML di /health → tidak menunggu, permintaan utama melaporkan B-03', async () => {
+  store.sync.apiBase = 'https://contoh.id/api/v1';
+  fakeFetch(() => html(200));
+  await assert.rejects(apiFetch('/descriptions', { method: 'POST', body: {}, bangunkan: true }), (err) => err.code === 'BAD_RESPONSE');
+  assert.deepEqual(calls.map((c) => c.url.split('/').pop()), ['health', 'descriptions']);
+  assert.deepEqual(spoken, []);
 });

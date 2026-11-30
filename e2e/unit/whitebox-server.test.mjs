@@ -1,6 +1,7 @@
 // NaraVisi · e2e/unit/whitebox-server.test.mjs
-// Fungsi   : Tes white box F8 tandaServerTidur (extension/shared/config.js) lewat apiFetch: setiap jalur dasar
-//            (V(G) = 7) dijalankan dengan Response tiruan. Lihat docs/testing/WHITEBOX_NaraVisi.md bagian F8.
+// Fungsi   : Tes white box F8 tandaServerTidur (lewat apiFetch, V(G) = 10) dan F10 tungguServerBangun (V(G) = 6)
+//            di extension/shared/config.js: setiap jalur dasar dijalankan dengan Response tiruan.
+//            Lihat docs/testing/WHITEBOX_NaraVisi.md bagian F8 dan F10.
 // Kebutuhan: RNF-12 (server online tidur)
 // Pemakaian: cd e2e && npm run test:unit
 
@@ -23,9 +24,9 @@ const area = (name) => ({
 });
 globalThis.chrome ??= { storage: { sync: area('sync'), local: area('local') }, runtime: { sendMessage: async () => ({}) } };
 
-const { apiFetch, setWakeNotifier, WAKE } = await import('../../extension/shared/config.js');
+const { apiFetch, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
 WAKE.maxMs = 60;
-WAKE.intervalMs = 10;
+WAKE.jedaMs = [10];
 let tidur = 0; // berapa kali "Server sedang dinyalakan" diucapkan = berapa kali tandaServerTidur bernilai benar
 setWakeNotifier(async () => {
   tidur += 1;
@@ -66,7 +67,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-describe('WB F8 tandaServerTidur — jalur dasar (V(G) = 7)', () => {
+describe('WB F8 tandaServerTidur — jalur dasar (V(G) = 10)', () => {
   test('jalur 1: tidak tersambung (res = null) → tidur (node 1 benar)', async () => {
     pasang('putus');
     assert.deepEqual(await apiFetch('/me'), { ulang: true });
@@ -111,5 +112,73 @@ describe('WB F8 tandaServerTidur — jalur dasar (V(G) = 7)', () => {
     pasang({ redirected: true, url: 'bukan url', body: { x: 3 } });
     assert.deepEqual(await apiFetch('/me'), { x: 3 });
     assert.equal(tidur, 0);
+  });
+
+  test('jalur 8: server lokal (bisaTidur salah) tidak tersambung → bukan tidur, langsung BACKEND_UNREACHABLE (node 0)', async () => {
+    store.sync.apiBase = 'http://localhost:3000/api/v1';
+    pasang('putus');
+    await assert.rejects(apiFetch('/me'), (e) => e.code === 'BACKEND_UNREACHABLE');
+    assert.equal(tidur, 0);
+  });
+
+  test('jalur 9: Render (*.onrender.com) menjawab HTML 200 "loading" → tidur (node 7 & 8 benar)', async () => {
+    store.sync.apiBase = 'https://naravisi.onrender.com/api/v1';
+    pasang({ status: 200 }); // body undefined = bukan JSON
+    assert.deepEqual(await apiFetch('/me'), { ulang: true });
+    assert.equal(tidur, 1);
+  });
+
+  test('jalur 10: domain lain menjawab HTML 200 → bukan tidur (node 7 salah) → B-03 BAD_RESPONSE', async () => {
+    store.sync.apiBase = 'https://contoh-lain.id/api/v1';
+    pasang({ status: 200 });
+    await assert.rejects(apiFetch('/me'), (e) => e.code === 'BAD_RESPONSE' && /bukan server NaraVisi/.test(e.message));
+    assert.equal(tidur, 0);
+  });
+});
+
+describe('WB F10 tungguServerBangun — jalur dasar (V(G) = 6)', () => {
+  const RENDER = 'https://naravisi.onrender.com/api/v1';
+  /** /health menjawab sehat mulai panggilan ke-`sehatKe` (Infinity = tidak pernah). */
+  function health(sehatKe) {
+    let n = 0;
+    globalThis.fetch = async () => ((n += 1) >= sehatKe ? resp({ body: { status: 'ok' } }) : resp({ status: 503 }));
+    return () => n;
+  }
+
+  test('jalur 1: onWaking tidak diberikan → pembaca bawaan dipakai, sehat pada cek pertama → true (node 1 benar, node 4 benar)', async () => {
+    const n = health(1);
+    assert.equal(await tungguServerBangun(RENDER), true);
+    assert.equal(tidur, 1);
+    assert.equal(n(), 1);
+  });
+
+  test('jalur 2: onWaking diberikan → pembaca itu yang dipakai (node 1 salah)', async () => {
+    const ucap = [];
+    health(1);
+    await tungguServerBangun(RENDER, { onWaking: async (t) => ucap.push(t) });
+    assert.deepEqual(ucap, [WAKE_TEXT]);
+    assert.equal(tidur, 0);
+  });
+
+  test('jalur 3: umumkan = false → tidak membacakan (node 2 salah)', async () => {
+    health(1);
+    await tungguServerBangun(RENDER, { umumkan: false });
+    assert.equal(tidur, 0);
+  });
+
+  test('jalur 4: pembaca pesan melempar galat → ditelan, tetap menunggu (node 3)', async () => {
+    health(1);
+    assert.equal(await tungguServerBangun(RENDER, { onWaking: async () => { throw new Error('tab ditutup'); } }), true);
+  });
+
+  test('jalur 5: belum sehat, masih ada waktu → jeda lalu cek lagi (node 4 salah, node 5 salah)', async () => {
+    const n = health(3);
+    assert.equal(await tungguServerBangun(RENDER, { onWaking: null }), true);
+    assert.equal(n(), 3);
+  });
+
+  test('jalur 6: tidak pernah sehat, batas terlewati → SERVER_STARTING (node 5 benar)', async () => {
+    health(Infinity);
+    await assert.rejects(tungguServerBangun(RENDER, { onWaking: null, batas: Date.now() + 25 }), (e) => e.code === 'SERVER_STARTING');
   });
 });

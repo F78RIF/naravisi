@@ -125,9 +125,16 @@ export function bisaTidur(apiBase) {
   }
 }
 
-// Server online gratis (Hugging Face Spaces) tidur bila lama tidak dipakai; permintaan pertama membangunkannya.
-export const WAKE = { maxMs: 60000, intervalMs: 5000, healthTimeoutMs: 8000 };
+// Server online gratis tidur bila lama tidak dipakai; permintaan pertama membangunkannya. Render Free: tidur setelah
+// 15 menit tanpa trafik, bangun ±1 menit, dan selama itu dapat menjawab dengan halaman HTML "loading" (bukan JSON).
+// jedaMs = jeda bertahap antar-pemeriksaan /health (elemen terakhir dipakai berulang); idleMs = batas "lama tidak dipakai".
+export const WAKE = { maxMs: 90000, jedaMs: [2000, 3000, 5000, 8000, 10000], healthTimeoutMs: 10000, cekMs: 4000, idleMs: 10 * 60 * 1000 };
 export const WAKE_TEXT = 'Server sedang dinyalakan, tunggu sebentar.';
+
+/** Penyedia hosting gratis yang menidurkan server: Render (*.onrender.com) & Hugging Face Spaces (*.hf.space). */
+export function isServerTidurHost(host) {
+  return /(^|\.)(onrender\.com|hf\.space)$/i.test(String(host || '').replace(/:\d+$/, ''));
+}
 
 /** Pembaca pesan "server sedang dinyalakan". Bawaan: area pesan halaman + suara (lewat service worker / chrome.tts). */
 let wakeNotifier = async (text) => {
@@ -147,11 +154,21 @@ export function setWakeNotifier(fn) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const jedaKe = (i) => WAKE.jedaMs[Math.min(i, WAKE.jedaMs.length - 1)];
+const bukanJson = (data) => data === null || typeof data !== 'object';
 
-/** Jawaban proxy/penyedia, bukan dari NaraVisi: tidak tersambung, 502/503/504 tanpa kode galat NaraVisi, dialihkan ke host lain. */
-function tandaServerTidur(res, data, host) {
+/**
+ * Jawaban penyedia hosting, bukan dari NaraVisi → server sedang tidur/dinyalakan. Hanya untuk server online (bukan localhost):
+ * - tidak tersambung sama sekali, atau 502/503/504 tanpa kode galat NaraVisi, atau dialihkan ke host lain;
+ * - khusus Render/Hugging Face: jawaban apa pun yang BUKAN JSON (halaman HTML "loading" saat server bangun).
+ * Domain lain yang menjawab HTML 2xx TIDAK dianggap tidur → pesan B-03 "bukan server NaraVisi".
+ */
+function tandaServerTidur(res, data, apiBase) {
+  if (!bisaTidur(apiBase)) return false;
   if (!res) return true;
+  const host = apiHost(apiBase);
   if ([502, 503, 504].includes(res.status) && !data?.error?.code) return true;
+  if (isServerTidurHost(host) && bukanJson(data)) return true;
   if (res.redirected && res.url) {
     try {
       return new URL(res.url).host !== host;
@@ -162,34 +179,75 @@ function tandaServerTidur(res, data, host) {
   return false;
 }
 
-/** Membacakan pesan sekali, lalu memeriksa GET /health tiap WAKE.intervalMs sampai server menjawab (maks. WAKE.maxMs). */
-export async function tungguServerBangun(apiBase, { onWaking } = {}) {
-  const notify = onWaking === undefined ? wakeNotifier : onWaking;
-  try {
-    await notify?.(WAKE_TEXT);
-  } catch {
-    // pesan gagal dibacakan (mis. halaman ditutup) — tetap tunggu
-  }
-  const mulai = Date.now();
-  for (;;) {
-    try {
-      const res = await fetch(`${apiBase}/health`, {
-        headers: { accept: 'application/json', ...serverHeaders(apiBase) },
-        signal: AbortSignal.timeout(WAKE.healthTimeoutMs),
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.status === 'ok') return true;
-    } catch {
-      // belum bangun
-    }
-    if (Date.now() - mulai + WAKE.intervalMs > WAKE.maxMs) break;
-    await sleep(WAKE.intervalMs);
-  }
-  throw new ApiError(
+function galatBelumMenyala(apiBase) {
+  return new ApiError(
     'SERVER_STARTING',
-    `Server NaraVisi (${apiHost(apiBase)}) belum menyala setelah ${Math.round(WAKE.maxMs / 1000)} detik. Coba lagi beberapa saat lagi.`,
+    `Server NaraVisi (${apiHost(apiBase)}) belum menyala setelah ${Math.round(WAKE.maxMs / 1000)} detik. Coba lagi beberapa saat lagi; bila tetap gagal, periksa alamat API di Pengaturan.`,
     503,
   );
+}
+
+/**
+ * Satu pemeriksaan GET /health → { sehat, tidur }: sehat = server NaraVisi menjawab {status: "ok"}; tidur = jawabannya
+ * bertanda server sedang tidur/dinyalakan (tidak tersambung/habis waktu dianggap tidur).
+ */
+async function cekHealth(apiBase, timeoutMs) {
+  let res = null;
+  let data = null;
+  try {
+    res = await fetch(`${apiBase}/health`, {
+      headers: { accept: 'application/json', ...serverHeaders(apiBase) },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    data = await res.json().catch(() => null);
+  } catch {
+    res = null;
+  }
+  return { sehat: Boolean(res?.ok && data?.status === 'ok'), tidur: tandaServerTidur(res, data, apiBase) };
+}
+
+// Waktu kontak terakhir dengan server NaraVisi (disimpan lokal karena service worker bisa dimatikan Chrome kapan saja).
+export const KUNCI_KONTAK = 'nvApiKontak';
+async function catatKontak(apiBase) {
+  try {
+    await chrome.storage.local.set({ [KUNCI_KONTAK]: { apiBase, at: Date.now() } });
+  } catch {
+    // gagal dicatat → paling buruk /health dipanggil sekali lagi
+  }
+}
+async function lamaTidakDipakai(apiBase) {
+  try {
+    const { [KUNCI_KONTAK]: k } = await chrome.storage.local.get(KUNCI_KONTAK);
+    return !k || k.apiBase !== apiBase || Date.now() - k.at > WAKE.idleMs;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Membacakan pesan sekali (umumkan), lalu memeriksa GET /health dengan jeda bertahap (WAKE.jedaMs) sampai server
+ * menjawab atau `batas` (bawaan: sekarang + WAKE.maxMs) terlewati → ApiError SERVER_STARTING.
+ */
+export async function tungguServerBangun(apiBase, { onWaking, batas = Date.now() + WAKE.maxMs, umumkan = true } = {}) {
+  const notify = onWaking === undefined ? wakeNotifier : onWaking;
+  if (umumkan) {
+    try {
+      await notify?.(WAKE_TEXT);
+    } catch {
+      // pesan gagal dibacakan (mis. halaman ditutup) — tetap tunggu
+    }
+  }
+  for (let i = 0; ; i += 1) {
+    const sisa = batas - Date.now();
+    if ((await cekHealth(apiBase, Math.max(1, Math.min(WAKE.healthTimeoutMs, sisa)))).sehat) {
+      await catatKontak(apiBase);
+      return true;
+    }
+    const jeda = jedaKe(i);
+    if (Date.now() + jeda > batas) break;
+    await sleep(jeda);
+  }
+  throw galatBelumMenyala(apiBase);
 }
 
 /** Server cadangan lewat ngrok (domain *.ngrok-free.app / .dev, *.ngrok.app / .dev / .io). */
@@ -209,11 +267,14 @@ export function serverHeaders(apiBase) {
 // [RNF-06] Pesan error jelas — galat server → ApiError berpesan bahasa Indonesia
 /**
  * Memanggil REST API NaraVisi dengan token sesi. Server online yang sedang tidur (tidak tersambung, 502/503/504 dari
- * proxy Hugging Face) → "Server sedang dinyalakan, tunggu sebentar" dibacakan, tunggu sampai /health menjawab
- * (maks. ±60 dtk), lalu permintaan diulang SEKALI. `onWaking`: pengganti pembaca pesan (null = diam).
+ * proxy, atau halaman HTML "loading" Render/Hugging Face) → "Server sedang dinyalakan, tunggu sebentar" dibacakan SEKALI,
+ * tunggu sampai /health menjawab dengan jeda bertahap, lalu permintaan diulang; semuanya maks. ±90 dtk, setelah itu
+ * SERVER_STARTING. `onWaking`: pengganti pembaca pesan (null = diam).
+ * `bangunkan`: untuk endpoint berat (POST /descriptions) — bila kontak terakhir > 10 menit lalu, panggil /health dulu
+ * agar server dibangunkan sebelum gambar dikirim (permintaan berat yang menggantung bisa berakhir TIMEOUT).
  * Batas waktu (TIMEOUT) tidak diulang: permintaan mungkin sudah sampai server (kuota bisa terpakai dua kali).
  */
-export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, auth = true, onWaking } = {}) {
+export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, auth = true, onWaking, bangunkan = false } = {}) {
   const { apiBase } = await getSettings();
   const host = apiHost(apiBase);
   const headers = { accept: 'application/json', ...serverHeaders(apiBase) };
@@ -225,23 +286,43 @@ export async function apiFetch(path, { method = 'GET', body, timeoutMs = 15000, 
   const payload = body === undefined ? undefined : JSON.stringify(body);
 
   async function kirim() {
+    let res;
     try {
-      return await fetch(`${apiBase}${path}`, { method, headers, body: payload, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetch(`${apiBase}${path}`, { method, headers, body: payload, signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       if (err?.name === 'TimeoutError') {
         throw new ApiError('TIMEOUT', `Server NaraVisi (${host}) terlalu lama menjawab. Coba lagi.`, 0);
       }
-      return null; // tidak ada jawaban sama sekali
+      return { res: null, data: null }; // tidak ada jawaban sama sekali
     }
+    return { res, data: await res.json().catch(() => null) };
   }
 
-  let res = await kirim();
-  let data = res ? await res.json().catch(() => null) : null;
-  if (bisaTidur(apiBase) && tandaServerTidur(res, data, host)) {
-    await tungguServerBangun(apiBase, { onWaking });
-    res = await kirim();
-    data = res ? await res.json().catch(() => null) : null;
+  let diumumkan = false;
+  if (bangunkan && bisaTidur(apiBase) && (await lamaTidakDipakai(apiBase))) {
+    const cek = await cekHealth(apiBase, WAKE.cekMs);
+    if (cek.sehat) await catatKontak(apiBase);
+    else if (cek.tidur) {
+      await tungguServerBangun(apiBase, { onWaking });
+      diumumkan = true;
+    } // selain itu (mis. domain lain menjawab HTML): biarkan permintaan utama yang melaporkan galatnya (B-03)
   }
+
+  let { res, data } = await kirim();
+  if (tandaServerTidur(res, data, apiBase)) {
+    const batas = Date.now() + WAKE.maxMs;
+    let ulang = 0;
+    do {
+      // /health sudah menjawab tetapi permintaan masih ditolak proxy → beri jeda sebelum mencoba lagi (tidak membanjiri).
+      if (ulang > 0) await sleep(Math.max(0, Math.min(jedaKe(ulang), batas - Date.now())));
+      ulang += 1;
+      await tungguServerBangun(apiBase, { onWaking, batas, umumkan: !diumumkan });
+      diumumkan = true;
+      ({ res, data } = await kirim());
+    } while (tandaServerTidur(res, data, apiBase) && Date.now() < batas);
+    if (tandaServerTidur(res, data, apiBase)) throw galatBelumMenyala(apiBase);
+  }
+  if (res && !bukanJson(data)) await catatKontak(apiBase);
   if (!res) {
     // Tidak ada jawaban sama sekali: server belum dijalankan, port salah, atau jaringan putus.
     throw new ApiError(

@@ -42,7 +42,7 @@ export async function speakGuide(text) {
   });
 }
 
-// Server online sedang tidur (Hugging Face Spaces): pesan "Server sedang dinyalakan" dibacakan pemandu suara.
+// Server online sedang tidur (Render / Hugging Face Spaces): pesan "Server sedang dinyalakan" dibacakan pemandu suara.
 setWakeNotifier((text) => speakGuide(text));
 
 /** Belum/tidak lagi masuk: bacakan alasannya lalu buka tab masuk. */
@@ -607,7 +607,7 @@ const LOCAL_TIMEOUT_MS = 8000; // detektor macet (mis. perangkat sangat lambat) 
 // ditolak, atau AI_BLOCKED (filter keamanan; gambar sengaja tidak dideskripsikan).
 const SIMPLE_FALLBACK_CODES = new Set([
   'BACKEND_UNREACHABLE', 'TIMEOUT', 'SERVER_ERROR', 'INTERNAL', 'AI_UNAVAILABLE', 'AI_TIMEOUT', 'AI_FAILED', 'AI_BUSY', 'QUOTA_EXCEEDED',
-  'SERVER_STARTING', // server online belum bangun setelah ±60 dtk
+  'SERVER_STARTING', // server online belum bangun setelah ±90 dtk
   'BAD_RESPONSE', // alamat menjawab, tetapi bukan server NaraVisi
 ]);
 
@@ -734,6 +734,7 @@ async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId 
     data = await apiFetch('/descriptions', {
       method: 'POST',
       timeoutMs: 30000,
+      bangunkan: true, // lama tidak dipakai (> 10 menit) → /health dulu agar server online bangun sebelum gambar dikirim
       // Server tidur: dibacakan + ditulis di area pesan panel; mode otomatis diam (tidak menyela pembaca layar).
       onWaking: auto ? null : (text) => wakeNotice(text, sender),
       body: {
