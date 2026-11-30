@@ -1,137 +1,159 @@
-(node:17888) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/config.js is not specified and it doesn't parse as CommonJS.
+(node:3976) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/config.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ B-02: alamat server tanpa jalur dilengkapi /api/v1; alamat lengkap tidak diubah (3.2198ms)
-✔ B-02: kosong → alamat bawaan; tanpa http(s)://, kueri, atau sandi di URL → ditolak (null) (0.8769ms)
-✔ B-03: jawaban 200 berupa HTML (bukan server NaraVisi) → ApiError BAD_RESPONSE berpesan jelas, bukan null (67.0739ms)
-✔ B-03: jawaban JSON normal tetap dikembalikan apa adanya (2.5683ms)
-✔ server tidur: tidak tersambung → "Server sedang dinyalakan" dibacakan SEKALI, tunggu /health, ulang permintaan sekali (24.7857ms)
-✔ server tidur: 503/502/504 HTML dari proxy → menunggu; POST diulang dengan body yang sama (3.8643ms)
-✔ 503 dengan kode galat NaraVisi (mis. AI_UNAVAILABLE) BUKAN server tidur → langsung dilaporkan, tanpa menunggu (1.0453ms)
-✔ server tidak bangun dalam batas waktu → SERVER_STARTING "belum menyala setelah … detik", bisa dicoba lagi (86.369ms)
-✔ server tidur lalu dialihkan ke host lain (halaman Space) → dianggap tidur, bukan jawaban NaraVisi (1.4187ms)
-✔ server lokal (localhost) tidak menjawab → langsung "Tidak dapat terhubung", tanpa pesan menyala & tanpa menunggu (0.6532ms)
-✔ onWaking: null → menunggu tanpa membacakan (mode Baca berurutan tidak menyela pembaca layar) (0.7531ms)
-✔ batas waktu (TIMEOUT) tidak diulang: permintaan mungkin sudah sampai server (0.4009ms)
-✔ cadangan ngrok: domain ngrok dikenali; domain lain (termasuk yang mirip) tidak (0.4501ms)
-✔ cadangan ngrok: apiFetch mengirim header ngrok-skip-browser-warning; server HF tidak (0.8022ms)
-(node:3816) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/deskripsi-ai.js is not specified and it doesn't parse as CommonJS.
+✔ B-02: alamat server tanpa jalur dilengkapi /api/v1; alamat lengkap tidak diubah (4.383ms)
+✔ B-02: kosong → alamat bawaan; tanpa http(s)://, kueri, atau sandi di URL → ditolak (null) (0.7172ms)
+✔ B-03: jawaban 200 berupa HTML (bukan server NaraVisi) → ApiError BAD_RESPONSE berpesan jelas, bukan null (66.1123ms)
+✔ B-03: jawaban JSON normal tetap dikembalikan apa adanya (1.967ms)
+✔ server tidur: tidak tersambung → "Server sedang dinyalakan" dibacakan SEKALI, tunggu /health, ulang permintaan sekali (28.8688ms)
+✔ server tidur: 503/502/504 HTML dari proxy → menunggu; POST diulang dengan body yang sama (3.6944ms)
+✔ 503 dengan kode galat NaraVisi (mis. AI_UNAVAILABLE) BUKAN server tidur → langsung dilaporkan, tanpa menunggu (0.8604ms)
+✔ server tidak bangun dalam batas waktu → SERVER_STARTING "belum menyala setelah … detik", bisa dicoba lagi (73.301ms)
+✔ server tidur lalu dialihkan ke host lain (halaman Space) → dianggap tidur, bukan jawaban NaraVisi (1.8381ms)
+✔ server lokal (localhost) tidak menjawab → langsung "Tidak dapat terhubung", tanpa pesan menyala & tanpa menunggu (0.9069ms)
+✔ onWaking: null → menunggu tanpa membacakan (mode Baca berurutan tidak menyela pembaca layar) (1.1712ms)
+✔ batas waktu (TIMEOUT) tidak diulang: permintaan mungkin sudah sampai server (0.7103ms)
+✔ cadangan ngrok: domain ngrok dikenali; domain lain (termasuk yang mirip) tidak (0.3813ms)
+✔ cadangan ngrok: apiFetch mengirim header ngrok-skip-browser-warning; server HF tidak (1.0915ms)
+✔ Render: domain *.onrender.com & *.hf.space dikenali sebagai server yang bisa tidur; domain lain/mirip tidak (0.3232ms)
+✔ Render: HTML loading (200) → "Server sedang dinyalakan" dibacakan SEKALI → coba ulang → sukses (23.7097ms)
+✔ Render: 503 → coba ulang → sukses; HTML 404 dari Render juga dianggap sedang dinyalakan (2.1537ms)
+✔ Render: /health sudah sehat tetapi permintaan masih HTML → diulang lagi (tanpa pesan kedua) sampai sukses (12.9147ms)
+✔ Render: habis waktu → SERVER_STARTING berpesan jelas (alamat API di Pengaturan), tidak menunggu selamanya (78.1629ms)
+✔ B-03 tetap untuk domain lain: HTML 200 dari contoh.id → BAD_RESPONSE "bukan server NaraVisi", tanpa menunggu (1.3533ms)
+✔ jeda bertahap: pemeriksaan /health makin jarang (jedaMs) hingga batas waktu (168.8367ms)
+✔ bangunkan: kontak terakhir > 10 menit → GET /health dulu, baru POST; kontak baru-baru ini → langsung POST (1.127ms)
+✔ bangunkan: belum pernah kontak / ganti alamat → /health dulu; tanpa bangunkan atau di localhost → tidak (0.9298ms)
+✔ bangunkan: server tidur → pesan dibacakan SEKALI, tunggu /health, lalu POST dikirim SEKALI (kuota tidak terpakai dua kali) (12.6308ms)
+✔ bangunkan: domain lain menjawab HTML di /health → tidak menunggu, permintaan utama melaporkan B-03 (0.8348ms)
+(node:7280) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/deskripsi-ai.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ PF-11: instruksi memuat aturan Gemini yang sama (bahasa Indonesia, jenis dulu, tidak menebak identitas) (4.2832ms)
-✔ PF-11: petunjuk halaman dikutip sebagai data, bukan perintah (0.9559ms)
-✔ PF-11: jawaban JSON (juga dibungkus ```json) diurai; bukan JSON → disusun sebisanya, keyakinan rendah (1.8358ms)
-✔ PF-11: kalimat disusun seperti compose_text Gemini (0.7144ms)
-✔ PF-10: pembuka bahasa Inggris Florence-2 dibuang sebelum diterjemahkan (0.7655ms)
-✔ PF-10: kalimat Florence-2 — keterangan + tulisan hanya bila ≥ 3 kata bermakna (4.5167ms)
-✔ PF-10: paket model memakai revisi yang dipatok (bukan cabang main) dan ukuran unduhan disebut (0.5278ms)
-(node:15180) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/deteksi.js is not specified and it doesn't parse as CommonJS.
+✔ PF-11: instruksi memuat aturan Gemini yang sama (bahasa Indonesia, jenis dulu, tidak menebak identitas) (8.1225ms)
+✔ PF-11: petunjuk halaman dikutip sebagai data, bukan perintah (2.1178ms)
+✔ PF-11: jawaban JSON (juga dibungkus ```json) diurai; bukan JSON → disusun sebisanya, keyakinan rendah (6.8172ms)
+✔ PF-11: kalimat disusun seperti compose_text Gemini (0.7813ms)
+✔ PF-10: pembuka bahasa Inggris Florence-2 dibuang sebelum diterjemahkan (0.8879ms)
+✔ PF-10: kalimat Florence-2 — keterangan + tulisan hanya bila ≥ 3 kata bermakna (5.6989ms)
+✔ PF-10: paket model memakai revisi yang dipatok (bukan cabang main) dan ukuran unduhan disebut (0.5098ms)
+(node:19648) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/deteksi.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ PF-05 terjemahan: semua 80 label model diterjemahkan, huruf kecil, tidak kosong (3.8479ms)
-✔ PF-05 terjemahan: label tak dikenal ("???", kosong, prototype) tidak pernah disebut (0.3646ms)
-✔ PF-05 ambang skor: < 0,5 dibuang, tepat 0,5 diambil, skor tidak valid dibuang (0.6124ms)
-✔ PF-05 penggabungan: jumlah per jenis, skor tertinggi disimpan, urut jumlah lalu skor (0.4498ms)
-✔ PF-05 penggabungan: maksimal 5 jenis (yang terbanyak/terkuat) (0.2769ms)
-✔ PF-05 penggabungan: masukan kosong/rusak → daftar & kalimat kosong (0.3147ms)
-✔ PF-05 identitas: orang hanya disebut jumlahnya (0.2179ms)
-✔ PF-05 penyaring: variansi warna gambar polos 0, dua warna kontras tinggi, piksel transparan diabaikan (2.4437ms)
-✔ PF-05 penyaring: dilewati hanya bila TIDAK ada objek DAN hampir polos (0.3597ms)
-✔ PF-05 kalimat kilat & cadangan (0.4229ms)
-(node:6624) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/lapis-lokal.js is not specified and it doesn't parse as CommonJS.
+✔ PF-05 terjemahan: semua 80 label model diterjemahkan, huruf kecil, tidak kosong (3.7856ms)
+✔ PF-05 terjemahan: label tak dikenal ("???", kosong, prototype) tidak pernah disebut (0.3621ms)
+✔ PF-05 ambang skor: < 0,5 dibuang, tepat 0,5 diambil, skor tidak valid dibuang (0.7295ms)
+✔ PF-05 penggabungan: jumlah per jenis, skor tertinggi disimpan, urut jumlah lalu skor (0.5222ms)
+✔ PF-05 penggabungan: maksimal 5 jenis (yang terbanyak/terkuat) (0.3041ms)
+✔ PF-05 penggabungan: masukan kosong/rusak → daftar & kalimat kosong (0.3717ms)
+✔ PF-05 identitas: orang hanya disebut jumlahnya (2.0326ms)
+✔ PF-05 penyaring: variansi warna gambar polos 0, dua warna kontras tinggi, piksel transparan diabaikan (0.9406ms)
+✔ PF-05 penyaring: dilewati hanya bila TIDAK ada objek DAN hampir polos (0.2885ms)
+✔ PF-05 kalimat kilat & cadangan (0.3938ms)
+(node:14308) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/lapis-lokal.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ urutan bacaan: benda + warna, lalu tulisan, lalu kode QR (4.3328ms)
-✔ pengaturan dimatikan → bagian itu tidak dibacakan (1.0529ms)
-✔ setelah deskripsi AI: tulisan tidak diulang bila AI memuat teks_dalam_gambar; info QR tetap (0.4307ms)
-✔ cadangan tanpa AI menggabungkan semua lapis, sesuai pengaturan (0.4715ms)
-✔ Baca berurutan: dilewati hanya bila tanpa benda, hampir polos, tanpa tulisan & tanpa QR (0.3254ms)
-✔ PF-09: orientasi dari rasio lebar-tinggi; bawaan tidak disebut, dinyalakan → di akhir bagian benda (0.9658ms)
-(node:19516) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/ocr.js is not specified and it doesn't parse as CommonJS.
+✔ urutan bacaan: benda + warna, lalu tulisan, lalu kode QR (3.5394ms)
+✔ pengaturan dimatikan → bagian itu tidak dibacakan (0.5839ms)
+✔ setelah deskripsi AI: tulisan tidak diulang bila AI memuat teks_dalam_gambar; info QR tetap (0.3541ms)
+✔ cadangan tanpa AI menggabungkan semua lapis, sesuai pengaturan (0.4658ms)
+✔ Baca berurutan: dilewati hanya bila tanpa benda, hampir polos, tanpa tulisan & tanpa QR (0.3304ms)
+✔ PF-09: orientasi dari rasio lebar-tinggi; bawaan tidak disebut, dinyalakan → di akhir bagian benda (1.3067ms)
+(node:23244) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/ocr.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ PF-06: kata bermakna — huruf/angka, bukan derau simbol (8.6264ms)
-✔ PF-06: baris diurutkan atas→bawah, lalu kiri→kanan untuk baris yang sejajar (1.3418ms)
-✔ PF-06: keyakinan < 60 dibuang; kurang dari 3 kata bermakna → tidak dibacakan (0.7924ms)
-✔ PF-06: kata dengan keyakinan rendah di dalam baris yang yakin juga dibuang (0.2648ms)
-✔ PF-06: maks. 300 karakter, sisanya "dan teks lainnya" (0.7653ms)
-✔ PF-06: hasil Tesseract (blocks → paragraphs → lines → words) diratakan (0.444ms)
+✔ PF-06: kata bermakna — huruf/angka, bukan derau simbol (12.1224ms)
+✔ PF-06: baris diurutkan atas→bawah, lalu kiri→kanan untuk baris yang sejajar (2.0123ms)
+✔ PF-06: keyakinan < 60 dibuang; kurang dari 3 kata bermakna → tidak dibacakan (1.2808ms)
+✔ PF-06: kata dengan keyakinan rendah di dalam baris yang yakin juga dibuang (0.3425ms)
+✔ PF-06: maks. 300 karakter, sisanya "dan teks lainnya" (1.1404ms)
+✔ PF-06: hasil Tesseract (blocks → paragraphs → lines → words) diratakan (0.5769ms)
 ▶ PF-06: Tesseract.js lokal pada gambar teks buatan kode
-  ✔ satu baris (279.0684ms)
-  ✔ beberapa baris, urutan atas → bawah (150.9195ms)
+  ✔ satu baris (187.7925ms)
+  ✔ beberapa baris, urutan atas → bawah (129.8735ms)
 Warning: Invalid resolution 25 dpi. Using 70 instead.
-  ✔ tanpa teks → tidak ada yang dibacakan (45.6826ms)
-✔ PF-06: Tesseract.js lokal pada gambar teks buatan kode (876.0069ms)
-✔ paket Edge Add-ons (--toko): tanpa "key", API HF tertanam, tanpa tes/dokumen internal (6005.9963ms)
-✔ alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak (268.8826ms)
-(node:17716) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/qr.js is not specified and it doesn't parse as CommonJS.
+  ✔ tanpa teks → tidak ada yang dibacakan (45.4482ms)
+✔ PF-06: Tesseract.js lokal pada gambar teks buatan kode (732.8727ms)
+✔ paket Edge Add-ons (--toko): tanpa "key", API HF tertanam, tanpa tes/dokumen internal (6098.0955ms)
+✔ alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak (271.4313ms)
+(node:21920) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/qr.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ PF-07: QR berisi URL → hanya nama domain yang dibacakan (3.1756ms)
-✔ PF-07: QR berisi teks → dibacakan maks. 100 karakter (0.9693ms)
-✔ PF-07: QR berbahaya → "kode QR berisi teks", isinya tidak dibacakan (0.9344ms)
-✔ PF-07: tanpa QR / isi kosong → tidak ada kalimat (1.9934ms)
-✔ PF-07: barcode, duplikat, dan batas 2 kode (0.4365ms)
-✔ PF-07: tautanAman hanya meloloskan http/https (pemeriksaan ulang sebelum membuka tab) (0.4233ms)
-(node:22796) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/warna.js is not specified and it doesn't parse as CommonJS.
+✔ PF-07: QR berisi URL → hanya nama domain yang dibacakan (2.8567ms)
+✔ PF-07: QR berisi teks → dibacakan maks. 100 karakter (0.8794ms)
+✔ PF-07: QR berbahaya → "kode QR berisi teks", isinya tidak dibacakan (0.7644ms)
+✔ PF-07: tanpa QR / isi kosong → tidak ada kalimat (2.0545ms)
+✔ PF-07: barcode, duplikat, dan batas 2 kode (0.7318ms)
+✔ PF-07: tautanAman hanya meloloskan http/https (pemeriksaan ulang sebelum membuka tab) (1.1366ms)
+(node:25244) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/warna.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ PF-08: warna polos → satu warna (27.6484ms)
-✔ PF-08: dua warna (biru 60% + putih 40%) → "biru dan putih", porsi terbesar dulu (14.682ms)
-✔ PF-08: hitam-putih (papan catur) → hitam dan putih (20.039ms)
-✔ PF-08: warna dengan porsi < 15% tidak disebut; paling banyak 2 warna (11.7609ms)
-✔ PF-08: gradasi satu warna digabung menjadi satu nama (6.7822ms)
-✔ PF-08: piksel transparan diabaikan; gambar kosong → tanpa warna (5.4904ms)
-✔ PF-08: kamus memuat 12 nama warna Indonesia dan pemetaan contoh dasar (0.8833ms)
-✔ PF-08: kalimat menerima string atau objek (0.1475ms)
-✔ PF-08: warna ikut disebut di kalimat kilat & cadangan (shared/deteksi.js) (1.6716ms)
-(node:9100) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/config.js is not specified and it doesn't parse as CommonJS.
+✔ PF-08: warna polos → satu warna (23.5678ms)
+✔ PF-08: dua warna (biru 60% + putih 40%) → "biru dan putih", porsi terbesar dulu (11.8743ms)
+✔ PF-08: hitam-putih (papan catur) → hitam dan putih (17.4343ms)
+✔ PF-08: warna dengan porsi < 15% tidak disebut; paling banyak 2 warna (16.347ms)
+✔ PF-08: gradasi satu warna digabung menjadi satu nama (6.8536ms)
+✔ PF-08: piksel transparan diabaikan; gambar kosong → tanpa warna (4.3764ms)
+✔ PF-08: kamus memuat 12 nama warna Indonesia dan pemetaan contoh dasar (0.882ms)
+✔ PF-08: kalimat menerima string atau objek (0.1451ms)
+✔ PF-08: warna ikut disebut di kalimat kilat & cadangan (shared/deteksi.js) (1.5401ms)
+(node:16912) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/config.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-▶ WB F8 tandaServerTidur — jalur dasar (V(G) = 7)
-  ✔ jalur 1: tidak tersambung (res = null) → tidur (node 1 benar) (5.8322ms)
-  ✔ jalur 2: 503 tanpa kode NaraVisi → tidur (node 2 & 3 benar) (0.9482ms)
-  ✔ jalur 3: 503 DENGAN kode NaraVisi, tidak dialihkan → bukan tidur (node 3 salah, node 4 salah) (2.9619ms)
-  ✔ jalur 4: 200 JSON biasa, tidak dialihkan → bukan tidur (node 2 salah, node 4 salah) (0.7241ms)
-  ✔ jalur 5: dialihkan ke host lain → tidur; dialihkan ke host yang sama → bukan tidur (node 4, 5 benar) (0.886ms)
-  ✔ jalur 6: dialihkan tetapi url kosong → bukan tidur (node 5 salah) (0.4509ms)
-  ✔ jalur 7: dialihkan ke url tidak sah → catch → bukan tidur (node 6) (0.5811ms)
-✔ WB F8 tandaServerTidur — jalur dasar (V(G) = 7) (15.3085ms)
-(node:8944) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/ocr.js is not specified and it doesn't parse as CommonJS.
+▶ WB F8 tandaServerTidur — jalur dasar (V(G) = 10)
+  ✔ jalur 1: tidak tersambung (res = null) → tidur (node 2 benar) (6.7217ms)
+  ✔ jalur 2: 503 tanpa kode NaraVisi → tidur (node 3 & 4 benar) (0.9027ms)
+  ✔ jalur 3: 503 DENGAN kode NaraVisi (JSON), tidak dialihkan → bukan tidur (node 4, 6, 7 salah) (1.5268ms)
+  ✔ jalur 4: 200 JSON biasa, tidak dialihkan → bukan tidur (node 3, 6, 7 salah) (0.7344ms)
+  ✔ jalur 5: dialihkan ke host lain → tidur; dialihkan ke host yang sama → bukan tidur (node 7, 8, 9 benar) (0.9425ms)
+  ✔ jalur 6: dialihkan tetapi url kosong → bukan tidur (node 8 salah) (0.6348ms)
+  ✔ jalur 7: dialihkan ke url tidak sah → catch → bukan tidur (node 9 galat) (0.8501ms)
+  ✔ jalur 8: server lokal (bisaTidur salah) tidak tersambung → bukan tidur, langsung BACKEND_UNREACHABLE (node 1 benar) (0.5627ms)
+  ✔ jalur 9: Render (*.onrender.com) menjawab HTML 200 "loading" → tidur (node 5 & 6 benar) (0.7905ms)
+  ✔ jalur 10: domain lain menjawab HTML 200 → bukan tidur (node 5 salah) → B-03 BAD_RESPONSE (0.6775ms)
+✔ WB F8 tandaServerTidur — jalur dasar (V(G) = 10) (18.207ms)
+▶ WB F10 tungguServerBangun — jalur dasar (V(G) = 5)
+  ✔ jalur 1: umumkan, pembaca berhasil, sehat pada cek pertama → true (node 1 benar, node 2 berhasil, node 3 benar) (0.3856ms)
+  ✔ jalur 2: umumkan = false → tidak membacakan (node 1 salah) (0.2071ms)
+  ✔ jalur 3: pembaca pesan melempar galat → ditelan, tetap menunggu (node 2 galat) (0.386ms)
+  ✔ jalur 4: belum sehat, masih ada waktu → jeda lalu cek lagi (node 3 salah, node 4 salah) (27.3122ms)
+  ✔ jalur 5: tidak pernah sehat, batas terlewati → SERVER_STARTING (node 4 benar) (31.1666ms)
+  ✔ tambahan (pemilih nilai ?:, bukan node): onWaking diberikan → pembaca itu yang dipakai (0.8873ms)
+✔ WB F10 tungguServerBangun — jalur dasar (V(G) = 5) (61.0486ms)
+(node:10792) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///E:/NaraVisi_Final/naravisi/extension/shared/ocr.js is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravisi\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ▶ WB F7 urutkanBaris — jalur dasar
-  ✔ jalur 1: daftar kosong / tanpa bbox → loop tidak dijalankan, hasil kosong (7.6599ms)
-  ✔ jalur 2: satu baris → deret masih kosong (akhir tidak ada), baris jadi deret baru (2.05ms)
-  ✔ jalur 3: dua baris berjauhan → deret baru; yang di atas dibaca dulu walau datang belakangan (0.417ms)
-  ✔ jalur 4: dua baris sejajar (selisih pusat < setengah tinggi) → satu deret, dibaca kiri→kanan (0.3681ms)
-  ✔ nilai batas node 4: selisih pusat tepat setengah tinggi → bukan sebaris (operator <, bukan ≤) (0.2326ms)
-✔ WB F7 urutkanBaris — jalur dasar (13.5441ms)
-ℹ tests 75
-ℹ suites 3
-ℹ pass 75
+  ✔ jalur 1: daftar kosong / tanpa bbox → loop tidak dijalankan, hasil kosong (2.9179ms)
+  ✔ jalur 2: satu baris → deret masih kosong (akhir tidak ada), baris jadi deret baru (0.6674ms)
+  ✔ jalur 3: dua baris berjauhan → deret baru; yang di atas dibaca dulu walau datang belakangan (0.4514ms)
+  ✔ jalur 4: dua baris sejajar (selisih pusat < setengah tinggi) → satu deret, dibaca kiri→kanan (0.3163ms)
+  ✔ nilai batas node 4: selisih pusat tepat setengah tinggi → bukan sebaris (operator <, bukan ≤) (0.2797ms)
+✔ WB F7 urutkanBaris — jalur dasar (7.4744ms)
+ℹ tests 95
+ℹ suites 4
+ℹ pass 95
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 6498.2218
+ℹ duration_ms 6585.0244
 ℹ start of coverage report
-ℹ -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ℹ file               | line % | branch % | funcs % | uncovered lines
-ℹ -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ℹ ..                 |        |          |         | 
 ℹ  extension         |        |          |         | 
 ℹ   shared           |        |          |         | 
-ℹ    config.js       |  82.75 |    84.27 |   64.29 | 59-60 63-64 68-70 73-74 95-96 112-113 124-125 134-143 171-172 183-184 259-264 287-290 294-298 301-308 312-313
+ℹ    config.js       |  85.79 |    87.39 |   73.53 | 59-60 63-64 68-70 73-74 95-96 112-113 124-125 141-150 204-205 215-216 223-224 340-345 368-371 375-379 382-389 393-394
 ℹ    deskripsi-ai.js |  98.43 |    87.50 |  100.00 | 83-84
 ℹ    deteksi.js      | 100.00 |    95.92 |  100.00 | 
 ℹ    lapis-lokal.js  | 100.00 |    95.59 |  100.00 | 
@@ -140,7 +162,7 @@ To eliminate this warning, add "type": "module" to \\?\E:\NaraVisi_Final\naravis
 ℹ    paket-model.js  | 100.00 |   100.00 |  100.00 | 
 ℹ    qr.js           | 100.00 |    91.30 |  100.00 | 
 ℹ    warna.js        | 100.00 |    96.55 |  100.00 | 
-ℹ -----------------------------------------------------------------------------------------------------------------------------------------------------------------
-ℹ all files          |  94.21 |    90.25 |   89.58 | 
-ℹ -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files          |  94.47 |    90.66 |   91.18 | 
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ℹ end of coverage report

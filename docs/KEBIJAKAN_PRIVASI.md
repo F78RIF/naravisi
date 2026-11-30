@@ -47,7 +47,7 @@ dimatikan di **Pengaturan → Otomatis** ("Deskripsi kilat tanpa AI", "Sebutkan 
   Penyedia dicoba berurutan: bila penyedia pertama gagal (mis. kuota habis), gambar yang sama dikirim ke penyedia
   berikutnya. BLIP berjalan di server NaraVisi sendiri.
 * **Midtrans** (hanya untuk pembayaran Premium, mode Sandbox/simulasi).
-* **Penyedia hosting**: server NaraVisi berjalan di **Hugging Face Spaces** (atau **Render** sebagai cadangan, atau laptop
+* **Penyedia hosting**: server NaraVisi berjalan di **Render** (atau Hugging Face Spaces sebagai opsi, atau laptop
   pengelola lewat **ngrok** saat demo). Akun, riwayat teks, dan transaksi disimpan di basis data MySQL online
   (**TiDB Cloud**) dengan koneksi terenkripsi TLS. File gambar tidak disimpan di mana pun.
 * Fitur lokal pada bagian 1 **tidak** melibatkan pihak ketiga mana pun.

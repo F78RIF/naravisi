@@ -471,12 +471,16 @@ fail2ban, swap, cron DuckDNS & cadangan MySQL harian (`deploy/scripts/`). Extens
 publik di GitHub Pages (`site/`, `docs/GITHUB_PAGES.md`). Langkah demi langkah + peringatan "Always Free":
 **`deploy/README.md`** (Oracle meminta verifikasi kartu kredit saat mendaftar).
 
-### 9. Server online tanpa kartu kredit (Hugging Face Spaces / Render + TiDB Cloud)
+### 9. Server online tanpa kartu kredit (Render + TiDB Cloud)
 
-Satu image Docker (`deploy/huggingface/Dockerfile`): backend di port 7860 + ai-service di 127.0.0.1, pengawas proses
-`start.sh`, data di MySQL online **TiDB Cloud Starter** lewat TLS (`DB_SSL=true`; tabel & Admin dibuat otomatis saat
-start). Rahasia di *Secrets* layanan, bukan berkas. Bila server gratis sedang tidur, extension membacakan "Server
-sedang dinyalakan, tunggu sebentar" dan mencoba ulang (maks. ±60 dtk). Cadangan demo dari laptop:
+Jalur utama: **Render Free** lewat Blueprint `render.yaml`. Satu image Docker (`deploy/huggingface/Dockerfile`) berisi
+backend di `PORT` Render + ai-service di 127.0.0.1, dengan pengawas proses `start.sh`. Image dihemat memorinya untuk
+512 MB (BLIP mati, uvicorn 1 worker, heap Node dibatasi; ukur lokal idle 154 MB, puncak 167 MB). Data disimpan di MySQL
+online **TiDB Cloud Starter** lewat TLS (`DB_SSL=true`); tabel & Admin dibuat otomatis saat start. Rahasia diisi di
+Environment Render (`sync: false`), bukan di berkas. Hugging Face Spaces Docker kini butuh PRO, jadi hanya menjadi
+opsi. Bila server gratis sedang tidur (atau Render mengirim halaman HTML "loading"), extension membacakan "Server
+sedang dinyalakan, tunggu sebentar", memeriksa `/health` dengan jeda bertahap, lalu mencoba ulang (maks. ±90 dtk).
+Sebelum mengirim gambar setelah > 10 menit tidak dipakai, extension membangunkan server lewat `/health` lebih dulu. Cadangan demo dari laptop:
 `scripts\start-online-ngrok.ps1` (domain ngrok tetap). Extension: Microsoft Edge Add-ons (`docs/EDGE_ADDONS.md`) dan ZIP
 GitHub Releases. Langkah demi langkah: **`docs/DEPLOY_GRATIS.md`**; daftar centang: `docs/CHECKLIST_DEPLOY.md`; bukti
 dipakai pengguna: `docs/testing/UJI_PENGGUNA.md` + kartu *Ringkasan pemakaian* di Dashboard Admin.
@@ -495,11 +499,11 @@ Detail keputusan: `docs/KEPUTUSAN.md`.
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1   # ketiga bagian sekaligus + ringkasan
-cd backend && npm test                         # 192 tes unit + integrasi API + nilai batas + jalur white box (SQLite di memori)
-cd ai-service && python -m pytest              # (butuh requirements-dev.txt) 121 tes (Gemini & rantai dengan klien palsu, metrik & dataset evaluasi; tanpa internet)
+cd backend && npm test                         # 242 tes unit + integrasi API + nilai batas + jalur white box + deploy/Render (SQLite di memori)
+cd ai-service && python -m pytest              # (butuh requirements-dev.txt) 124 tes + 22 subtes (Gemini & rantai dengan klien palsu, metrik & dataset evaluasi; tanpa internet)
 npm install && npm run vendor                  # sekali: dependensi e2e + salin pustaka ke extension/vendor
-cd e2e && npm test                             # 131 skenario + audit axe-core (pretest menjalankan npm run vendor)
-cd e2e && npm run test:unit                    # 52 tes unit logika extension (lapis lokal, OCR, QR, warna, white box)
+cd e2e && npm test                             # 137 skenario + audit axe-core (pretest menjalankan npm run vendor)
+cd e2e && npm run test:unit                    # 95 tes unit logika extension (lapis lokal, OCR, QR, warna, alamat API & server tidur, white box)
 cd e2e && npm run demo                         # rekam video demo → e2e/demo/naravisi-demo.mp4
 cd backend && node --no-warnings scripts/bench.js   # ukur p50/p95 waktu respons (RNF-05)
 cd backend && npm run cek:penanda                   # setiap RF punya penanda [RF-xx] di kode & tes (docs/PETA_KODE.md)

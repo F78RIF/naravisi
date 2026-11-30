@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6` |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6) |
+| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render (jalur utama) pada commit `f962bcb` |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -253,12 +253,12 @@ Fitur ini tidak ada di SRS v1.1; dicatat di `docs/PERUBAHAN_SRS_SDD.md`.
 
 ## 5. Kasus uji perbaikan bug & deploy (30 November 2026)
 
-Ditambahkan setelah perbaikan bug B-01..B-03 dan persiapan deploy online (Hugging Face Spaces / Render + MySQL online,
-cadangan ngrok). Setiap bug punya tes yang **gagal di kode lama** dan lulus setelah perbaikan (B-01 dibuktikan dengan
+Ditambahkan setelah perbaikan bug B-01..B-03 dan persiapan deploy online (Render sebagai jalur utama — Hugging Face
+Spaces Docker kini butuh PRO — + MySQL online TiDB, cadangan ngrok). Setiap bug punya tes yang **gagal di kode lama** dan lulus setelah perbaikan (B-01 dibuktikan dengan
 menjalankan tes yang sama terhadap `config.js` versi lama: 0/2 lulus → 2/2 lulus).
 
 Kode bukti tambahan: **B:config** `backend/test/config.test.js`, **B:deploy** `deploy.test.js`, **B:ngrok**
-`ngrok.test.js`, **B:adminStats** `adminStats.test.js`, **B:penguji** `penguji.test.js`, **U:api**
+`ngrok.test.js`, **B:adminStats** `adminStats.test.js`, **B:penguji** `penguji.test.js`, **B:render** `render.test.js`, **U:api**
 `e2e/unit/api-config.test.mjs`, **U:paket** `e2e/unit/paket-extension.test.mjs`. **A** = dijalankan agen secara manual
 di laptop (bukan tes otomatis; dicatat apa adanya).
 
@@ -270,14 +270,14 @@ di laptop (bukan tes otomatis; dicatat apa adanya).
 | BB-BUG-02 | B-02 | Alamat server tanpa `/api/v1` di Pengaturan | `https://nama-anda.hf.space`, `http://127.0.0.1:<port>`; tidak sah: `localhost:3000`, `https://a.id/api?x=1`, `https://u:p@a.id` | ketik lalu Simpan alamat | dilengkapi `…/api/v1`, server "terhubung"; yang tidak sah ditolak | Sesuai. U:api "B-02: alamat server tanpa jalur dilengkapi /api/v1…", "B-02: kosong → alamat bawaan…"; E "alamat API & status server ada di Pengaturan" | Lulus |
 | BB-BUG-03 | B-03 | Server menjawab 200 berupa HTML (bukan NaraVisi) | halaman HTML 200 | `apiFetch('/me')` | `BAD_RESPONSE` "…menjawab, tetapi bukan server NaraVisi. Periksa alamat API di Pengaturan"; JSON normal tetap dikembalikan | Sesuai. U:api "B-03: jawaban 200 berupa HTML…", "B-03: jawaban JSON normal tetap dikembalikan apa adanya" | Lulus |
 
-### 5.2 Server online (Hugging Face Spaces / Render) & basis data online
+### 5.2 Server online (Render / Hugging Face Spaces) & basis data online
 
 | ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|---|---|
-| BB-DEP-01 | RNF-12 | Server tidur: tidak tersambung | permintaan pertama gagal; `/health` 503 dua kali lalu ok | Enter pada gambar | "Server sedang dinyalakan, tunggu sebentar" dibacakan **sekali**, `/health` diperiksa, permintaan diulang **sekali**, deskripsi berhasil, 1 riwayat | Sesuai. U:api "server tidur: tidak tersambung → …"; E "Space tidur → "Server sedang dinyalakan, tunggu sebentar" dibacakan, dicoba ulang otomatis, deskripsi berhasil" | Lulus |
+| BB-DEP-01 | RNF-12 | Server tidur: tidak tersambung | permintaan pertama gagal; `/health` 503 dua kali lalu ok | Enter pada gambar | "Server sedang dinyalakan, tunggu sebentar" dibacakan **sekali**, `/health` diperiksa, permintaan diulang **sekali**, deskripsi berhasil, 1 riwayat | Sesuai. U:api "server tidur: tidak tersambung → …"; E "Render tidur (503) & lama tidak dipakai → /health dulu, "Server sedang dinyalakan" dibacakan sekali, deskripsi berhasil" | Lulus |
 | BB-DEP-02 | RNF-12 | Proxy menjawab 502/503/504 HTML | 502, 503, 504 tanpa kode NaraVisi | POST `/descriptions` | menunggu lalu diulang dengan body yang sama | Sesuai. U:api "server tidur: 503/502/504 HTML dari proxy → menunggu; POST diulang dengan body yang sama" | Lulus |
 | BB-DEP-03 | RNF-06 | 503 dari NaraVisi sendiri **bukan** server tidur (EP) | `503 AI_UNAVAILABLE` (JSON) | POST `/descriptions` | langsung dilaporkan, tanpa menunggu & tanpa pesan menyala | Sesuai. U:api "503 dengan kode galat NaraVisi (mis. AI_UNAVAILABLE) BUKAN server tidur…" | Lulus |
-| BB-DEP-04 | RNF-12 | Server tidak bangun dalam batas waktu (BVA batas tunggu) | selalu 503; batas diperkecil (uji) | Enter | `SERVER_STARTING` "…belum menyala setelah N detik. Coba lagi…", bisa dicoba lagi; panel memberi deskripsi sederhana lokal | Sesuai. U:api "server tidak bangun dalam batas waktu → SERVER_STARTING…"; E "Space tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan" | Lulus |
+| BB-DEP-04 | RNF-12 | Server tidak bangun dalam batas waktu (BVA batas tunggu) | selalu 503; batas diperkecil (uji) | Enter | `SERVER_STARTING` "…belum menyala setelah N detik. Coba lagi…", bisa dicoba lagi; panel memberi deskripsi sederhana lokal | Sesuai. U:api "server tidak bangun dalam batas waktu → SERVER_STARTING…"; E "Render tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan" | Lulus |
 | BB-DEP-05 | RNF-12 | Permintaan dialihkan ke host lain (halaman Space) | redirect ke huggingface.co | `apiFetch('/me')` | dianggap tidur, tunggu, ulang | Sesuai. U:api "server tidur lalu dialihkan ke host lain…" | Lulus |
 | BB-DEP-06 | RNF-12 | Server lokal mati tidak ditunggu (EP) | `localhost:3000`, `127.0.0.1:9` | `apiFetch` / Enter | langsung "Tidak dapat terhubung…", tanpa pesan menyala | Sesuai. U:api "server lokal (localhost) tidak menjawab → langsung…"; E "server mati → pesan koneksi dibacakan" | Lulus |
 | BB-DEP-07 | PF-02 | Baca berurutan tidak menyela pembaca layar | `onWaking: null` | permintaan otomatis | menunggu tanpa membacakan | Sesuai. U:api "onWaking: null → menunggu tanpa membacakan…" | Lulus |
@@ -311,19 +311,44 @@ di laptop (bukan tes otomatis; dicatat apa adanya).
 | BB-PKT-02 | Rilis | Masukan paket tidak sah | `--api http://…`; `--toko --key` | `paket_extension.py` | keduanya ditolak dengan pesan jelas | Sesuai. U:paket "alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak" | Lulus |
 | BB-PKT-03 | Rilis | Akun penguji reviewer | email huruf besar, sandi 25 karakter; ulang; sandi 6 karakter | `npm run db:penguji` | dibuat sebagai pengguna biasa, sandi tidak tercetak, idempoten; sandi < 12 ditolak | Sesuai. B:penguji "membuat pengguna biasa…", "email tidak valid / sandi < 12 karakter…", "seedTester langsung: idempoten" | Lulus |
 
+### 5.5 Render sebagai jalur utama: server yang sedang bangun
+
+Render Free menidurkan layanan setelah 15 menit tanpa trafik, lalu bangun dalam ±1 menit. Selama itu Render dapat
+menjawab dengan halaman HTML "loading" (bukan JSON). Kasus di bawah menguji perbaikan interaksi dengan B-03: untuk
+`*.onrender.com` / `*.hf.space`, jawaban itu berarti "server sedang dinyalakan", sedangkan untuk domain lain tetap B-03.
+Pada e2e, nama `naravisi-uji.onrender.com` dipetakan ke proxy lokal lewat `--host-resolver-rules`.
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-RND-01 | RNF-12 | Render mengirim HTML loading (200) → coba ulang → sukses | POST pertama & `/health` pertama = HTML 200 "Service waking up", lalu JSON | Enter pada gambar | "Server sedang dinyalakan, tunggu sebentar" dibacakan **sekali**; `/health` diperiksa; POST diulang; deskripsi berhasil; 1 riwayat (kuota sekali) | Sesuai. U:api "Render: HTML loading (200) → … coba ulang → sukses"; E "Render mengirim halaman HTML "loading" (200) → dianggap sedang dinyalakan, dicoba ulang, deskripsi berhasil" | Lulus |
+| BB-RND-02 | RNF-12 | Render 503, atau HTML 404 saat bangun | 503 HTML; 404 HTML | POST `/descriptions` | menunggu, diulang sekali, sukses | Sesuai. U:api "Render: 503 → coba ulang → sukses; HTML 404 dari Render juga dianggap sedang dinyalakan" | Lulus |
+| BB-RND-03 | RNF-12 | `/health` sudah sehat tetapi permintaan masih HTML | 2× HTML lalu JSON | `apiFetch('/me')` | diulang lagi dengan jeda, tanpa pesan kedua, sukses pada percobaan ke-3 | Sesuai. U:api "Render: /health sudah sehat tetapi permintaan masih HTML → diulang lagi…" | Lulus |
+| BB-RND-04 | RNF-06 | Habis waktu (BVA batas ±90 dtk; uji memakai batas diperkecil) | selalu HTML loading | Enter | `SERVER_STARTING` "…(naravisi.onrender.com) belum menyala setelah N detik… periksa alamat API di Pengaturan", bisa dicoba lagi, tidak menunggu selamanya | Sesuai. U:api "Render: habis waktu → SERVER_STARTING berpesan jelas…"; E "Render tidak bangun dalam batas waktu → pesan "belum menyala" dibacakan" | Lulus |
+| BB-RND-05 | RNF-06 | Domain lain + HTML → pesan B-03 tetap (EP) | `https://contoh.id`, `bukan-naravisi.naravisi.test` menjawab HTML 200 | `apiFetch` / Enter | `BAD_RESPONSE` "…menjawab, tetapi bukan server NaraVisi", tanpa "sedang dinyalakan", tanpa mengulang POST | Sesuai. U:api "B-03 tetap untuk domain lain…"; E "domain lain menjawab HTML (bukan Render/HF) → pesan B-03…" | Lulus |
+| BB-RND-06 | RNF-12 | Pengenalan domain yang bisa tidur (EP) | `naravisi.onrender.com`, `NAMA.ONRENDER.COM:443`, `*.hf.space`; bukan: `onrender.com.jahat.example`, `bukanonrender.com`, `contoh.id` | `isServerTidurHost` | hanya tiga yang pertama dikenali | Sesuai. U:api "Render: domain *.onrender.com & *.hf.space dikenali…" | Lulus |
+| BB-RND-07 | RNF-12 | Jeda bertahap pemeriksaan `/health` | `jedaMs` 10, 30, 60 (uji) | `tungguServerBangun` | jarak antar-pemeriksaan makin panjang (≥ 10, 30, 60 ms) | Sesuai. U:api "jeda bertahap: pemeriksaan /health makin jarang…" | Lulus |
+| BB-RND-08 | RF-09 | Membangunkan sebelum endpoint berat (BVA 10 menit) | kontak terakhir 11 menit lalu; kontak baru saja | POST `/descriptions` (`bangunkan`) | > 10 menit: `GET /health` dulu lalu POST; baru saja: langsung POST, tanpa pesan | Sesuai. U:api "bangunkan: kontak terakhir > 10 menit → GET /health dulu…"; E "Render tidur (503) & lama tidak dipakai → /health dulu…" (permintaan pertama di proxy = `GET /api/v1/health`) | Lulus |
+| BB-RND-09 | RF-09 | Membangunkan: belum pernah kontak / ganti alamat / localhost (EP) | kontak milik alamat lain; tanpa `bangunkan`; `localhost:3000` | `apiFetch` | alamat baru → `/health` dulu; tanpa `bangunkan` atau localhost → langsung | Sesuai. U:api "bangunkan: belum pernah kontak / ganti alamat → /health dulu; tanpa bangunkan atau di localhost → tidak" | Lulus |
+| BB-RND-10 | RF-09 | Membangunkan saat server tidur: kuota tidak terpakai dua kali | `/health` HTML 2× lalu ok | POST `/descriptions` (`bangunkan`) | pesan sekali; POST dikirim **sekali** setelah bangun | Sesuai. U:api "bangunkan: server tidur → pesan dibacakan SEKALI…"; E "Render tidur (503)…" (1 POST di proxy, 1 riwayat) | Lulus |
+| BB-RND-11 | RNF-06 | Membangunkan pada domain lain yang menjawab HTML | `https://contoh.id`, `/health` HTML | POST `/descriptions` (`bangunkan`) | tidak menunggu; permintaan utama → B-03 | Sesuai. U:api "bangunkan: domain lain menjawab HTML di /health → tidak menunggu…" | Lulus |
+| BB-RND-12 | Deploy | Blueprint `render.yaml` | `render.yaml` | baca & periksa | 1 web service Docker, plan free, Dockerfile `deploy/huggingface/Dockerfile`, konteks `.`, health `/api/v1/health`; `NODE_ENV=production`, `ENABLE_BLIP_FALLBACK=false`, `MIDTRANS_IS_PRODUCTION=false`; 12 variabel lain `sync: false` tanpa nilai; tanpa `PORT` | Sesuai. B:render "satu web service Docker gratis…", "nilai tetap…", "variabel lain semuanya sync: false…"; YAML juga diurai PyYAML tanpa galat (A) | Lulus |
+| BB-RND-13 | Deploy | PORT dari Render & konfigurasi production sah | env `render.yaml` + ENV image + `PORT=10000` + `PUBLIC_URL` dari `RENDER_EXTERNAL_URL` | `loadConfig` | port 10000, MySQL port 4000 dengan TLS, PUBLIC_URL `https://naravisi.onrender.com` | Sesuai. B:render "env render.yaml + ENV image + PORT & alamat dari Render → konfigurasi production sah…" | Lulus |
+| BB-RND-14 | RNF (512 MB) | Pengaturan hemat memori image | Dockerfile, start.sh | baca & periksa | `NODE_OPTIONS --max-old-space-size ≤ 256`, `MALLOC_ARENA_MAX=2`, BLIP mati bawaan, uvicorn `--workers 1` di 127.0.0.1 | Sesuai. B:render "image: NODE_OPTIONS membatasi heap V8…", "start.sh: uvicorn satu worker…" | Lulus |
+| BB-RND-15 | RNF (512 MB) | RAM < 450 MB saat idle & selama 1 deskripsi Gemini | BLIP mati; gambar `img-0001.jpg` | `node scripts/ukur-ram-server.mjs --lokal` | idle & puncak < 450 MB | A (30 Nov 2026, proses Windows dengan pengaturan image): idle **154 MB**, puncak deskripsi **167 MB**, HTTP 201 Gemini (`LAMPIRAN/pemeriksaan-render/ukur-ram-lokal.txt`). **`docker stats` di kontainer Linux [BELUM DIUJI]** (Docker tidak terpasang) | Lulus (lokal) |
+
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
-Dijalankan **setelah** server online aktif (`docs/DEPLOY_GRATIS.md`). Kolom Hasil Aktual & Status sengaja
+Dijalankan **setelah** server Render aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.onrender.com`). Kolom Hasil Aktual & Status sengaja
 **[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`.
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|
 | DP-01 | Health server online | buka `https://<server>/api/v1/health` di browser | `"status":"ok"` dan `"ai":{"ok":true,…}` | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-02 | Beranda server | buka `https://<server>/` | halaman "Server NaraVisi berjalan" | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-03 | Server tidur → pesan & coba ulang | biarkan server tidur (Space: Settings → Pause lalu buka lagi; Render: tunggu > 15 menit), lalu Alt+Shift+K → Enter | "Server sedang dinyalakan, tunggu sebentar" terdengar, lalu deskripsi muncul ≤ ±60 dtk | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-03 | Server tidur → pesan & coba ulang | jangan memakai server > 20 menit (Render tidur setelah 15 menit; Events menulis *Service suspended due to inactivity*/sleep), lalu Alt+Shift+K → Enter | "Server sedang dinyalakan, tunggu sebentar" terdengar sekali, lalu deskripsi muncul ≤ ±90 dtk; catat lama tunggu | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-06 | Data tetap setelah server dinyalakan ulang | Space: Settings → Restart (atau Factory rebuild) | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-06 | Data tetap setelah server dinyalakan ulang | Render → layanan → **Manual Deploy → Deploy latest commit** (atau *Restart service*) | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-08 | Dashboard Admin & ringkasan | `https://<server>/admin/` → masuk Admin | kartu Ringkasan pemakaian sesuai jumlah pengguna/deskripsi uji | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | [BELUM DIUJI] | [BELUM DIUJI] |
@@ -331,6 +356,8 @@ Dijalankan **setelah** server online aktif (`docs/DEPLOY_GRATIS.md`). Kolom Hasi
 | DP-11 | Dari HP dengan data seluler | matikan Wi-Fi HP, buka DP-01 | `"status":"ok"` | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-12 | Cadangan ngrok end-to-end | `scripts\start-online-ngrok.ps1 -Domain <domain>`, extension rilis ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-14 | RAM di Render | Render → layanan → **Metrics → Memory** saat idle dan setelah 3 deskripsi | keduanya < 450 MB; tidak ada event *Ran out of memory* | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat *Usage* jam instans | deskripsi tanpa "Server sedang dinyalakan"; jam instans bertambah sesuai perkiraan (DEPLOY_GRATIS bagian 4) | [BELUM DIUJI] | [BELUM DIUJI] |
 
 ## 7. Ringkasan
 
@@ -340,16 +367,17 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5) | 29 | 29 | 0 | 0 | 0 |
-| **Total** | **179** | **169** | **0** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render) | 44 | 44 | 0 | 0 | 0 |
+| **Total** | **194** | **184** | **0** | **9** | **1** |
 
-| Uji di lingkungan deploy (bagian 6) | 13 kasus | – | – | 13 [BELUM DIUJI] | – |
+| Uji di lingkungan deploy (bagian 6) | 15 kasus | – | – | 15 [BELUM DIUJI] | – |
 
-- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026 maupun jalan ulang 30 November 2026
-  (backend 226/226, ai-service 124/124 + 22 subtes, unit extension 68/68, e2e 135/135).
+- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026 maupun jalan ulang 30 November 2026 setelah
+  perubahan Render (backend 242/242, ai-service 124/124 + 22 subtes, unit extension 95/95, e2e 137/137).
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.
-- 2 kasus bagian 5 (BB-DEP-16, BB-NG-03) dibuktikan dengan uji asap agen di laptop, bukan tes otomatis; bagian yang
-  butuh kontainer Linux / ngrok sungguhan ditandai [BELUM DIUJI] di kolom Hasil Aktual.
+- 3 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
+  otomatis; bagian yang butuh kontainer Linux (`docker build`/`docker stats`) / ngrok sungguhan ditandai [BELUM DIUJI]
+  di kolom Hasil Aktual.
 - 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).
   Setelah dijalankan, isi kolom Hasil Aktual dan ubah Status menjadi Lulus/Gagal, lalu perbarui tabel ini.
 - 1 kasus (PF-12 perintah suara) tidak dapat diuji karena fiturnya belum dibuat.

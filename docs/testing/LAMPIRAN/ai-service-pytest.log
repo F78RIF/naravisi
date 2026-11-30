@@ -142,4 +142,4 @@ tests/test_whitebox.py::TestCaptionRouterBasisPath::test_jalur_8_cadangan_belum_
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-============= 124 passed, 1 warning, 22 subtests passed in 5.70s ==============
+============= 124 passed, 1 warning, 22 subtests passed in 4.79s ==============

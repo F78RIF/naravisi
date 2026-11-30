@@ -30,7 +30,7 @@ Selesai. Alamat server sudah terisi di dalam paket.
 6. Tab **Selamat datang NaraVisi** terbuka dan sambutan dibacakan. Tekan **Tab** untuk **Daftar** atau **Masuk**.
 
 Pertama kali dipakai setelah lama tidak ada yang memakai, server gratis bisa "tidur". NaraVisi akan mengatakan
-**"Server sedang dinyalakan, tunggu sebentar"** lalu mencoba lagi sendiri (paling lama sekitar 1 menit).
+**"Server sedang dinyalakan, tunggu sebentar"** lalu mencoba lagi sendiri (paling lama sekitar 1,5 menit).
 
 ## Bagian B — Memakai
 
@@ -52,7 +52,7 @@ uji Midtrans Sandbox**, jadi tidak ada uang sungguhan yang ditagih.
 | Masalah | Yang dilakukan |
 |---|---|
 | Alt+Shift+K tidak bereaksi | Buka `chrome://extensions/shortcuts`, cari NaraVisi, atur ulang pintasan "Pindai gambar pada halaman ini". Pintasan bisa bentrok dengan extension lain. |
-| "Server sedang dinyalakan, tunggu sebentar" | Normal di server gratis yang sedang tidur. Tunggu; NaraVisi mencoba lagi otomatis. Bila setelah ±1 menit muncul "belum menyala", tekan Enter lagi. |
+| "Server sedang dinyalakan, tunggu sebentar" | Normal di server gratis yang sedang tidur. Tunggu; NaraVisi mencoba lagi otomatis. Bila setelah ±1,5 menit muncul "belum menyala", tekan Enter lagi. |
 | "Tidak dapat terhubung ke server NaraVisi" | Periksa internet. Bila tetap, server sedang mati; NaraVisi masih membacakan "Deskripsi sederhana (tanpa AI)" dari perangkat Anda. |
 | Browser menampilkan pemberitahuan "Disable developer mode extensions" | Normal untuk extension yang dipasang dari ZIP (Bagian A2). Pilih **Cancel / Keep** agar NaraVisi tetap aktif. |
 | Folder hasil ekstrak terhapus | Ulangi Bagian A. Akun dan riwayat Anda tetap aman di server. |
@@ -80,7 +80,7 @@ Karena setiap rilis memakai kunci yang sama, ID extension tidak berubah, sehingg
 ## Untuk pengelola: membuat ZIP rilis
 
 Dijalankan di laptop pengelola (bukan di server). Kunci extension membuat **ID extension tetap**; ID inilah yang diisi
-di `ALLOWED_ORIGINS` server (Secrets Space Hugging Face). ID dari Edge Add-ons **berbeda** dan ditambahkan juga, dipisah koma.
+di `ALLOWED_ORIGINS` server (Render → layanan `naravisi` → **Environment**). ID dari Edge Add-ons **berbeda** dan ditambahkan juga, dipisah koma.
 
 ```powershell
 # 1) SEKALI SAJA: buat kunci di LUAR folder repo (skrip menolak lokasi di dalam repo dan menolak menimpa kunci lama)
@@ -88,10 +88,10 @@ npm run extension:kunci -- "E:\kunci-naravisi\naravisi-extension.pem"
 
 # 2) Setiap rilis: pustaka + ZIP untuk server production
 npm install
-npm run build:extension -- --api https://NAMA-AKUN-NAMA-SPACE.hf.space --key "E:\kunci-naravisi\naravisi-extension.pem"
+npm run build:extension -- --api https://NAMA.onrender.com --key "E:\kunci-naravisi\naravisi-extension.pem"
 
 # Paket Microsoft Edge Add-ons (tanpa kunci; Edge memberi ID sendiri) — lihat docs/EDGE_ADDONS.md
-npm run build:extension -- --api https://NAMA-AKUN-NAMA-SPACE.hf.space --toko
+npm run build:extension -- --api https://NAMA.onrender.com --toko
 
 # Cadangan demo lewat ngrok (scripts/start-online-ngrok.ps1)
 npm run build:extension -- --api https://nama-anda.ngrok-free.app --key "E:\kunci-naravisi\naravisi-extension.pem"

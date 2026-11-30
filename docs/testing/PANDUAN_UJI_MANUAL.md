@@ -3,7 +3,7 @@
 Panduan ini untuk semua kasus bertanda **[UJI MANUAL]** di `docs/testing/BLACKBOX_NaraVisi.md`. Kasus-kasus itu
 tidak bisa dibuktikan oleh tes otomatis karena membutuhkan perangkat sungguhan: suara speaker, pembaca layar NVDA,
 Google Chrome biasa, akun **Midtrans SANDBOX**, dan model AI asli. Bagian 8 berisi uji di lingkungan deploy (server
-online Hugging Face/Render, database TiDB Cloud, cadangan ngrok) untuk kasus DP-01..DP-13.
+online Render, database TiDB Cloud, cadangan ngrok) untuk kasus DP-01..DP-15.
 
 Setelah setiap kasus selesai:
 1. Isi kolom **Hasil Aktual** di `BLACKBOX_NaraVisi.md` dengan apa yang benar-benar terlihat/terdengar.
@@ -143,30 +143,32 @@ Hasil Aktual dan beri Status **Gagal (lingkungan)** dengan alasan.
 | 1 | Pengaturan NaraVisi → status AI di perangkat | "tersedia" | | `BB-PF11-02_1_status.png` |
 | 2 | Matikan backend, Alt+Shift+K → Enter | deskripsi dari AI bawaan Chrome dibacakan | | `BB-PF11-02_2_panel.png` |
 
-## 8. DP-01..DP-13 — Uji di lingkungan deploy (30 November 2026)
+## 8. DP-01..DP-15 — Uji di lingkungan deploy (30 November 2026)
 
 Untuk tabel bagian 6 di `BLACKBOX_NaraVisi.md`. Jalankan setelah server online aktif (`docs/DEPLOY_GRATIS.md`). Ganti
-`<server>` dengan alamat Anda (mis. `nama-akun-naravisi.hf.space` atau `naravisi.onrender.com`). Simpan screenshot di
+`<server>` dengan alamat Render Anda (mis. `naravisi.onrender.com`). Simpan screenshot di
 `docs/testing/LAMPIRAN/manual/deploy/`. Isi Hasil Aktual dengan yang benar-benar terlihat; bila gagal tulis pesannya.
 
 | ID | Langkah | Yang harus terlihat / terdengar | Screenshot |
 |---|---|---|---|
 | DP-01 | Browser → `https://<server>/api/v1/health` | JSON `"status":"ok"`, `"ai":{"ok":true,…}` | `DP-01_health.png` |
 | DP-02 | `https://<server>/` | "Server NaraVisi berjalan" + tautan status & Admin | `DP-02_beranda.png` |
-| DP-03 | Hugging Face: Space → Settings → **Pause** lalu **Restart**/buka lagi (Render: biarkan ±20 menit tanpa dipakai). Segera Alt+Shift+K → panah bawah → Enter | suara "Server sedang dinyalakan, tunggu sebentar", lalu deskripsi ≤ ±60 dtk; catat lama tunggunya | `DP-03_panel.png` + rekaman `DP-03.mp4` |
+| DP-03 | Pastikan ping (DP-15) mati. Jangan memakai server ±20 menit (Render tidur setelah 15 menit; cek tab **Events**). Lalu Alt+Shift+K → panah bawah → Enter | suara "Server sedang dinyalakan, tunggu sebentar" **sekali**, lalu deskripsi ≤ ±90 dtk; catat lama tunggunya | `DP-03_panel.png` + rekaman `DP-03.mp4` |
 | DP-04 | Pasang extension rilis (Edge Add-ons/ZIP), daftar akun baru, keluar, masuk. TiDB Cloud → SQL Editor: `SELECT user_id, peran, tanggal_registrasi FROM users ORDER BY user_id DESC LIMIT 3;` | akun baru ada (jangan potret kolom email/sandi) | `DP-04_popup.png`, `DP-04_tidb.png` |
 | DP-05 | 3 gambar dari situs berita, Enter tiap gambar | deskripsi Gemini dibacakan; tulis waktu tiap gambar | `DP-05_1..3.png` |
-| DP-06 | Space → Settings → **Restart Space** (atau Factory rebuild); setelah menyala buka Riwayat | akun & riwayat masih ada | `DP-06_riwayat.png` |
-| DP-07 | dashboard.sandbox.midtrans.com → Settings → Payment → Notification URL `https://<server>/api/v1/payments/notification` → simpan. Popup → Premium → Beli → QRIS → simulator (bagian 3) → Cek status | Premium aktif; di dashboard Sandbox transaksi berstatus settlement; log Space menulis notifikasi diterima | `DP-07_premium.png`, `DP-07_sandbox.png` |
+| DP-06 | Render → layanan `naravisi` → **Manual Deploy → Deploy latest commit** (atau **Restart service**); setelah menyala buka Riwayat | akun & riwayat masih ada | `DP-06_riwayat.png` |
+| DP-07 | dashboard.sandbox.midtrans.com → Settings → Payment → Notification URL `https://<server>/api/v1/payments/notification` → simpan. Popup → Premium → Beli → QRIS → simulator (bagian 3) → Cek status | Premium aktif; di dashboard Sandbox transaksi berstatus settlement; Logs Render menulis notifikasi diterima | `DP-07_premium.png`, `DP-07_sandbox.png` |
 | DP-08 | `https://<server>/admin/` → masuk Admin → kartu Ringkasan pemakaian → Muat ulang | angka sesuai uji di atas | `DP-08_ringkasan.png` |
 | DP-09 | Di halaman Riwayat extension: F12 → Network → klik permintaan `history` → Response Headers. Lalu buka situs lain (mis. example.com) → F12 → Console: `fetch('https://<server>/api/v1/plans').then(r=>r.json()).then(console.log)` | extension: `access-control-allow-origin: chrome-extension://<ID>`; situs lain: galat CORS di Console | `DP-09_ext.png`, `DP-09_situs.png` |
-| DP-10 | Setelah Edge Add-ons menyetujui: tambah ID Edge ke `ALLOWED_ORIGINS` (Settings Space), tunggu restart, ulangi DP-09 dengan versi toko | header ACAO berisi ID Edge | `DP-10.png` |
+| DP-10 | Setelah Edge Add-ons menyetujui: tambah ID Edge ke `ALLOWED_ORIGINS` (Render → **Environment**), tunggu deploy ulang selesai, ulangi DP-09 dengan versi toko | header ACAO berisi ID Edge | `DP-10.png` |
 | DP-11 | HP: matikan Wi-Fi, pakai data seluler, buka DP-01 | `"status":"ok"` | `DP-11_hp.png` |
 | DP-12 | Laptop: `powershell -ExecutionPolicy Bypass -File scripts\start-online-ngrok.ps1 -Domain <domain-ngrok>`; extension rilis ngrok; Enter pada gambar; selesai: `scripts\stop-online-ngrok.ps1` | deskripsi berhasil; tidak ada halaman "You are about to visit" | `DP-12_panel.png` |
 | DP-13 | Jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi, screenshot ringkasan sebelum/sesudah | `bukti/ringkasan-*.png` |
+| DP-14 | Render → layanan → **Metrics → Memory**: catat angka saat idle, lalu lakukan 3 deskripsi dan catat puncaknya; lihat **Events** | keduanya < 450 MB; tidak ada event *Ran out of memory* | `DP-14_metrics.png` |
+| DP-15 | (Opsional, masa uji) cron-job.org/UptimeRobot: ping `https://<server>/api/v1/health` tiap 10 menit. Setelah ≥ 1 jam: Alt+Shift+K → Enter. Render → **Billing/Usage**: jam instans | deskripsi langsung tanpa "Server sedang dinyalakan"; jam instans bertambah ±1 jam per jam ping aktif | `DP-15_ping.png`, `DP-15_usage.png` |
 
-Bila DP-03 gagal: catat pesan yang terdengar & waktu tunggu; lihat log Space (tab **Logs**). Bila server butuh > 60 dtk
-untuk menyala, NaraVisi akan berkata "belum menyala setelah 60 detik" — tekan Enter lagi dan catat sebagai temuan.
+Bila DP-03 gagal: catat pesan yang terdengar & waktu tunggu; lihat **Logs** dan **Events** Render. Bila server butuh
+> 90 dtk untuk menyala, NaraVisi akan berkata "belum menyala setelah 90 detik" — tekan Enter lagi dan catat sebagai temuan.
 
 ## 9. Daftar periksa bukti
 
@@ -181,7 +183,7 @@ untuk menyala, NaraVisi akan berkata "belum menyala setelah 60 detik" — tekan 
 | BB-PF04-04 | `BB-PF04-04_1_health.png`, `_3_panel.png`, `_3_log.png` |
 | BB-PF10-02 | `BB-PF10-02_1_unduh.png`, `_3_panel.png`, `_4_hapus.png` |
 | BB-PF11-02 | `BB-PF11-02_1_status.png`, `_2_panel.png` |
-| DP-01..DP-13 | berkas `DP-xx_*.png` di `LAMPIRAN/manual/deploy/` (bagian 8) |
+| DP-01..DP-15 | berkas `DP-xx_*.png` di `LAMPIRAN/manual/deploy/` (bagian 8) |
 
 Uji manual lain yang tidak termasuk kasus black box ini (MySQL sungguhan M-06, respons non-AI M-02, uji pengguna
 tunanetra M-05, lapis lokal M-07) tetap ada di `docs/PENGUJIAN.md` bagian 4.

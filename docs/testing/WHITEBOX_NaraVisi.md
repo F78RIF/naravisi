@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
-| Versi | 1.2.0; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, T-06..T-09, coverage 5.0) |
+| Versi | 1.2.0; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -57,8 +57,9 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F5 | `deleteUser + assertNotLastAdmin` | `backend/src/services/adminService.js:109` | konfirmasi email & Admin terakhir (RF-30) | 17 | 12 | 6 | **7** | 7 lulus | 0 |
 | F6 | `CaptionRouter.describe` | `ai-service/app/service.py:282` | alur Gemini → cadangan (PF-04/PF-13) | 26 | 19 | 8 | **9** | 8 lulus | 2 |
 | F7 | `urutkanBaris` | `extension/shared/ocr.js:31` | urutan atas→bawah, kiri→kanan (PF-06) | 10 | 8 | 3 | **4** | 4 lulus | 0 |
-| F8 | `tandaServerTidur` | `extension/shared/config.js:152` | server online tidur → pesan & coba ulang (deploy, RNF-12) | 15 | 10 | 6 | **7** | 7 lulus | 0 |
+| F8 | `tandaServerTidur` | `extension/shared/config.js:166` | server online tidur / Render HTML loading → pesan & coba ulang (deploy, RNF-12) | 21 | 13 | 9 | **10** | 10 lulus | 0 |
 | F9 | `mysqlSslFrom` | `backend/src/config.js:49` | TLS ke MySQL online TiDB/Aiven (deploy, RNF-07) | 28 | 20 | 9 | **10** | 10 lulus | 0 |
+| F10 | `tungguServerBangun` | `extension/shared/config.js:231` | tunggu Render bangun: pesan sekali, jeda bertahap, batas ±90 dtk (deploy, RNF-12) | 12 | 9 | 4 | **5** | 5 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -1336,74 +1337,89 @@ Rank vektor-edge dari 4 jalur di atas = 4 = V(G), jadi jalur-jalur ini saling in
 | J3 | "Bawah" (y 100–120) lalu "Atas" (y 10–30) | ["Atas", "Bawah"] | ["Atas", "Bawah"] | Lulus | U:whitebox-urutan "jalur 3: dua baris berjauhan → deret baru; yang di atas dibaca dulu walau datang belakangan"; U:ocr "PF-06: baris diurutkan atas→bawah, lalu kiri→kanan untuk baris yang sejajar" |
 | J4 | "Kanan" (x 200, pusat 22) lalu "Kiri" (x 0, pusat 20) | ["Kiri", "Kanan"] | ["Kiri", "Kanan"] | Lulus | U:whitebox-urutan "jalur 4: dua baris sejajar (selisih pusat < setengah tinggi) → satu deret, dibaca kiri→kanan" |
 
-### F8 — Deteksi "server online sedang tidur" (ditambahkan 30 November 2026)
+### F8 — Deteksi "server online sedang tidur" (ditambahkan 30 November 2026, dianalisis ulang untuk Render)
 
-- **Fungsi:** `tandaServerTidur` · **Lokasi:** `extension/shared/config.js:152` (baris 152–163) · **Kebutuhan:** RNF-12 (deploy Hugging Face / Render)
-- Dipanggil `apiFetch` untuk server bukan-localhost. Bernilai benar → "Server sedang dinyalakan, tunggu sebentar" dibacakan, `/health` ditunggu, permintaan diulang sekali. Fungsi tidak diekspor, jadi diuji lewat `apiFetch` dengan `Response` tiruan; jumlah pesan yang dibacakan menunjukkan nilai kembaliannya.
+- **Fungsi:** `tandaServerTidur` · **Lokasi:** `extension/shared/config.js:166` (baris 166–180) · **Kebutuhan:** RNF-12 (deploy Render / Hugging Face)
+- Dipanggil `apiFetch` (juga `cekHealth`). Bila bernilai benar, "Server sedang dinyalakan, tunggu sebentar" dibacakan, `/health` ditunggu dengan jeda bertahap, lalu permintaan diulang (maks. ±90 dtk). Versi sebelumnya (V(G) = 7) tidak mengenali halaman HTML "loading" Render, sehingga jawaban itu berakhir sebagai B-03 "bukan server NaraVisi". Versi ini menambah dua keputusan: server lokal tidak pernah dianggap tidur (dulu dicek di luar fungsi), dan khusus `*.onrender.com`/`*.hf.space` jawaban bukan JSON dianggap tidur. Fungsi tidak diekspor, jadi diuji lewat `apiFetch` dengan `Response` tiruan; jumlah pesan yang dibacakan menunjukkan nilai kembaliannya.
 
 **1. Potongan kode** (nomor = nomor baris di berkas):
 
 ```js
-152  function tandaServerTidur(res, data, host) {
-153    if (!res) return true;
-154    if ([502, 503, 504].includes(res.status) && !data?.error?.code) return true;
-155    if (res.redirected && res.url) {
-156      try {
-157        return new URL(res.url).host !== host;
-158      } catch {
-159        return false;
-160      }
-161    }
-162    return false;
-163  }
+166  function tandaServerTidur(res, data, apiBase) {
+167    if (!bisaTidur(apiBase)) return false;
+168    if (!res) return true;
+169    const host = apiHost(apiBase);
+170    if ([502, 503, 504].includes(res.status) && !data?.error?.code) return true;
+171    if (isServerTidurHost(host) && bukanJson(data)) return true;
+172    if (res.redirected && res.url) {
+173      try {
+174        return new URL(res.url).host !== host;
+175      } catch {
+176        return false;
+177      }
+178    }
+179    return false;
+180  }
 ```
 
 **Pemetaan node → baris kode:**
 
 | Node | Baris | Isi | Jenis |
 |---|---|---|---|
-| 1 | 153 | tidak ada jawaban (`!res`)? | **keputusan** |
-| 2 | 154 | status 502/503/504? | **keputusan** |
-| 3 | 154 | tanpa kode galat NaraVisi? | **keputusan** |
-| 4 | 155 | dialihkan (`redirected`)? | **keputusan** |
-| 5 | 155 | `res.url` terisi? | **keputusan** |
-| 6 | 156–157 | `new URL(res.url)` berhasil? | **keputusan** (try/catch) |
-| 7 | 153/154 | return true (tidur) | proses |
-| 8 | 157 | return host tujuan ≠ host API | proses |
-| 9 | 159/162 | return false (bukan tidur) | proses |
-| 10 | – | Selesai | akhir |
+| 1 | 167 | server lokal (`!bisaTidur`)? | **keputusan** |
+| 2 | 168 | tidak ada jawaban (`!res`)? | **keputusan** |
+| 3 | 170 | status 502/503/504? | **keputusan** |
+| 4 | 170 | tanpa kode galat NaraVisi? | **keputusan** |
+| 5 | 171 | host Render / Hugging Face? | **keputusan** |
+| 6 | 171 | jawaban bukan JSON? | **keputusan** |
+| 7 | 172 | dialihkan (`redirected`)? | **keputusan** |
+| 8 | 172 | `res.url` terisi? | **keputusan** |
+| 9 | 173–174 | `new URL(res.url)` berhasil? | **keputusan** (try/catch) |
+| 10 | 168/170/171 | return true (tidur) | proses |
+| 11 | 174 | return host tujuan ≠ host API | proses |
+| 12 | 167/176/179 | return false (bukan tidur) | proses |
+| 13 | – | Selesai | akhir |
 
 **2a. Flowchart**
 
 ```mermaid
 flowchart TD
   S([Mulai])
-  N1{"1. tidak ada jawaban?"}
-  N2{"2. status 502/503/504?"}
-  N3{"3. tanpa kode galat NaraVisi?"}
-  N4{"4. dialihkan?"}
-  N5{"5. url terisi?"}
-  N6{"6. new URL(url) berhasil?"}
-  N7["7. return true"]
-  N8["8. return host tujuan ≠ host API"]
-  N9["9. return false"]
-  N10(["Selesai"])
+  N1{"1. server lokal?"}
+  N2{"2. tidak ada jawaban?"}
+  N3{"3. status 502/503/504?"}
+  N4{"4. tanpa kode galat NaraVisi?"}
+  N5{"5. host Render / HF?"}
+  N6{"6. bukan JSON?"}
+  N7{"7. dialihkan?"}
+  N8{"8. url terisi?"}
+  N9{"9. new URL(url) berhasil?"}
+  N10["10. return true"]
+  N11["11. return host tujuan ≠ host API"]
+  N12["12. return false"]
+  N13(["Selesai"])
   S --> N1
-  N1 -->|ya| N7
+  N1 -->|ya| N12
   N1 -->|tidak| N2
-  N2 -->|ya| N3
-  N2 -->|tidak| N4
-  N3 -->|ya| N7
-  N3 -->|tidak| N4
-  N4 -->|ya| N5
-  N4 -->|tidak| N9
+  N2 -->|ya| N10
+  N2 -->|tidak| N3
+  N3 -->|ya| N4
+  N3 -->|tidak| N5
+  N4 -->|ya| N10
+  N4 -->|tidak| N5
   N5 -->|ya| N6
-  N5 -->|tidak| N9
-  N6 -->|ya| N8
-  N6 -->|galat| N9
-  N7 --> N10
-  N8 --> N10
-  N9 --> N10
+  N5 -->|tidak| N7
+  N6 -->|ya| N10
+  N6 -->|tidak| N7
+  N7 -->|ya| N8
+  N7 -->|tidak| N12
+  N8 -->|ya| N9
+  N8 -->|tidak| N12
+  N9 -->|ya| N11
+  N9 -->|galat| N12
+  N10 --> N13
+  N11 --> N13
+  N12 --> N13
 ```
 
 **2b. Flow graph**
@@ -1420,54 +1436,70 @@ flowchart TD
   n8((8))
   n9((9))
   n10((10))
-  n1 -->|Y| n7
+  n11((11))
+  n12((12))
+  n13((13))
+  n1 -->|Y| n12
   n1 -->|T| n2
-  n2 -->|Y| n3
-  n2 -->|T| n4
-  n3 -->|Y| n7
-  n3 -->|T| n4
-  n4 -->|Y| n5
-  n4 -->|T| n9
+  n2 -->|Y| n10
+  n2 -->|T| n3
+  n3 -->|Y| n4
+  n3 -->|T| n5
+  n4 -->|Y| n10
+  n4 -->|T| n5
   n5 -->|Y| n6
-  n5 -->|T| n9
-  n6 -->|Y| n8
-  n6 -->|T| n9
-  n7 --> n10
-  n8 --> n10
-  n9 --> n10
+  n5 -->|T| n7
+  n6 -->|Y| n10
+  n6 -->|T| n7
+  n7 -->|Y| n8
+  n7 -->|T| n12
+  n8 -->|Y| n9
+  n8 -->|T| n12
+  n9 -->|Y| n11
+  n9 -->|T| n12
+  n10 --> n13
+  n11 --> n13
+  n12 --> n13
 ```
 
 **3. Cyclomatic Complexity**
 
-- **E = 15**, **N = 10**, node predikat **P = 6** (node 1–6).
-- Cara 1: V(G) = E − N + 2 = 15 − 10 + 2 = **7**
-- Cara 2: V(G) = P + 1 = 6 + 1 = **7**
-- Cara 3: 6 region tertutup (satu per node keputusan) + 1 region luar = **7**
-- **V(G) = 7.**
+- **E = 21**, **N = 13**, node predikat **P = 9** (node 1–9).
+- Cara 1: V(G) = E − N + 2 = 21 − 13 + 2 = **10**
+- Cara 2: V(G) = P + 1 = 9 + 1 = **10**
+- Cara 3: 9 region tertutup (satu per node keputusan) + 1 region luar = **10**
+- **V(G) = 10** (sebelumnya 7).
 
 **4. Jalur independen (basis path)**
 
-- **J1:** 1 → 7 → 10
-- **J2:** 1 → 2 → 3 → 7 → 10
-- **J3:** 1 → 2 → 3 → 4 → 9 → 10
-- **J4:** 1 → 2 → 4 → 9 → 10
-- **J5:** 1 → 2 → 4 → 5 → 6 → 8 → 10
-- **J6:** 1 → 2 → 4 → 5 → 9 → 10
-- **J7:** 1 → 2 → 4 → 5 → 6 → 9 → 10
+- **J1:** 1 → 2 → 10 → 13
+- **J2:** 1 → 2 → 3 → 4 → 10 → 13
+- **J3:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 12 → 13
+- **J4:** 1 → 2 → 3 → 5 → 6 → 7 → 12 → 13
+- **J5:** 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 → 11 → 13
+- **J6:** 1 → 2 → 3 → 5 → 6 → 7 → 8 → 12 → 13
+- **J7:** 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 → 12 → 13
+- **J8:** 1 → 12 → 13
+- **J9:** 1 → 2 → 3 → 5 → 6 → 10 → 13
+- **J10:** 1 → 2 → 3 → 5 → 7 → 12 → 13
 
-Rank vektor-edge 7 jalur = 7 = V(G) (eliminasi Gauss, dihitung dengan skrip Python `fractions`); semua 15 edge dilalui.
+Rank vektor-edge 10 jalur = 10 = V(G) (eliminasi Gauss dengan `fractions` Python); semua 21 edge dilalui. J1–J7
+memakai host `nama-naravisi.hf.space` (node 5 benar; jawaban JSON → node 6 salah), sama seperti versi sebelumnya.
 
 **5. Kasus uji per jalur**
 
 | Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
 |---|---|---|---|---|---|
-| J1 | fetch gagal tersambung | tidur → pesan 1×, diulang | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 1: tidak tersambung (res = null) → tidur" |
-| J2 | 503 bukan JSON | tidur | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 2: 503 tanpa kode NaraVisi → tidur" |
-| J3 | 503 `AI_UNAVAILABLE` | bukan tidur, galat AI diteruskan | `AI_UNAVAILABLE`, pesan 0× | Lulus | U:whitebox-server "jalur 3: 503 DENGAN kode NaraVisi…" |
-| J4 | 200 JSON | bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 4: 200 JSON biasa…" |
+| J1 | fetch gagal tersambung | tidur → pesan 1×, diulang | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 1: tidak tersambung (res = null) → tidur (node 2 benar)" |
+| J2 | 503 bukan JSON | tidur | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 2: 503 tanpa kode NaraVisi → tidur (node 3 & 4 benar)" |
+| J3 | 503 `AI_UNAVAILABLE` (JSON) | bukan tidur, galat AI diteruskan | `AI_UNAVAILABLE`, pesan 0× | Lulus | U:whitebox-server "jalur 3: 503 DENGAN kode NaraVisi (JSON), tidak dialihkan…" |
+| J4 | 200 JSON | bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 4: 200 JSON biasa, tidak dialihkan…" |
 | J5 | dialihkan ke huggingface.co / ke host sendiri | host lain → tidur; host sama → bukan | `{ulang:true}` lalu `{sama:true}` | Lulus | U:whitebox-server "jalur 5: dialihkan ke host lain → tidur; …host yang sama → bukan tidur" |
 | J6 | `redirected` tanpa url | bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 6: dialihkan tetapi url kosong…" |
 | J7 | url `"bukan url"` | catch → bukan tidur | data asli, pesan 0× | Lulus | U:whitebox-server "jalur 7: dialihkan ke url tidak sah → catch…" |
+| J8 | `http://localhost:3000`, tidak tersambung | bukan tidur → langsung `BACKEND_UNREACHABLE` | `BACKEND_UNREACHABLE`, pesan 0× | Lulus | U:whitebox-server "jalur 8: server lokal (bisaTidur salah)…" |
+| J9 | `naravisi.onrender.com`, 200 HTML | tidur → pesan 1×, diulang | `{ulang:true}`, pesan 1× | Lulus | U:whitebox-server "jalur 9: Render (*.onrender.com) menjawab HTML 200 "loading" → tidur…" |
+| J10 | `contoh-lain.id`, 200 HTML | bukan tidur → B-03 | `BAD_RESPONSE` "bukan server NaraVisi", pesan 0× | Lulus | U:whitebox-server "jalur 10: domain lain menjawab HTML 200 → bukan tidur…" |
 
 ### F9 — Konfigurasi TLS MySQL online (ditambahkan 30 November 2026)
 
@@ -1658,18 +1690,154 @@ Rank vektor-edge 10 jalur = 10 = V(G) (eliminasi Gauss); semua 28 edge dilalui.
 | J9 | `sertifikat?!` | galat "bukan sertifikat PEM" | galat sesuai | Lulus | B:whitebox-deploy "jalur 9: CA berkarakter non-base64 → galat" |
 | J10 | berkas berisi spasi saja | TLS dasar tanpa `ca` | sama | Lulus | B:whitebox-deploy "jalur 10: berkas CA kosong → TLS dasar tanpa ca" |
 
+### F10 — Menunggu server online bangun (ditambahkan 30 November 2026)
+
+- **Fungsi:** `tungguServerBangun` · **Lokasi:** `extension/shared/config.js:231` (baris 231–251) · **Kebutuhan:** RNF-12 (Render Free tidur setelah 15 menit, bangun ±1 menit)
+- Dipanggil `apiFetch` saat F8 bernilai benar, dan sebelum `POST /descriptions` bila kontak terakhir > 10 menit lalu. Fungsi ini membacakan pesan **sekali**, lalu memeriksa `GET /health` dengan jeda bertahap `WAKE.jedaMs` (2, 3, 5, 8, 10, 10, … detik) sampai sehat atau batas waktu (bawaan ±90 dtk) terlewati. Diuji langsung (fungsi diekspor) dengan `fetch` tiruan dan batas diperkecil.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```js
+231  export async function tungguServerBangun(apiBase, { onWaking, batas = Date.now() + WAKE.maxMs, umumkan = true } = {}) {
+232    const notify = onWaking === undefined ? wakeNotifier : onWaking;
+233    if (umumkan) {
+234      try {
+235        await notify?.(WAKE_TEXT);
+236      } catch {
+237        // pesan gagal dibacakan (mis. halaman ditutup) — tetap tunggu
+238      }
+239    }
+240    for (let i = 0; ; i += 1) {
+241      const sisa = batas - Date.now();
+242      if ((await cekHealth(apiBase, Math.max(1, Math.min(WAKE.healthTimeoutMs, sisa)))).sehat) {
+243        await catatKontak(apiBase);
+244        return true;
+245      }
+246      const jeda = jedaKe(i);
+247      if (Date.now() + jeda > batas) break;
+248      await sleep(jeda);
+249    }
+250    throw galatBelumMenyala(apiBase);
+251  }
+```
+
+Baris 232 (`?:`) dan 235 (`?.`) hanya memilih nilai, jadi **bukan** node (aturan bagian 2). Cabangnya tetap diuji
+(tes "tambahan" di bawah).
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 233 | `umumkan`? | **keputusan** |
+| 2 | 234–235 | membacakan pesan berhasil? | **keputusan** (try/catch) |
+| 3 | 241–242 | `/health` sehat? | **keputusan** |
+| 4 | 246–247 | jeda berikutnya melewati batas? | **keputusan** |
+| 5 | 243–244 | catat kontak, return true | proses |
+| 6 | 248 | tunggu `jeda` (lalu kembali ke node 3) | proses |
+| 7 | 250 | throw `SERVER_STARTING` | proses |
+| 8 | – | Selesai | akhir |
+| 9 | 236–237 | galat pembaca diabaikan | proses |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1{"1. umumkan?"}
+  N2{"2. pesan berhasil dibacakan?"}
+  N9["9. abaikan galat pembaca"]
+  N3{"3. /health sehat?"}
+  N4{"4. jeda berikutnya melewati batas?"}
+  N5["5. catat kontak, return true"]
+  N6["6. tunggu jeda bertahap"]
+  N7["7. throw SERVER_STARTING"]
+  N8(["Selesai"])
+  S --> N1
+  N1 -->|ya| N2
+  N1 -->|tidak| N3
+  N2 -->|ya| N3
+  N2 -->|galat| N9
+  N9 --> N3
+  N3 -->|ya| N5
+  N3 -->|tidak| N4
+  N4 -->|ya| N7
+  N4 -->|tidak| N6
+  N6 --> N3
+  N5 --> N8
+  N7 --> N8
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n1 -->|Y| n2
+  n1 -->|T| n3
+  n2 -->|Y| n3
+  n2 -->|T| n9
+  n9 --> n3
+  n3 -->|Y| n5
+  n3 -->|T| n4
+  n4 -->|Y| n7
+  n4 -->|T| n6
+  n6 --> n3
+  n5 --> n8
+  n7 --> n8
+```
+
+**3. Cyclomatic Complexity**
+
+- **E = 12**, **N = 9**, node predikat **P = 4** (node 1–4).
+- Cara 1: V(G) = E − N + 2 = 12 − 9 + 2 = **5**
+- Cara 2: V(G) = P + 1 = 4 + 1 = **5**
+- Cara 3: 4 region tertutup (satu per node keputusan; region node 4 adalah putaran 3 → 4 → 6 → 3) + 1 region luar = **5**
+- **V(G) = 5.**
+
+**4. Jalur independen (basis path)**
+
+- **J1:** 1 → 2 → 3 → 5 → 8
+- **J2:** 1 → 3 → 5 → 8
+- **J3:** 1 → 2 → 9 → 3 → 5 → 8
+- **J4:** 1 → 2 → 3 → 4 → 6 → 3 → 5 → 8
+- **J5:** 1 → 2 → 3 → 4 → 7 → 8
+
+Rank vektor-edge 5 jalur = 5 = V(G) (eliminasi Gauss dengan `fractions` Python); semua 12 edge dilalui.
+
+**5. Kasus uji per jalur**
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| J1 | `/health` sehat pada cek pertama | pesan 1× (pembaca bawaan), `true`, 1 cek | sesuai | Lulus | U:whitebox-server "jalur 1: umumkan, pembaca berhasil, sehat pada cek pertama → true…" |
+| J2 | `umumkan: false` | tanpa pesan, `true` | sesuai | Lulus | U:whitebox-server "jalur 2: umumkan = false → tidak membacakan (node 1 salah)" |
+| J3 | pembaca melempar `Error('tab ditutup')` | galat ditelan, tetap `true` | sesuai | Lulus | U:whitebox-server "jalur 3: pembaca pesan melempar galat → ditelan, tetap menunggu (node 2 galat)" |
+| J4 | sehat pada cek ke-3 | jeda, cek lagi, `true` setelah 3 cek | sesuai | Lulus | U:whitebox-server "jalur 4: belum sehat, masih ada waktu → jeda lalu cek lagi…" |
+| J5 | tidak pernah sehat, batas 25 ms | `SERVER_STARTING` | sesuai | Lulus | U:whitebox-server "jalur 5: tidak pernah sehat, batas terlewati → SERVER_STARTING (node 4 benar)" |
+| (tambahan) | `onWaking` diberikan (cabang `?:` baris 232) | pembaca itu yang dipakai, pembaca bawaan tidak | sesuai | Lulus | U:whitebox-server "tambahan (pemilih nilai ?:, bukan node): onWaking diberikan…" |
+
+Jeda bertahap juga diuji black box (BB-RND-07, U:api "jeda bertahap: pemeriksaan /health makin jarang…").
+
 ## 5. Code coverage
 
 ### 5.0 Pembaruan 30 November 2026 (pasca perbaikan bug & deploy)
 
-Diukur ulang 30 November 2026 setelah tes B-01..B-03, deploy, ngrok, ringkasan Admin, dan F8/F9 ditambahkan.
-Log: `LAMPIRAN/backend-test-coverage.log`, `LAMPIRAN/extension-unit.log` (keduanya dari jalan ulang hari ini).
+Diukur ulang 30 November 2026 setelah tes B-01..B-03, deploy, ngrok, ringkasan Admin, F8/F9, lalu sekali lagi setelah
+perubahan Render (F8 dianalisis ulang, F10, `backend/test/render.test.js`). Log: `LAMPIRAN/backend-test-coverage.log`,
+`LAMPIRAN/extension-unit.log` (keduanya dari jalan ulang terakhir hari ini).
 Tabel 5.1–5.3 di bawahnya adalah hasil 29 November 2026 dan dipertahankan sebagai riwayat.
 
 | Suite | Tes | Statement % | Branch % | Function % |
 |---|---|---|---|---|
-| Backend (`backend/test`) | 236/236 lulus | **94.32** | **90.92** | **94.36** |
-| Logika extension (`e2e/unit`) | 75/75 lulus | **94.21** | **90.25** | **89.58** |
+| Backend (`backend/test`) | 242/242 lulus | **94.32** | **91.10** | **94.36** |
+| Logika extension (`e2e/unit`) | 95/95 lulus | **94.47** | **90.66** | **91.18** |
 | ai-service | 124/124 + 22 subtes lulus | ≈ 90% baris (kode ai-service tidak diubah sejak 29 Nov; lihat 5.3) | – | – |
 
 Backend per modul (30 Nov 2026):
@@ -1678,7 +1846,7 @@ Backend per modul (30 Nov 2026):
 |---|---|---|---|---|
 | `scripts/seed-penguji.js` | 100.00 | 33.33 | 100.00 | – |
 | `src/app.js` | 89.53 | 66.67 | 55.56 | 70, 75-82 |
-| `src/config.js` | 97.77 | 95.83 | 100.00 | 135-136, 138-139 |
+| `src/config.js` | 97.77 | 97.87 | 100.00 | 135-136, 138-139 |
 | `src/container.js` | 100.00 | 66.67 | 100.00 | – |
 | `src/db/index.js` | 62.55 | 83.33 | 90.00 | 49-50, 56-57, 116-170, 199-207, 211-230 |
 | `src/db/migrate.js` | 91.75 | 79.31 | 87.50 | 26-30, 44-46 |
@@ -1710,7 +1878,7 @@ Backend per modul (30 Nov 2026):
 
 | Modul extension (`extension/shared/`) | Statement % | Branch % | Function % | Baris belum tercakup |
 |---|---|---|---|---|
-| `extension/shared/config.js` | 82.75 | 84.27 | 64.29 | 59-60, 63-64, 68-70, 73-74, 95-96, 112-113, 124-125, 134-143, 171-172, 183-184, 259-264, 287-290, 294-298, 301-308, 312-313 |
+| `extension/shared/config.js` | 85.79 | 87.39 | 73.53 | 59-60, 63-64, 68-70, 73-74, 95-96, 112-113, 124-125, 141-150, 204-205, 215-216, 223-224, 340-345, 368-371, 375-379, 382-389, 393-394 |
 | `extension/shared/deskripsi-ai.js` | 98.43 | 87.50 | 100.00 | 83-84 |
 | `extension/shared/deteksi.js` | 100.00 | 95.92 | 100.00 | – |
 | `extension/shared/lapis-lokal.js` | 100.00 | 95.59 | 100.00 | – |
@@ -1724,6 +1892,8 @@ Catatan:
 - `extension/shared/config.js` kini ikut diukur karena tes unit baru (`api-config`, `whitebox-server`) mengimpornya; bagian
   yang belum tercakup (sesi, `refreshProfile`, pembaca pesan bawaan) bergantung pada `chrome.*` sungguhan dan diuji lewat E2E.
   Inilah sebab total extension turun dari 99.69% ke 94.21%: bukan karena tes lama hilang, tetapi berkas baru masuk hitungan.
+  Setelah tes Render (F10, BB-RND-xx) `config.js` naik ke 85.79% / 87.39% / 73.53%. Baris 204–205, 215–216, 223–224
+  adalah `catch` saat `chrome.storage` gagal (pencatatan kontak terakhir), yang tidak bisa dipicu dengan storage tiruan.
 - `src/db/index.js` tetap rendah: driver MySQL (pool, TLS, pembuatan database) tidak dijalankan tes otomatis (SQLite);
   logika murninya (`mysqlConnectionOptions`, `mysqlSchemaStatements`, `ensureMysqlSchema`) diuji di `deploy.test.js`.
   Koneksi TLS sungguhan ke TiDB Cloud = DP-04/DP-06 di dokumen Black Box [BELUM DIUJI].
@@ -1840,9 +2010,11 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 | T-07 | (30 Nov 2026) **Bug B-02**: alamat server tanpa `/api/v1` di Pengaturan disimpan apa adanya → semua permintaan 404. | **Bug** | Diperbaiki (113dace); `normalisasiApiBase` + tes unit & langkah E2E. |
 | T-08 | (30 Nov 2026) **Bug B-03**: jawaban 2xx bukan JSON (halaman peringatan ngrok, portal Wi-Fi) dikembalikan `null` → TypeError tanpa pesan. | **Bug** | Diperbaiki (c142493); `BAD_RESPONSE` dengan pesan yang dibacakan. |
 | T-09 | Jalur F8-J6/J7 (`redirected` tanpa url / url tidak sah) dan F9-J8/J10 (base64 non-PEM, berkas CA kosong) belum dicakup tes deploy. | Celah tes | Ditambah `e2e/unit/whitebox-server.test.mjs` dan `backend/test/whitebox-deploy.test.js`; semua lulus tanpa mengubah kode. |
+| T-10 | (30 Nov 2026, saat pindah ke Render) F8 versi lama (V(G) = 7) tidak punya jalur untuk **jawaban 200 bukan-JSON dari penyedia hosting**. Halaman HTML "loading" Render saat server bangun jatuh ke B-03 ("…bukan server NaraVisi"), tanpa menunggu atau mengulang. Selain itu, permintaan berat ke server tidur bisa berakhir `TIMEOUT`, yang sengaja tidak diulang. | **Celah desain** (interaksi dengan perbaikan B-03) | Diperbaiki (commit `f962bcb`): node 5–6 baru di F8 (khusus `*.onrender.com`/`*.hf.space`), F10 dengan jeda bertahap ±90 dtk, dan `/health` lebih dulu sebelum `POST /descriptions` bila kontak terakhir > 10 menit. B-03 tetap untuk domain lain (F8-J10). |
 
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
-masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya.
+masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
+jalur utama pindah ke Render.
 
 ## 7. Ringkasan & kesimpulan
 
@@ -1855,18 +2027,20 @@ masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya.
 | F5 `deleteUser + assertNotLastAdmin` | 7 | 7 | 7 | 0 |
 | F6 `CaptionRouter.describe` | 9 | 10 | 8 | 2 |
 | F7 `urutkanBaris` | 4 | 4 | 4 | 0 |
-| F8 `tandaServerTidur` | 7 | 7 | 7 | 0 |
+| F8 `tandaServerTidur` | 10 | 10 | 10 | 0 |
 | F9 `mysqlSslFrom` | 10 | 10 | 10 | 0 |
-| **Total** | **72** | **73** | **70** | **3** |
+| F10 `tungguServerBangun` | 5 | 5 | 5 | 0 |
+| **Total** | **80** | **81** | **78** | **3** |
 
-1. Kesembilan fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Kesepuluh fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 73 jalur dasar, **70 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
+2. Dari 81 jalur dasar, **78 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
    tertulis (T-01, T-02). Tidak ada jalur layak yang tanpa tes.
-3. Coverage 30 November 2026: backend 94.32% statement / 90.92% branch / 94.36% function, logika extension 94.21% / 90.25% /
-   89.58% (turun karena `config.js` kini ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak terukur karena pytest-cov
-   tidak terpasang).
-4. Semua suite lulus pada 30 November 2026: backend 236/236, ai-service 124/124 (+22 subtes), unit extension 75/75,
-   E2E 135/135 (29 November 2026: 192, 121, 52, 131).
-5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; F8 dan F9 menguji logika deploy baru.
+3. Coverage 30 November 2026 (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
+   logika extension 94.47% / 90.66% / 91.18% (`config.js` ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak
+   terukur karena pytest-cov tidak terpasang).
+4. Semua suite lulus pada 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
+   unit extension 95/95, E2E 137/137 (sebelum Render: 236, 124, 75, 135; 29 November 2026: 192, 121, 52, 131).
+5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; satu celah desain (T-10) ditemukan saat
+   pindah ke Render dan diperbaiki. F8, F9, dan F10 menguji logika deploy baru.
