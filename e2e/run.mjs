@@ -1128,6 +1128,13 @@ try {
     await set.getByRole('button', { name: 'Simpan alamat' }).click();
     await set.locator('#msg', { hasText: 'Alamat API disimpan.' }).waitFor();
     assert.equal(await sw.evaluate(async () => (await chrome.storage.sync.get('apiBase')).apiBase), API);
+    // B-02: alamat server tanpa /api/v1 (mis. https://nama.hf.space) dilengkapi, bukan disimpan apa adanya (404).
+    await set.getByLabel('Alamat API').fill(new URL(API).origin);
+    await set.getByRole('button', { name: 'Simpan alamat' }).click();
+    await set.locator('#msg', { hasText: 'Alamat API disimpan.' }).waitFor();
+    assert.equal(await set.getByLabel('Alamat API').inputValue(), API);
+    assert.equal(await sw.evaluate(async () => (await chrome.storage.sync.get('apiBase')).apiBase), API);
+    await set.locator('#server-text', { hasText: /^Server terhubung/ }).waitFor();
   });
 
   await step('zoom 200% (lebar efektif 550 px): pengaturan tidak menggulir ke samping', async () => {

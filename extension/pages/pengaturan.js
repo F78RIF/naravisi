@@ -2,7 +2,7 @@
 // Fungsi   : Halaman Pengaturan: bahasa, pintasan, suara, mode otomatis, server, privasi.
 // Kebutuhan: RF-17, RF-18, RF-19, PF-02, PF-05, PF-06, PF-07, PF-08, PF-09, PF-10, PF-11, RNF-13
 // Terkait  : pengaturan.html, common.js, backend settingsService.js
-import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, getSettings, setTts } from '../shared/config.js';
+import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, getSettings, normalisasiApiBase, setTts } from '../shared/config.js';
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
 import { ukuranPaketMb } from '../shared/paket-model.js';
@@ -67,10 +67,10 @@ async function renderServer() {
   );
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const value = input.value.trim().replace(/\/+$/, '') || DEFAULTS.apiBase;
-    if (!/^https?:\/\/[^/]+/i.test(value)) {
+    const value = normalisasiApiBase(input.value);
+    if (!value) {
       input.setAttribute('aria-invalid', 'true');
-      say('Alamat API harus diawali http:// atau https://, mis. http://localhost:3000/api/v1.', 'error');
+      say('Alamat API harus diawali http:// atau https://, mis. https://nama-anda.hf.space atau http://localhost:3000/api/v1.', 'error');
       input.focus();
       return;
     }

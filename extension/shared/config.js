@@ -96,6 +96,26 @@ export function apiHost(apiBase) {
   }
 }
 
+/**
+ * Alamat API dari isian Pengaturan → bentuk baku, atau null bila tidak sah.
+ * Alamat server tanpa jalur (mis. https://nama.hf.space) dilengkapi /api/v1 — sebelumnya disimpan apa adanya
+ * sehingga semua permintaan menjadi 404 "Endpoint tidak ditemukan" (bug B-02). Kosong → alamat bawaan.
+ */
+export function normalisasiApiBase(raw) {
+  const value = String(raw ?? '').trim().replace(/\/+$/, '');
+  if (!value) return DEFAULTS.apiBase;
+  if (!/^https?:\/\/[^/]+/i.test(value)) return null;
+  let u;
+  try {
+    u = new URL(value);
+  } catch {
+    return null;
+  }
+  if (!u.hostname || u.search || u.hash || u.username || u.password) return null;
+  const jalur = u.pathname.replace(/\/+$/, '');
+  return `${u.origin}${jalur || '/api/v1'}`;
+}
+
 // [RNF-09] Autentikasi token — setiap panggilan API membawa Authorization: Bearer <token>
 // [RNF-06] Pesan error jelas — galat server → ApiError berpesan bahasa Indonesia
 /** Memanggil REST API NaraVisi dengan token sesi. */
