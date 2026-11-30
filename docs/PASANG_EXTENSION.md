@@ -66,11 +66,11 @@ di `ALLOWED_ORIGINS` server.
 
 ```powershell
 # 1) SEKALI SAJA: buat kunci di LUAR folder repo (skrip menolak lokasi di dalam repo dan menolak menimpa kunci lama)
-npm run extension:kunci -- "$env:USERPROFILE\naravisi-rahasia\naravisi-extension.pem"
+npm run extension:kunci -- "E:\kunci-naravisi\naravisi-extension.pem"
 
 # 2) Setiap rilis: pustaka + ZIP untuk server production
 npm install
-npm run build:extension -- --api https://<nama>.duckdns.org --key "$env:USERPROFILE\naravisi-rahasia\naravisi-extension.pem"
+npm run build:extension -- --api https://<nama>.duckdns.org --key "E:\kunci-naravisi\naravisi-extension.pem"
 ```
 
 Keluaran mencetak `ID` dan baris `ALLOWED_ORIGINS=chrome-extension://<ID>` untuk `.env.production` di server, serta
@@ -80,13 +80,13 @@ lewat web: repo → **Releases** → **Draft a new release** → seret ZIP ke *A
 **Menyimpan kunci dengan aman**
 
 - Berkas `.pem` adalah kunci **privat**. Siapa pun yang memegangnya bisa membuat extension palsu dengan ID yang sama.
-- Simpan di luar repo (mis. `%USERPROFILE%\naravisi-rahasia\`), lalu **cadangkan** ke tempat terenkripsi (pengelola
+- Simpan di luar repo (mis. `E:\kunci-naravisi\`), lalu **cadangkan** ke tempat terenkripsi (pengelola
   kata sandi seperti Bitwarden/KeePassXC sebagai lampiran, atau flashdisk terenkripsi BitLocker). Kehilangan kunci =
   rilis berikutnya mendapat ID baru, dan semua pengguna harus memasang ulang + `ALLOWED_ORIGINS` diganti.
 - Jangan pernah meng-commit, mengunggah ke server, mengirim lewat chat, atau menaruhnya di GitHub Secrets kecuali Anda
   memang membuat rilis lewat GitHub Actions. `.gitignore` sudah menolak `*.pem` dan `*.key`.
 - Yang masuk ke `manifest.json` hanya kunci **publik** (field `"key"`), dan itu aman dibagikan.
-- Melihat ID lagi kapan saja: `npm run extension:id -- "$env:USERPROFILE\naravisi-rahasia\naravisi-extension.pem"`.
+- Melihat ID lagi kapan saja: `npm run extension:id -- "E:\kunci-naravisi\naravisi-extension.pem"`.
 
 Isi ZIP: tanpa sumber ikon SVG, tes, contoh, atau dokumen internal; lisensi pihak ketiga tetap ikut. Izin host tetap
 `<all_urls>` (dibutuhkan untuk mengambil gambar dari situs/CDN mana pun, pengumuman jumlah gambar, dan Baca berurutan).

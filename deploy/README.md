@@ -84,7 +84,7 @@ isi *current ip* dengan IP VM → **update ip**. Catat **token** (rahasia) di ba
 ```powershell
 cd E:\NaraVisi_Final\naravisi
 npm install
-npm run extension:kunci -- "$env:USERPROFILE\naravisi-rahasia\naravisi-extension.pem"
+npm run extension:kunci -- "E:\kunci-naravisi\naravisi-extension.pem"
 ```
 
 Keluarannya berisi `ALLOWED_ORIGINS=chrome-extension://<ID>` — catat untuk langkah 5. Cadangkan berkas `.pem`
@@ -146,7 +146,36 @@ sudo bash deploy/scripts/setup-server.sh   # sekali lagi (cepat, aman diulang): 
 docker compose version                     # harus v2.x
 ```
 
-(Repo privat: GitHub meminta username + *Personal Access Token* sebagai kata sandi.)
+### Repo privat: clone dengan fine-grained Personal Access Token (read-only)
+
+Token **hanya** diketik di VM saat diminta; tidak disimpan di repo, di `.env.production`, atau di konfigurasi git.
+
+1. **Buat token** (browser, akun GitHub Anda): <https://github.com/settings/personal-access-tokens/new>
+   - *Token name*: `naravisi-vm-clone` · *Expiration*: **7 days**
+   - *Repository access*: **Only select repositories** → `F78RIF/naravisi`
+   - *Permissions → Repository permissions*: **Contents: Read-only** (Metadata: Read-only otomatis). Tidak ada yang lain.
+   - **Generate token** → salin (diawali `github_pat_`). Jangan ditempel ke chat, dokumen, atau commit.
+2. **Clone di VM** tanpa menyimpan token:
+
+   ```bash
+   git config --global --unset credential.helper 2>/dev/null; true   # pastikan git tidak menyimpan kredensial
+   git clone https://github.com/F78RIF/naravisi.git /srv/naravisi
+   # Username: F78RIF
+   # Password: <tempel token, tidak terlihat saat diketik> lalu Enter
+   ```
+
+3. **Pastikan token tidak tertinggal** di VM:
+
+   ```bash
+   cd /srv/naravisi
+   git remote -v                                   # harus https://github.com/F78RIF/naravisi.git (TANPA token di URL)
+   ls ~/.git-credentials 2>/dev/null && rm -f ~/.git-credentials
+   history | grep -n github_pat_ && history -c     # bila token pernah diketik di baris perintah
+   ```
+
+4. **Hapus token** setelah clone selesai: <https://github.com/settings/personal-access-tokens> → `naravisi-vm-clone` →
+   **Delete**. Untuk `git pull`/`update.sh` berikutnya buat token baru dengan cara yang sama lalu hapus lagi (atau
+   jadikan repo publik setelah pemindaian `python -I scripts/pindai_rahasia.py` bersih).
 
 ## 5. Isi /srv/naravisi/.env.production
 
@@ -236,7 +265,7 @@ palsu tidak bisa mengaktifkan Premium.
 Di laptop (PowerShell, folder repo):
 
 ```powershell
-npm run build:extension -- --api https://naravisi-saya.duckdns.org --key "$env:USERPROFILE\naravisi-rahasia\naravisi-extension.pem"
+npm run build:extension -- --api https://naravisi-saya.duckdns.org --key "E:\kunci-naravisi\naravisi-extension.pem"
 ```
 
 Hasil: `dist\naravisi-extension-1.1.0.zip` + `dist\RILIS-1.1.0.md`, dan baris `ALLOWED_ORIGINS=chrome-extension://<ID>`.
