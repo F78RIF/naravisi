@@ -133,7 +133,7 @@ model, bukan kode.
 |---|---|
 | Mengumpulkan data pribadi? | **Ya**: nama & email akun; gambar yang dipilih pengguna (diteruskan ke penyedia AI, tidak disimpan); teks deskripsi, alamat gambar & halaman di riwayat; status pembayaran (tanpa data kartu). |
 | Dijual/dipakai untuk iklan? | Tidak. |
-| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini (deskripsi), cadangan AI cloud bila diaktifkan, Midtrans Sandbox (pembayaran), penyedia hosting (Back4app, TiDB Cloud). |
+| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini API (gambar terpilih + teks alt/keterangan/judul halaman, tanpa identitas akun), OpenRouter bila diaktifkan, Midtrans Sandbox (pembayaran uji: nama, email, pesanan), ngrok (tunnel HTTPS ke server di komputer pengembang; basis data MySQL di komputer yang sama). |
 | Enkripsi saat dikirim | Ya, HTTPS; database lewat TLS. |
 | Pengguna bisa menghapus data | Ya: hapus riwayat & hapus akun di halaman Profil. |
 | URL Kebijakan Privasi | **https://f78rif.github.io/naravisi/privasi.html** (aktifkan GitHub Pages dulu: `docs/GITHUB_PAGES.md`) |

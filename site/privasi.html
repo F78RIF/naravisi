@@ -29,8 +29,9 @@
   </header>
   <main id="isi" class="wadah" tabindex="-1">
     <h1>Kebijakan Privasi</h1>
-    <p>Berlaku untuk extension NaraVisi 1.2.1 (Microsoft Edge &amp; Google Chrome) dan servernya. Ringkas: gambar hanya dikirim ke server bila Anda memilihnya,
-      file gambar tidak pernah disimpan, dan Anda bisa menghapus riwayat maupun akun kapan saja.</p>
+    <p>Berlaku untuk extension NaraVisi 1.2.1 (Microsoft Edge &amp; Google Chrome) dan servernya. Pembaruan terakhir:
+      1 Desember 2026. Ringkas: gambar hanya dikirim ke server bila Anda memilihnya, file gambar tidak pernah disimpan,
+      dan Anda bisa menghapus riwayat maupun akun kapan saja.</p>
 
     <h2>1. Diproses di perangkat Anda (tidak dikirim ke mana pun)</h2>
     <p>Deteksi benda, warna dominan, orientasi, tulisan di gambar (OCR), dan kode QR berjalan di dalam extension di
@@ -48,21 +49,47 @@
       <li><strong>Pembayaran</strong>: nomor pesanan, paket, dan status. Data kartu/e-wallet ditangani Midtrans, tidak pernah melewati server NaraVisi.</li>
     </ul>
 
-    <h2>3. Penyedia AI dan pihak ketiga</h2>
+    <h2>3. Di mana server dan data berada</h2>
     <ul>
-      <li><strong>Google Gemini</strong> (penyedia utama): gambar yang Anda pilih diteruskan server ke Google untuk dideskripsikan. Pada tingkat gratis Google AI Studio, data tersebut <strong>dapat dipakai Google untuk meningkatkan produknya</strong>.</li>
-      <li><strong>Penyedia cadangan</strong>: bila Gemini gagal (mis. kuota habis), gambar yang sama dapat dikirim ke <strong>OpenRouter</strong> atau <strong>Hugging Face Inference Providers</strong> beserta penyedia model di belakangnya, hanya bila pengelola server mengaktifkannya. Ketentuan data masing-masing penyedia berlaku.</li>
-      <li><strong>BLIP</strong>: cadangan terakhir yang berjalan di server NaraVisi sendiri.</li>
-      <li><strong>Midtrans</strong> (mode Sandbox): hanya untuk pembayaran Premium.</li>
-      <li><strong>Penyedia hosting</strong>: server berjalan di Back4app Containers (atau Microsoft Azure sebagai cadangan, atau laptop pengelola lewat ngrok saat demo). Akun, riwayat teks, dan transaksi disimpan di MySQL online (TiDB Cloud) dengan koneksi terenkripsi TLS. File gambar tidak disimpan; agar gambar yang sama tidak diproses dua kali, server hanya menyimpan sidik (hash SHA-256) gambar dan teks deskripsinya di memori paling lama 24 jam.</li>
+      <li><strong>Server NaraVisi berjalan di komputer pengembang</strong> (laptop pengelola proyek), bukan di pusat data.
+        Server hanya bisa dipakai saat komputer itu menyala, sesuai jadwal uji yang diumumkan.</li>
+      <li><strong>ngrok</strong>: server dibuka ke internet lewat tunnel ngrok (alamat <code>*.ngrok-free.dev</code>).
+        Lalu lintas antara extension dan ngrok memakai HTTPS. Koneksi HTTPS itu dibuka di server ngrok, lalu diteruskan
+        lewat tunnel terenkripsi ke komputer pengembang. Artinya semua permintaan (termasuk gambar yang Anda pilih,
+        email, dan kata sandi saat masuk) <strong>melewati server ngrok</strong>, dan ngrok dapat mencatat data teknis
+        permintaan (mis. alamat IP dan waktu) sesuai kebijakan privasi ngrok.</li>
+      <li><strong>Basis data MySQL di komputer pengembang</strong>: akun, pengaturan, kuota, riwayat teks, laporan, dan
+        transaksi disimpan di MySQL pada komputer yang sama. Basis data tidak dibuka ke internet.</li>
+      <li><strong>File gambar tidak disimpan</strong>. Agar gambar yang sama tidak diproses dua kali, server hanya menyimpan
+        sidik (hash SHA-256) gambar dan teks deskripsinya di memori paling lama 24 jam. Cache ini hilang saat server
+        dinyalakan ulang.</li>
     </ul>
 
-    <h2>4. Mikrofon</h2>
+    <h2>4. Penyedia AI dan pihak ketiga</h2>
+    <ul>
+      <li><strong>Google Gemini API</strong> (penyedia utama): untuk setiap gambar yang Anda pilih, server mengirim ke Google
+        <strong>gambar itu</strong> (diubah ke JPEG), <strong>teks alt dan keterangan gambar</strong> serta <strong>judul
+        halaman</strong> bila ada (masing-masing maks. 300 karakter), bahasa deskripsi, dan instruksi NaraVisi.
+        Nama, email, sandi, ID akun, alamat halaman, dan alamat gambar <strong>tidak</strong> dikirim. Pada tingkat gratis
+        Google AI Studio, data tersebut <strong>dapat dipakai Google untuk meningkatkan produknya</strong>.</li>
+      <li><strong>OpenRouter</strong> (cadangan, hanya bila pengelola server mengaktifkannya): bila semua model Gemini
+        gagal (mis. kuota habis), data yang sama seperti di atas dikirim ke OpenRouter dan dapat diteruskan ke penyedia
+        model di belakangnya. Ketentuan data OpenRouter dan penyedia model berlaku. Saat ini cadangan ini
+        <strong>tidak aktif</strong> kecuali pengelola mengisi kuncinya.</li>
+      <li><strong>Bila semua AI cloud penuh</strong>, tidak ada gambar yang dikirim ke tempat lain: extension membacakan hasil
+        pengenalan di perangkat Anda dan kuota Anda tidak terpakai.</li>
+      <li><strong>Midtrans Sandbox</strong>: hanya untuk mencoba pembayaran Premium. Ini <strong>mode uji</strong>, tidak ada
+        uang sungguhan yang ditagih. Server mengirim nomor pesanan, nama paket, nominal, serta <strong>nama dan email akun
+        Anda</strong> ke Midtrans (data pelanggan transaksi). Data pembayaran yang Anda isi di halaman Midtrans tidak pernah melewati server NaraVisi.</li>
+      <li><strong>GitHub Pages</strong>: hanya menampung situs informasi ini; tidak menerima data dari extension.</li>
+    </ul>
+
+    <h2>5. Mikrofon</h2>
     <p>NaraVisi <strong>tidak memakai mikrofon</strong> dan tidak meminta izin mikrofon. Fitur perintah suara masih
       direncanakan; bila kelak ditambahkan, mikrofon hanya aktif setelah Anda mengizinkannya dan suara diproses di
       perangkat Anda.</p>
 
-    <h2>5. Izin extension</h2>
+    <h2>6. Izin extension</h2>
     <table>
       <thead><tr><th scope="col">Izin</th><th scope="col">Untuk apa</th></tr></thead>
       <tbody>
@@ -73,7 +100,7 @@
       </tbody>
     </table>
 
-    <h2>6. Hak Anda</h2>
+    <h2>7. Hak Anda</h2>
     <ul>
       <li><strong>Hapus riwayat</strong>: satu per satu atau semuanya, dari halaman Riwayat.</li>
       <li><strong>Hapus akun</strong>: di halaman Profil, ketik HAPUS dan kata sandi. Akun, riwayat, laporan, pengaturan, dan kuota dihapus permanen; catatan transaksi disimpan tanpa identitas sebagai bukti pembayaran.</li>

@@ -1,6 +1,6 @@
 # Kebijakan Privasi NaraVisi
 
-Berlaku untuk extension NaraVisi versi 1.2.1 (Microsoft Edge & Google Chrome) dan server NaraVisi. Pembaruan terakhir: 1 Desember 2026 (cache deskripsi tanpa gambar).
+Berlaku untuk extension NaraVisi versi 1.2.1 (Microsoft Edge & Google Chrome) dan server NaraVisi. Pembaruan terakhir: 1 Desember 2026 (server di komputer pengembang lewat ngrok, MySQL lokal; cache deskripsi tanpa gambar).
 
 NaraVisi membantu pengguna tunanetra memahami gambar di halaman web. Dokumen ini menjelaskan data apa yang diproses,
 di mana, dan untuk apa, dengan bahasa sederhana.
@@ -35,31 +35,49 @@ dimatikan di **Pengaturan → Otomatis** ("Deskripsi kilat tanpa AI", "Sebutkan 
 * **Baca berurutan** bawaannya mati dan hanya aktif setelah persetujuan yang dibacakan. Mode ini tidak pernah berjalan di
   Incognito, halaman dengan kolom kata sandi, atau situs dalam daftar pengecualian (bank, dompet digital, email).
 
-## 3. Pihak ketiga
+## 3. Di mana server dan data berada
 
-* **Google Gemini** (bila server memakai `CAPTION_PROVIDER=gemini`): gambar yang Anda pilih diteruskan server ke Google
-  untuk dideskripsikan. Pada tingkat gratis Google AI Studio, **data tersebut dapat dipakai Google untuk meningkatkan
-  produknya**. Pengelola server bisa memilih model lokal BLIP agar gambar tidak keluar dari server.
-* **OpenRouter** dan **Hugging Face Inference Providers** (bila pengelola server mengisi kuncinya di `CAPTION_CHAIN`):
-  cadangan AI cloud gratis yang dipakai bila Gemini gagal. Gambar yang Anda pilih dikirim ke penyedia itu, dan bisa
-  diteruskan ke penyedia model di belakangnya, untuk dideskripsikan. Ketentuan data masing-masing penyedia berlaku
-  (model gratis bisa mencatat permintaan). Tanpa kunci, penyedia ini tidak pernah dipakai.
-* **Ringkasnya, pihak yang mungkin menerima gambar yang Anda pilih:** server NaraVisi, Google (Gemini), OpenRouter
-  beserta penyedia modelnya, dan Hugging Face beserta penyedia modelnya. Hanya yang diaktifkan pengelola server yang dipakai.
-  Penyedia dicoba berurutan: bila penyedia pertama gagal (mis. kuota habis), gambar yang sama dikirim ke penyedia
-  berikutnya. BLIP berjalan di server NaraVisi sendiri.
-* **Midtrans** (hanya untuk pembayaran Premium, mode Sandbox/simulasi).
-* **Penyedia hosting**: server NaraVisi berjalan di **Back4app Containers** (atau Microsoft Azure sebagai cadangan, atau laptop
-  pengelola lewat **ngrok** saat demo). Akun, riwayat teks, dan transaksi disimpan di basis data MySQL online
-  (**TiDB Cloud**) dengan koneksi terenkripsi TLS. File gambar tidak disimpan di mana pun.
+* **Server NaraVisi berjalan di komputer pengembang** (laptop pengelola proyek), bukan di pusat data. Server hanya bisa
+  dipakai saat komputer itu menyala, sesuai jadwal uji yang diumumkan.
+* **ngrok**: server dibuka ke internet lewat tunnel ngrok (alamat `*.ngrok-free.dev`). Lalu lintas antara extension dan
+  ngrok memakai HTTPS. Koneksi HTTPS itu dibuka di server ngrok, lalu diteruskan lewat tunnel terenkripsi ke komputer
+  pengembang. Artinya semua permintaan (termasuk gambar yang Anda pilih, email, dan kata sandi saat masuk) **melewati
+  server ngrok**, dan ngrok dapat mencatat data teknis permintaan (mis. alamat IP dan waktu) sesuai kebijakan privasi
+  ngrok.
+* **Basis data MySQL di komputer pengembang**: akun, pengaturan, kuota, riwayat teks, laporan, dan transaksi disimpan di
+  MySQL pada komputer yang sama. Basis data tidak dibuka ke internet.
+* File gambar tidak disimpan di mana pun (lihat bagian 2 untuk cache sidik gambar).
+
+## 4. Pihak ketiga
+
+* **Google Gemini API** (penyedia utama). Untuk setiap gambar yang Anda pilih, server mengirim ke Google:
+
+  | Dikirim | Tidak dikirim |
+  |---|---|
+  | gambar yang Anda pilih (diubah ke JPEG) | nama, email, kata sandi, ID akun |
+  | teks alt, keterangan gambar, dan judul halaman bila ada (masing-masing maks. 300 karakter) | alamat halaman dan alamat gambar |
+  | bahasa deskripsi (Indonesia/Inggris) dan instruksi NaraVisi | riwayat, kuota, data pembayaran |
+
+  Pada tingkat gratis Google AI Studio, **data tersebut dapat dipakai Google untuk meningkatkan produknya**.
+* **OpenRouter** (cadangan, hanya bila pengelola server mengisi kuncinya di `CAPTION_CHAIN`): bila semua model Gemini
+  gagal (mis. kuota habis), data yang sama seperti tabel di atas dikirim ke OpenRouter dan dapat diteruskan ke penyedia
+  model di belakangnya. Ketentuan data OpenRouter dan penyedia model berlaku (model gratis bisa mencatat permintaan).
+  Tanpa kunci, OpenRouter tidak pernah dipakai. Hal yang sama berlaku untuk Hugging Face Inference Providers, yang
+  juga hanya dipakai bila kuncinya diisi.
+* **Bila semua AI cloud penuh**, gambar tidak dikirim ke tempat lain: extension membacakan hasil pengenalan di perangkat
+  Anda dan kuota Anda tidak terpakai. Model lokal BLIP (bila dinyalakan) berjalan di server NaraVisi sendiri.
+* **Midtrans Sandbox** (hanya untuk mencoba pembayaran Premium): **mode uji**, tidak ada uang sungguhan yang ditagih.
+  Server mengirim nomor pesanan, nama paket, nominal, serta **nama dan email akun Anda** ke Midtrans (data pelanggan
+  transaksi). Data pembayaran yang Anda isi di halaman Midtrans tidak pernah melewati server NaraVisi.
+* **GitHub Pages** hanya menampung situs informasi NaraVisi dan tidak menerima data dari extension.
 * Fitur lokal pada bagian 1 **tidak** melibatkan pihak ketiga mana pun.
 
-## 4. Hak Anda
+## 5. Hak Anda
 
 * Menghapus satu atau semua Riwayat, dan menghapus akun beserta seluruh datanya, dari halaman Profil/Riwayat.
 * Mematikan fitur lokal maupun Baca berurutan kapan saja di Pengaturan.
 
-## 5. Izin extension
+## 6. Izin extension
 
 | Izin | Untuk apa |
 |---|---|
