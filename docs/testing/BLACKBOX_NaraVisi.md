@@ -56,7 +56,7 @@ langkah di luar batas diuji. Batas yang diuji di dokumen ini:
 | **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 192 di atas) | idem | 10/10 lulus |
 | **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 → 135/135 → 137/137 → **138/138** lulus (1 Des: +1 skenario AI penuh) |
 | **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 → 68/68 → **100/100** lulus |
-| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 → 124/124 → **148/148** lulus (+22 subtes; 1 Des: +14 tes kuota, +10 jalur white box F6 revisi) |
+| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 → 124/124 → 148/148 → **170/170** lulus (+22 subtes; 1 Des: +14 tes kuota, +10 jalur F6 revisi, +15 tes beberapa model, +7 jalur F12) |
 
 Kasus yang hanya dapat dibuktikan dengan perangkat sungguhan (suara nyata, NVDA, Chrome biasa, Midtrans Sandbox,
 model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikosongkan** dan langkahnya ada di
@@ -357,7 +357,8 @@ Containers Free (0.25 CPU, 256 MB RAM, tanpa kartu). Domain hosting yang bisa ti
 Kuota Gemini gratis sangat kecil (±5 permintaan/menit, ±20/hari per model). Server kini membedakan 429
 (`RESOURCE_EXHAUSTED`, kuota) dari 504/timeout (Google lambat), mengistirahatkan penyedia yang kuotanya habis, dan
 menyimpan cache deskripsi per hash gambar. Semua hasil di tabel ini berasal dari tes otomatis yang dijalankan
-1 Desember 2026, kecuali BB-ASAP-02 (uji asap terhadap server **lokal**).
+1 Desember 2026, kecuali BB-ASAP-02 (uji asap terhadap server **lokal**) dan BB-KUO-21/22 (1 permintaan nyata per
+model ke Gemini API). BB-KUO-14..22 ditambahkan pada Langkah 2b (beberapa model Gemini berurutan, `GEMINI_MODELS`).
 
 | ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|---|---|
@@ -374,6 +375,15 @@ menyimpan cache deskripsi per hash gambar. Semua hasil di tabel ini berasal dari
 | BB-KUO-11 | PF-13, RNF-13 | Batas cache & privasi (BVA) | LRU 2 entri; TTL 1000 ms (t = 999 / 2000); `DESCRIPTION_CACHE_SIZE` kosong / `0` / `-1` | unit `createDescriptionCache`, `loadConfig` | entri terlama dibuang; masih ada di 999 ms, hilang di 2000 ms; bawaan 300, 0 = mati, −1 ditolak; kunci = 64 heksa + `:id` tanpa base64 gambar | Sesuai. B:descriptionCache "kunci = hash SHA-256…", "LRU…", "kedaluwarsa setelah TTL…", "config: DESCRIPTION_CACHE_SIZE…" | Lulus |
 | BB-KUO-12 | PF-13, PF-05 | Extension saat AI cloud penuh | backend `AI_BUSY`; detektor lokal palsu "2 orang, 1 sepeda" | Alt+Shift+K → pilih gambar 4 → Enter | status & suara: "Layanan AI sedang penuh. Saya bacakan hasil pengenalan di perangkat Anda. Deskripsi sederhana (tanpa AI): … Kuota Anda tidak terpakai."; kuota & riwayat tidak berubah | Sesuai. E "PF-13: AI cloud penuh (AI_BUSY) → …" | Lulus |
 | BB-KUO-13 | PF-13 | `/health` backend memuat statistik cache | setelah cache hit | GET `/api/v1/health` | `cache.aktif` true, `hit` ≥ 1; tanpa teks deskripsi/JWT secret | Sesuai. B:descriptionCache "/health memuat statistik cache tanpa isi deskripsi" | Lulus |
+| BB-KUO-14 | PF-13 | Konfigurasi `GEMINI_MODELS` (EP) | `" gemini-3.5-flash-lite, models/gemini-3.1-flash-lite ,gemini-3.5-flash-lite,, "`; `GEMINI_MODELS` + `GEMINI_MODEL=lama`; hanya `GEMINI_MODEL`; production hanya `GEMINI_MODELS` / keduanya kosong | `parse_models`, `load_settings`, `production_problems`, `build_service` | urutan dipertahankan, awalan `models/` & duplikat dibuang; `GEMINI_MODELS` menang; `GEMINI_MODEL` lama tetap jalan; production sah, kosong ditolak; satu mata rantai per model | Sesuai. P:test_model_gemini kelas `TestKonfigurasiModel` (5 tes) | Lulus |
+| BB-KUO-15 | PF-13 | Model 1 429 → model 2 sukses; model 1 istirahat sendiri | model 1: 429 `retryDelay 37s`; model 2 sukses; jam palsu | 3× `describe` (jam +38 dtk sebelum ke-3) | ke-1: model 2, `MODEL_BUSY`; ke-2: hanya model 2 dipanggil; `/health` model 1 `istirahat`, model 2 `ready`; ke-3: model 1 lagi | Sesuai. P:test_model_gemini "test_model1_429_model2_sukses_lalu_model1_istirahat" | Lulus |
+| BB-KUO-16 | PF-13 | Kuota **harian** model 1 habis (BVA 60 dtk vs 24 jam) | 429 `…PerDayPerProjectPerModel…` pada model 1 | `describe`, `/health` | model 2 dipakai; istirahat model 1 > 60 dtk dan ≤ 24 jam + 5 dtk (sampai tengah malam Pasifik) | Sesuai. P:test_model_gemini "test_kuota_harian_model1_model2_tetap_dipakai" | Lulus |
+| BB-KUO-17 | PF-13 | Semua model Gemini 429 → OpenRouter | 2 model 429, OpenRouter sukses | 2× `describe` | OpenRouter menjawab (`MODEL_BUSY`); permintaan ke-2 tidak memanggil model Gemini mana pun | Sesuai. P:test_model_gemini "test_semua_gemini_429_lalu_openrouter" | Lulus |
+| BB-KUO-18 | PF-13, RF-09 | Semua penyedia gagal → hasil lokal + kuota kembali | 2 model 429 + OpenRouter 429 | POST `/caption` | 429 `MODEL_BUSY` → backend `AI_BUSY` + kuota kembali (BB-KUO-08) → extension hasil lokal (BB-KUO-12) | Sesuai. P:test_model_gemini "test_semua_gagal_model_busy" | Lulus |
+| BB-KUO-19 | PF-13, RNF-10 | `/health` per model tanpa rahasia | model 1 429 (45s) | POST `/caption`, GET `/health` | dua entri `gemini` dengan `model` masing-masing: `istirahat` / `ready`; kunci tidak muncul | Sesuai. P:test_model_gemini "test_health_per_model_tanpa_rahasia" | Lulus |
+| BB-KUO-20 | PF-13, RF-10 | Gemma = mode teks + validasi | `gemma-4-31b-it`: JSON dalam ```` ```json ````; teks biasa; `jenis` "lukisan"; jawaban kosong; model Gemini yang menolak JSON mode (400); Gemma paling akhir | `describe_structured`, rantai 3 model | tanpa `response_schema`/`system_instruction`, aturan di prompt; JSON diurai; bukan JSON → `lainnya`/`rendah`; jenis asing → `lainnya`; kosong → `MODEL_BAD_OUTPUT`; 400 → beralih sekali ke mode teks; Gemma dipakai setelah 2 model 429 | Sesuai. P:test_model_gemini kelas `TestGemmaModeTeks` (5 tes) | Lulus |
+| BB-KUO-21 | PF-13 | Uji nyata Flash-Lite (1 permintaan per model) | `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`; gambar `img-0001.jpg` (infografis Sumpah Pemuda); batas 60 dtk | skrip uji nyata (kunci tidak dicetak) | deskripsi valid berbahasa Indonesia, jenis benar | 1 Des 2026: keduanya LULUS, JSON mode, jenis `infografis`, keyakinan `tinggi`; 4.193 ms dan 7.207 ms. `LAMPIRAN/uji-online/uji-model-gemini-2026-12-01.txt` | Lulus |
+| BB-KUO-22 | PF-13 | Uji nyata Gemma 4 31B (1 permintaan) | `gemma-4-31b-it`, mode teks, gambar & batas waktu sama | idem | deskripsi valid dalam 60 dtk | 1 Des 2026: **tidak menjawab dalam 60 dtk** (`MODEL_TIMEOUT`, 59.682 ms). Dukungan gambar belum terbukti; tidak diulang karena batas 1 permintaan. Gemma tidak dimasukkan ke `GEMINI_MODELS` yang disarankan | **Gagal** |
 | BB-ASAP-01 | RNF-07 | HSTS hanya untuk HTTPS | `X-Forwarded-Proto: https` / tanpa header | GET `/api/v1/health` (Express) | HSTS `max-age=15552000` hanya pada HTTPS; `nosniff`, `no-referrer`, tanpa `X-Powered-By` | Sesuai. B:production "HSTS hanya bila X-Forwarded-Proto: https…" | Lulus |
 | BB-ASAP-02 | Deploy | Skrip uji asap lengkap terhadap server **lokal** | backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite, `http://localhost:3999` | `node scripts/uji-asap-server.mjs --url http://localhost:3999 --out …` | semua LULUS; HTTPS/HSTS dilewati (alamat http) | 1 Des 2026 08.33 WITA: semua LULUS (health 123 ms pertama, berikutnya median 8 ms; CORS GET & preflight ditolak; rate limit 429; deskripsi mock 201; akun uji terhapus). `LAMPIRAN/uji-online/uji-asap-lokal-2026-12-01.txt`. Server online **[BELUM DIUJI]** | Lulus (lokal) |
 
@@ -415,14 +425,15 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis) | 66 | 66 | 0 | 0 | 0 |
-| **Total** | **216** | **206** | **0** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis) | 75 | 74 | 1 | 0 | 0 |
+| **Total** | **225** | **214** | **1** | **9** | **1** |
 
 | Uji di lingkungan deploy (bagian 6) | 18 kasus | – | – | 18 [BELUM DIUJI] | – |
 
-- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026, jalan ulang 30 November 2026 setelah
-  perubahan Render dan Back4app, maupun jalan ulang 1 Desember 2026 setelah fitur tahan kuota habis (backend 262/262,
-  ai-service 148/148 + 22 subtes, unit extension 100/100, e2e 138/138). Saat mengembangkan skenario e2e BB-KUO-12,
+- **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
+  kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
+  29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 262/262, ai-service 170/170 + 22 subtes,
+  unit extension 100/100, e2e 138/138). Saat mengembangkan skenario e2e BB-KUO-12,
   dua percobaan pertama gagal karena **tes**-nya (teks panel dari skenario sebelumnya membuat penantian langsung
   selesai); skenario dipindah ke setelah "server mati", lalu lulus. Kode aplikasi tidak diubah karena kegagalan itu.
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.

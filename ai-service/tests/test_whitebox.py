@@ -189,5 +189,70 @@ class TestCaptionRouterBasisPathRevisi(unittest.TestCase):
         self.assertEqual(rt.describe(IMG).provider, "gemini")
 
 
+class TestGeminiDescribeBasisPath(unittest.TestCase):
+    """F12 GeminiCaptioner.describe_structured (1 Desember 2026): V(G) = 7, jalur G1..G7 semuanya layak."""
+
+    def cap(self, model, *script):
+        from tests.test_model_gemini import FakePerModel
+
+        client = FakePerModel()
+        client.scripts = {model: list(script)}
+        from app.gemini import GeminiCaptioner
+
+        return GeminiCaptioner(api_key="kunci-uji", model_name=model, client=client), client
+
+    def test_g1_json_mode_sukses(self):
+        from tests.test_gemini import answer, response
+        cap, client = self.cap("gemini-x", response(answer()))
+        self.assertEqual(cap.describe_structured(IMG)["jenis"], "grafik")
+        self.assertEqual(len(client.calls), 1)
+
+    def test_g2_tolak_json_mode_lalu_mode_teks(self):
+        from google.genai import errors
+        from tests.test_gemini import answer, response
+        tolak = errors.ClientError(400, {"error": {"code": 400, "message": "Developer instruction is not enabled", "status": "INVALID_ARGUMENT"}})
+        cap, client = self.cap("gemini-x", tolak, response(answer(jenis="foto")))
+        self.assertEqual(cap.describe_structured(IMG)["jenis"], "foto")
+        self.assertFalse(cap.json_mode)
+        self.assertEqual(len(client.calls), 2)
+
+    def test_g3_filter_keamanan(self):
+        from tests.test_gemini import response
+        cap, _ = self.cap("gemini-x", response(None, finish_reason="SAFETY"))
+        with self.assertRaises(ProviderError) as ctx:
+            cap.describe_structured(IMG)
+        self.assertEqual(ctx.exception.code, "MODEL_SAFETY")
+
+    def test_g4_gemma_mode_teks_langsung(self):
+        from tests.test_gemini import response
+        cap, client = self.cap("gemma-4-31b-it", response("Kucing tidur di sofa."))
+        out = cap.describe_structured(IMG)
+        self.assertEqual((out["jenis"], out["keyakinan"]), ("lainnya", "rendah"))
+        self.assertEqual(len(client.calls), 1)
+
+    def test_g5_json_terpotong_max_tokens(self):
+        from tests.test_gemini import response
+        cap, _ = self.cap("gemini-x", response('{"jenis": "foto", "ringk', finish_reason="MAX_TOKENS"))
+        with self.assertLogs("naravisi.ai", level="WARNING") as logs, self.assertRaises(ProviderError) as ctx:
+            cap.describe_structured(IMG)
+        self.assertEqual(ctx.exception.code, "MODEL_BAD_OUTPUT")
+        self.assertTrue(any("terpotong" in m for m in logs.output))
+
+    def test_g6_json_rusak(self):
+        from tests.test_gemini import response
+        cap, _ = self.cap("gemini-x", response("{rusak"))
+        with self.assertLogs("naravisi.ai", level="WARNING") as logs, self.assertRaises(ProviderError) as ctx:
+            cap.describe_structured(IMG)
+        self.assertEqual(ctx.exception.code, "MODEL_BAD_OUTPUT")
+        self.assertTrue(any("tidak valid" in m for m in logs.output))
+
+    def test_g7_ringkasan_hanya_pembuka(self):
+        from tests.test_gemini import answer, response
+        cap, _ = self.cap("gemini-x", response(answer(ringkasan="Gambar ini menunjukkan")))
+        with self.assertRaises(ProviderError) as ctx:
+            cap.describe_structured(IMG)
+        self.assertEqual(ctx.exception.code, "MODEL_BAD_OUTPUT")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
 | Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, T-11, coverage 5.0a) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, T-11, T-12, coverage 5.0a) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -61,6 +61,7 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F9 | `mysqlSslFrom` | `backend/src/config.js:49` | TLS ke MySQL online TiDB/Aiven (deploy, RNF-07) | 28 | 20 | 9 | **10** | 10 lulus | 0 |
 | F10 | `tungguServerBangun` | `extension/shared/config.js:231` | tunggu Render bangun: pesan sekali, jeda bertahap, batas ±90 dtk (deploy, RNF-12) | 12 | 9 | 4 | **5** | 5 lulus | 0 |
 | F11 | bagian cache `descriptionService.describe` | `backend/src/services/descriptionService.js:61` | cache hash gambar: kapan AI dipanggil, kuota kembali, apa yang di-cache (PF-13) | 22 | 16 | 7 | **8** | 7 lulus | 1 |
+| F12 | `GeminiCaptioner.describe_structured` | `ai-service/app/gemini.py:230` | JSON mode / mode teks Gemma, beralih otomatis (RF-10/PF-13) | 21 | 16 | 6 | **7** | 7 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -2061,6 +2062,198 @@ Rank vektor-edge 8 jalur = 8 = V(G); 7 jalur layak ber-rank 7 dan melalui semua 
 | K7 | cache kosong, AI `AI_TIMEOUT` | kuota dikembalikan, galat tidak di-cache | AI_TIMEOUT, release 1×, cache.entri = 0 | Lulus | B:whitebox-cache "K7: miss, AI gagal…" |
 | K8 | – (tidak ada masukan yang bisa) | – | Tidak layak dieksekusi: cache mati (node 2 salah) membuat key = null sehingga node 5 tidak bisa bernilai "ya" | Tidak layak (infeasible) | – (semua edge-nya sudah dilalui jalur lain) |
 
+### F12 — Deskripsi Gemini: JSON mode / mode teks Gemma (ditambahkan 1 Desember 2026)
+
+- **Fungsi:** `GeminiCaptioner.describe_structured` · **Lokasi:** `ai-service/app/gemini.py:230` (baris 230–263) · **Kebutuhan:** RF-10, PF-13
+- Dipilih karena Langkah 2b menambah dua jalur baru: model `gemma-…` langsung memakai mode teks (node 6 → 7), dan
+  model yang menolak JSON mode/system instruction dengan galat 400 dialihkan sekali ke mode teks (node 2 → 3).
+  Galat lain dari `_call` (429, 504, jaringan) keluar sebagai `ProviderError` dan sudah dianalisis di F6.
+- Beberapa model Gemini berurutan (`GEMINI_MODELS`) **tidak** menambah node di F6: setiap model menjadi satu mata
+  rantai sendiri, dan kunci istirahatnya per model (`CaptionRouter.rest_key`). Jalur F6 J8–J10 berlaku per model
+  (diuji di `tests/test_model_gemini.py`, BB-KUO-15..19).
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```python
+230     def describe_structured(self, image: Image.Image, context: dict | None = None, lang: str = "id") -> dict:
+231         from google.genai import types
+232 
+233         buf = io.BytesIO()
+234         image.convert("RGB").save(buf, format="JPEG", quality=85)
+235         image_part = types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+236         try:
+237             response = self._call(self._contents(image_part, context, lang), self._config())
+238         except _TextModeNeeded:
+239             log.warning("Model %s menolak JSON mode/system instruction; beralih ke mode teks.", self.name)
+240             self.json_mode = False
+241             response = self._call(self._contents(image_part, context, lang), self._config())
+242 
+243         if _blocked(response):
+244             raise ProviderError("MODEL_SAFETY", MSG_SAFETY)
+245 
+246         raw = (getattr(response, "text", None) or "").strip()
+247         if not self.json_mode:
+248             return self._parse_text(raw)
+249         try:
+250             parsed = GeminiCaption.model_validate_json(raw)
+251         except (ValidationError, ValueError) as exc:
+252             if _truncated(response):
+253                 # Model "berpikir" memakai jatah max_output_tokens yang sama; bila habis, JSON terpotong.
+254                 log.warning("Jawaban Gemini terpotong (MAX_TOKENS, %d karakter); naikkan GEMINI_MAX_OUTPUT_TOKENS.", len(raw))
+255             else:
+256                 log.warning("Jawaban Gemini tidak valid (%d karakter): %s", len(raw), exc.__class__.__name__)
+257             raise ProviderError("MODEL_BAD_OUTPUT", MSG_BAD_OUTPUT) from exc
+258 
+259         out = parsed.model_dump()
+260         out["ringkasan"] = _LEADING_FILLER.sub("", out["ringkasan"].strip()).strip()
+261         if not out["ringkasan"]:
+262             raise ProviderError("MODEL_BAD_OUTPUT", MSG_BAD_OUTPUT)
+263         return out
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 233–235 | siapkan JPEG & image_part | proses |
+| 2 | 236–238 | try _call(isi sesuai mode), _TextModeNeeded? | **keputusan** |
+| 3 | 239–241 | log, json_mode = False, _call ulang (mode teks) | proses |
+| 4 | 243 | _blocked(response)? | **keputusan** |
+| 5 | 244 | raise MODEL_SAFETY | proses |
+| 6 | 246–247 | raw = response.text, mode teks? | **keputusan** |
+| 7 | 248 | return _parse_text(raw) | proses |
+| 8 | 249–251 | validasi JSON skema GeminiCaption, gagal? | **keputusan** |
+| 9 | 252 | _truncated (MAX_TOKENS)? | **keputusan** |
+| 10 | 254 | log: jawaban terpotong | proses |
+| 11 | 256 | log: jawaban tidak valid | proses |
+| 12 | 257 | raise MODEL_BAD_OUTPUT | proses |
+| 13 | 259–261 | out = dump, buang pembuka, ringkasan kosong? | **keputusan** |
+| 14 | 262 | raise MODEL_BAD_OUTPUT | proses |
+| 15 | 263 | return out | proses |
+| 16 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. siapkan JPEG & image_part"]
+  N2{"2. try _call(isi sesuai mode), _TextModeNeeded?"}
+  N3["3. log, json_mode = False, _call ulang (mode teks)"]
+  N4{"4. _blocked(response)?"}
+  N5["5. raise MODEL_SAFETY"]
+  N6{"6. raw = response.text, mode teks?"}
+  N7["7. return _parse_text(raw)"]
+  N8{"8. validasi JSON skema GeminiCaption, gagal?"}
+  N9{"9. _truncated (MAX_TOKENS)?"}
+  N10["10. log: jawaban terpotong"]
+  N11["11. log: jawaban tidak valid"]
+  N12["12. raise MODEL_BAD_OUTPUT"]
+  N13{"13. out = dump, buang pembuka, ringkasan kosong?"}
+  N14["14. raise MODEL_BAD_OUTPUT"]
+  N15["15. return out"]
+  N16(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N4
+  N3 --> N4
+  N4 -->|ya| N5
+  N4 -->|tidak| N6
+  N5 --> N16
+  N6 -->|ya| N7
+  N6 -->|tidak| N8
+  N7 --> N16
+  N8 -->|ya| N9
+  N8 -->|tidak| N13
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N12
+  N11 --> N12
+  N12 --> N16
+  N13 -->|ya| N14
+  N13 -->|tidak| N15
+  N14 --> N16
+  N15 --> N16
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n16((16))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n4
+  n3 --> n4
+  n4 -->|Y| n5
+  n4 -->|T| n6
+  n5 --> n16
+  n6 -->|Y| n7
+  n6 -->|T| n8
+  n7 --> n16
+  n8 -->|Y| n9
+  n8 -->|T| n13
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n12
+  n11 --> n12
+  n12 --> n16
+  n13 -->|Y| n14
+  n13 -->|T| n15
+  n14 --> n16
+  n15 --> n16
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- **E = 21**, **N = 16**, node predikat **P = 6** (node 2, 4, 6, 8, 9, 13).
+- Cara 1: V(G) = 21 − 16 + 2 = **7**
+- Cara 2: V(G) = 6 + 1 = **7**
+- Cara 3: 6 region tertutup + 1 region luar = **7**.
+- **V(G) = 7.**
+
+**4. Jalur independen**
+
+- **G1:** 1 → 2 → 4 → 6 → 8 → 13 → 15 → 16
+- **G2:** 1 → 2 → 3 → 4 → 6 → 7 → 16
+- **G3:** 1 → 2 → 4 → 5 → 16
+- **G4:** 1 → 2 → 4 → 6 → 7 → 16
+- **G5:** 1 → 2 → 4 → 6 → 8 → 9 → 10 → 12 → 16
+- **G6:** 1 → 2 → 4 → 6 → 8 → 9 → 11 → 12 → 16
+- **G7:** 1 → 2 → 4 → 6 → 8 → 13 → 14 → 16
+
+Rank vektor-edge 7 jalur = 7 = V(G); ketujuhnya layak dieksekusi dan melalui semua 21 edge.
+
+**5. Kasus uji per jalur** (`ai-service/tests/test_whitebox.py`, kelas `TestGeminiDescribeBasisPath`)
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| G1 | model Gemini, JSON sah | dict terstruktur, 1 panggilan | jenis grafik, 1 panggilan | Lulus | P:test_whitebox "test_g1_json_mode_sukses" |
+| G2 | model menolak JSON mode (400 "Developer instruction is not enabled"), lalu JSON | beralih ke mode teks, panggilan ke-2 berhasil | jenis foto, json_mode False, 2 panggilan | Lulus | P:test_whitebox "test_g2_tolak_json_mode_lalu_mode_teks" |
+| G3 | finish_reason SAFETY | MODEL_SAFETY | MODEL_SAFETY | Lulus | P:test_whitebox "test_g3_filter_keamanan" |
+| G4 | `gemma-4-31b-it`, jawaban teks biasa | mode teks langsung, jenis lainnya, keyakinan rendah | lainnya / rendah, 1 panggilan | Lulus | P:test_whitebox "test_g4_gemma_mode_teks_langsung" |
+| G5 | JSON terpotong, finish_reason MAX_TOKENS | log "terpotong", MODEL_BAD_OUTPUT | sesuai | Lulus | P:test_whitebox "test_g5_json_terpotong_max_tokens" |
+| G6 | `{rusak` | log "tidak valid", MODEL_BAD_OUTPUT | sesuai | Lulus | P:test_whitebox "test_g6_json_rusak" |
+| G7 | ringkasan hanya "Gambar ini menunjukkan" | MODEL_BAD_OUTPUT | MODEL_BAD_OUTPUT | Lulus | P:test_whitebox "test_g7_ringkasan_hanya_pembuka" |
+
 ## 5. Code coverage
 
 ### 5.0a Pembaruan 1 Desember 2026 (tahan kuota habis & cache)
@@ -2073,7 +2266,7 @@ Diukur ulang 1 Desember 2026 setelah commit `9a49f50` (F6 revisi, F11). Log: `LA
 |---|---|---|---|---|
 | Backend (`backend/test`) | 262/262 lulus | **94.47** | **91.26** | **94.53** |
 | Logika extension (`e2e/unit`) | 100/100 lulus | **94.53** | **90.74** | **91.26** |
-| ai-service (`trace`, baris saja) | 148/148 + 22 subtes lulus | `service.py` 97, `kuota.py` 97, `gemini.py` 92, `cloud.py` 85, `config.py` 98 | tidak tersedia | tidak tersedia |
+| ai-service (`trace`, baris saja) | 170/170 + 22 subtes lulus (setelah Langkah 2b) | `service.py` 97, `kuota.py` 97, `gemini.py` 92, `cloud.py` 85, `config.py` 98 | tidak tersedia | tidak tersedia |
 
 Modul yang berubah 1 Desember 2026:
 
@@ -2087,6 +2280,7 @@ Modul yang berubah 1 Desember 2026:
 | `backend/src/http/routes.js` | 100.00 | 97.78 | 97.22 | – |
 | `ai-service/app/kuota.py` (baru) | 97 (baris) | – | – | 30-31 (tanpa basis data zona waktu `tzdata`) |
 | `ai-service/app/service.py` | 97 (baris) | – | – | kelas BLIP asli |
+| `ai-service/app/gemini.py` (mode teks Gemma) | 92 (baris) | – | – | klien google-genai asli (162-164), 286-288 & 292 (`_parse_text`: validasi cadangan setelah `parse_structured` yang sudah menyaring) |
 
 `extension/background.js` & `content/content.js` (pesan "Layanan AI sedang penuh…") tidak diukur coverage karena
 berjalan di service worker / content script; perubahan itu diuji E2E (BB-KUO-12).
@@ -2278,6 +2472,8 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 
 | T-11 | (1 Des 2026) Analisis F6 lama tidak punya jalur untuk **kuota habis berulang**: setiap permintaan tetap memanggil Gemini dulu walau Gemini baru saja menjawab 429, sehingga satu kuota per menit habis untuk galat dan pengguna menunggu dua kali. Selain itu, Gemini 504 diulang sekali dulu (waktu tunggu ganda), dan bila Gemini 504 lalu OpenRouter 429, kode lama melempar galat pertama (MODEL_TIMEOUT) sehingga extension tidak tahu bahwa penyebabnya kuota penuh. | Celah desain (bukan bug fungsional) | Diperbaiki di `9a49f50`: node 7–8 (lewati provider yang istirahat), 13–14 (istirahatkan sesuai `retryDelay`/kuota harian/60 dtk), 18–19 (utamakan `MODEL_BUSY`); 504 → `MODEL_TIMEOUT` tanpa ulang. Tes F6 revisi J8–J10 + BB-KUO-01..07. |
 
+| T-12 | (1 Des 2026) Uji nyata `gemma-4-31b-it` (1 permintaan, mode teks, gambar infografis) tidak menjawab dalam 60 dtk (`MODEL_TIMEOUT`). Dukungan input gambar Gemma 4 lewat Gemini API **belum terbukti**. | Keterbatasan layanan luar | Gemma tidak dimasukkan ke `GEMINI_MODELS` yang disarankan; kode mode teks tetap ada dan diuji dengan klien palsu (F12 G4). |
+
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
 jalur utama pindah ke Render.
@@ -2297,20 +2493,21 @@ jalur utama pindah ke Render.
 | F9 `mysqlSslFrom` | 10 | 10 | 10 | 0 |
 | F10 `tungguServerBangun` | 5 | 5 | 5 | 0 |
 | F11 cache `descriptionService.describe` | 8 | 8 | 7 | 1 |
-| **Total** | **91** | **91** | **87** | **4** |
+| F12 `GeminiCaptioner.describe_structured` | 7 | 7 | 7 | 0 |
+| **Total** | **98** | **98** | **94** | **4** |
 
-1. Kesebelas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Kedua belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 91 jalur dasar, **87 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
+2. Dari 98 jalur dasar, **94 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
    tertulis (T-01, T-02 untuk F6 J11/J12, F11 K8). Tidak ada jalur layak yang tanpa tes. Rank vektor-edge setiap
-   himpunan jalur F6 dan F11 diperiksa dengan eliminasi Gauss (= V(G)).
+   himpunan jalur F6, F11, dan F12 diperiksa dengan eliminasi Gauss (= V(G)).
 3. Coverage 1 Desember 2026: backend 94.47% statement / 91.26% branch / 94.53% function, logika extension
    94.53% / 90.74% / 91.26%, ai-service `service.py` & `kuota.py` 97% baris (5.0a). Sebelumnya, 30 November 2026
    (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
    logika extension 94.47% / 90.66% / 91.18% (`config.js` ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak
    terukur karena pytest-cov tidak terpasang).
-4. Semua suite lulus pada 1 Desember 2026: backend 262/262, ai-service 148/148 (+22 subtes), unit extension 100/100,
+4. Semua suite lulus pada 1 Desember 2026: backend 262/262, ai-service 170/170 setelah Langkah 2b (148 sebelumnya; +22 subtes), unit extension 100/100,
    E2E 138/138. Sebelumnya, 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
    unit extension 95/95, E2E 137/137 (sebelum Render: 236, 124, 75, 135; 29 November 2026: 192, 121, 52, 131).
 5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; satu celah desain (T-10) ditemukan saat

@@ -8,12 +8,12 @@ diringkas ke modul aplikasi dan jalur absolutnya dipendekkan.
 |---|---|---|---|
 | `backend-test-coverage.log` | semua tes backend + laporan coverage (1 Des 2026, setelah tahan kuota habis & cache) | `cd backend && node --test --experimental-test-coverage --test-reporter=spec "test/**/*.test.js"` | 262/262 lulus |
 | `coverage-backend.txt` | potongan laporan coverage dari log di atas | – | statement 94.47%, branch 91.26%, function 94.53% |
-| `ai-service-pytest.log` | semua tes ai-service (1 Des 2026) | `cd ai-service && .venv\Scripts\python -m pytest -v` | 148 lulus + 22 subtes |
+| `ai-service-pytest.log` | semua tes ai-service (1 Des 2026) | `cd ai-service && .venv\Scripts\python -m pytest -v` | 170 lulus + 22 subtes |
 | `ai-service-coverage-trace.txt` | coverage baris ai-service dengan modul `trace` (1 Des 2026) | `.venv\Scripts\python -m trace --count --summary --missing --module pytest -q` | lihat berkas |
 | `extension-unit.log` | tes unit logika extension + coverage (1 Des 2026) | `cd e2e && node --test --experimental-test-coverage --test-reporter=spec unit/` | 100/100 lulus |
 | `coverage-extension-unit.txt` | potongan laporan coverage dari log di atas | – | statement 94.53%, branch 90.74%, function 91.26% |
 | `e2e.log` | E2E: extension asli di Chromium + backend + dashboard Admin + server online tiruan (Render tidur/HTML loading, domain lain, ngrok), AI cloud penuh (1 Des 2026, versi 1.2.1) | `cd e2e && npm test` | 138/138 lulus, audit axe-core 16× |
-| `uji-online/` | uji asap server: log lokal 1 Des 2026; log server online **[BELUM DIUJI]** (lihat `uji-online/README.md`) | `node scripts/uji-asap-server.mjs --url … --out …` | lokal: semua LULUS |
+| `uji-online/` | uji asap server: log lokal 1 Des 2026; uji nyata 1 permintaan per model Gemini (`uji-model-gemini-2026-12-01.txt`: 2 Flash-Lite lulus, Gemma 4 timeout); log server online **[BELUM DIUJI]** (lihat `uji-online/README.md`) | `node scripts/uji-asap-server.mjs --url … --out …` | lokal: semua LULUS |
 | `pemeriksaan-back4app/` | RAM server untuk Back4app 256 MB (heap Node 128 MB, BLIP mati) idle & selama 1 deskripsi; kontainer [BELUM DIUJI] | `node scripts/ukur-ram-server.mjs --lokal` | idle 154 MB, puncak 167 MB (< 230 MB); deskripsi Gemini 504 saat diukur |
 | `pemeriksaan-render/` | RAM server (BLIP mati) idle & selama 1 deskripsi; `docker stats` [BELUM DIUJI] | `node scripts/ukur-ram-server.mjs --lokal` | idle 154 MB, puncak 167 MB |
 
