@@ -1,6 +1,6 @@
 # Kebijakan Privasi NaraVisi
 
-Berlaku untuk extension NaraVisi versi 1.2.0 (Microsoft Edge & Google Chrome) dan server NaraVisi. Pembaruan terakhir: 30 November 2026 (server online gratis).
+Berlaku untuk extension NaraVisi versi 1.2.1 (Microsoft Edge & Google Chrome) dan server NaraVisi. Pembaruan terakhir: 1 Desember 2026 (cache deskripsi tanpa gambar).
 
 NaraVisi membantu pengguna tunanetra memahami gambar di halaman web. Dokumen ini menjelaskan data apa yang diproses,
 di mana, dan untuk apa, dengan bahasa sederhana.
@@ -27,7 +27,9 @@ dimatikan di **Pengaturan → Otomatis** ("Deskripsi kilat tanpa AI", "Sebutkan 
 
 * **Gambar yang Anda pilih** (tekan Enter, atau Baca berurutan bila Anda menyalakannya) dikirim ke server NaraVisi
   untuk dideskripsikan oleh AI. Server **tidak menyimpan berkas gambar**. Yang disimpan di Riwayat hanya teks
-  deskripsi, alamat halaman, dan alamat gambar.
+  deskripsi, alamat halaman, dan alamat gambar. Agar gambar yang sama tidak diproses AI dua kali, server menyimpan
+  **sidik (hash SHA-256) gambar** beserta teks deskripsinya di memori paling lama 24 jam. Gambar tidak bisa dibentuk
+  ulang dari sidik itu, dan cache ini hilang saat server dinyalakan ulang.
 * **Akun**: nama, email, dan kata sandi yang di-hash (tidak bisa dibaca kembali), pengaturan suara, kuota harian, dan
   laporan deskripsi yang Anda kirim.
 * **Baca berurutan** bawaannya mati dan hanya aktif setelah persetujuan yang dibacakan. Mode ini tidak pernah berjalan di

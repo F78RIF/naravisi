@@ -267,7 +267,18 @@ npm run build:extension -- --api https://NAMA.b4a.run --toko
 ```
 
 `--api` boleh tanpa `/api/v1`, karena dilengkapi otomatis. Hasilnya ada di `dist\`. Setelah `ALLOWED_ORIGINS` diubah,
-klik **Redeploy** di Back4app. Pasang ZIP sendiri dulu (`docs/PASANG_EXTENSION.md` Bagian A2), daftar akun, lalu coba
+klik **Redeploy** di Back4app.
+
+**ID extension & `ALLOWED_ORIGINS`.** Kunci `E:\kunci-naravisi\naravisi-extension.pem` dibuat 1 Desember 2026. ID ZIP
+Releases yang dihasilkannya selalu **`lmiclmfijkhmammedbldehbpbbfmhhme`** (dicetak lagi setiap build; cek ulang dengan
+`npm run extension:id -- "E:\kunci-naravisi\naravisi-extension.pem"`). Cadangkan berkas `.pem` itu: tanpa berkas itu
+ID berubah, dan semua pengguna ZIP harus memasang ulang.
+
+1. Back4app → aplikasi → **Settings → Environment Variables** → `ALLOWED_ORIGINS`.
+2. Isi `chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme` (tanpa `/` di akhir).
+3. Setelah Edge Add-ons menyetujui listing, tambahkan ID Edge dengan koma **tanpa spasi**:
+   `chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme,chrome-extension://<ID Edge>`.
+4. **Save** → **Redeploy**. Cek: `node scripts/uji-asap-server.mjs --url https://NAMA.b4a.run --tanpa-deskripsi`. Pasang ZIP sendiri dulu (`docs/PASANG_EXTENSION.md` Bagian A2), daftar akun, lalu coba
 Alt+Shift+K.
 
 ## 7. Microsoft Edge Add-ons
@@ -279,10 +290,11 @@ tambahkan **ID Edge** ke `ALLOWED_ORIGINS` di Back4app lalu **Redeploy**.
 ## 8. GitHub Releases
 
 ```powershell
-gh release create v1.2.0 "dist/naravisi-extension-1.2.0.zip" --title "NaraVisi 1.2.0" --notes-file "dist/RILIS-1.2.0.md"
+gh release create v1.2.1 "dist/naravisi-extension-1.2.1.zip" --title "NaraVisi 1.2.1" --notes-file "docs/RILIS_v1.2.md"
 ```
 
-Bisa juga lewat web: repo → **Releases** → **Draft a new release** → tag `v1.2.0` → seret ZIP → **Publish**. Jangan
+Bisa juga lewat web: repo → **Releases** → **Draft a new release** → tag `v1.2.1` → seret ZIP → salin isi
+`docs/RILIS_v1.2.md` (ganti `NAMA` dengan alamat server dan isi tautan kuesioner) → **Publish**. Jangan
 unggah `.pem` atau ZIP `-edge`.
 
 ## 9. GitHub Pages
