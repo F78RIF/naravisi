@@ -7,7 +7,10 @@ menulis log.
 |---|---|---|---|
 | `uji-asap-lokal-2026-12-01.txt` | **lokal** `http://localhost:3999` (backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite). Bukan server online | 1 Desember 2026, 08.33 WITA | semua LULUS. Cek HTTPS/HSTS dilewati karena alamatnya `http://` |
 | `uji-model-gemini-2026-12-01.txt` | Gemini API langsung (bukan server NaraVisi): 1 permintaan per model, gambar `img-0001.jpg` | 1 Desember 2026 | `gemini-3.5-flash-lite` & `gemini-3.1-flash-lite` LULUS; `gemma-4-31b-it` GAGAL (timeout 60 dtk) |
-| `uji-asap-b4a-<tanggal>.txt` | `https://NAMA.b4a.run` | **[BELUM DIUJI]** — URL server online belum tersedia saat dokumen ini dibuat | – |
+| `uji-asap-back4app-2026-12-01.txt` | Back4app `https://naravisi2-0njndehs.back4app` (alamat sementara ±60 mnt) | 1 Desember 2026, 09.35 WITA (dijalankan pemilik proyek) | semua LULUS kecuali **GAGAL**: HSTS tidak ada, batas login tidak pernah 429. Berkas berisi catatan laporan; keluaran asli belum ditempel |
+| `uji-asap-proxy-1hop-2026-12-01.txt` | lokal lewat proxy HTTPS tiruan 1 hop (seperti ngrok), setelah perbaikan | 1 Desember 2026, 09.43 WITA | semua LULUS; HSTS ada; 429 pada percobaan ke-11 |
+| `uji-asap-proxy-berlapis-2026-12-01.txt` | lokal lewat proxy tiruan berlapis (reproduksi dugaan Back4app), backend development | 1 Desember 2026 | 429 pada percobaan ke-21 (batas per akun); HSTS tidak ada (reproduksi temuan a di development) |
+| `uji-asap-ngrok-<tanggal>.txt` | server tetap ngrok | **[BELUM DIUJI]** (DP-21, DP-22) | – |
 
 Menjalankan uji online (memakai 1 kuota Gemini; tambahkan `--tanpa-deskripsi` untuk menghemat):
 

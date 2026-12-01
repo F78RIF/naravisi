@@ -6,7 +6,7 @@
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
 | Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, T-11, T-12, coverage 5.0a) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, F13, F1 revisi, T-11..T-13, coverage 5.0a) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -50,7 +50,7 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 
 | # | Fungsi | Lokasi | Alasan dipilih | E | N | P | **V(G)** | Jalur diuji | Infeasible |
 |---|---|---|---|---|---|---|---|---|---|
-| F1 | `login` | `backend/src/services/accountService.js:80` | cek sandi + batas 10 gagal (RF-05) | 19 | 15 | 5 | **6** | 6 lulus | 0 |
+| F1 | `login` (revisi 1 Des: + batas per akun) | `backend/src/services/accountService.js:93` | cek sandi + batas 10 gagal (RF-05) | 19 | 15 | 5 | **6** | 6 lulus | 0 |
 | F2 | `decodeImagePayload` | `backend/src/lib/image.js:41` | magic bytes & batas 5 MB (RF-09) | 38 | 25 | 14 | **15** | 14 lulus | 1 |
 | F3 | `increment (dipanggil reserve)` | `backend/src/services/quotaService.js:37` | pemesanan kuota atomik & balapan (RF-09) | 14 | 11 | 4 | **5** | 5 lulus | 0 |
 | F4 | `handleNotification` | `backend/src/services/paymentService.js:133` | webhook Midtrans: tanda tangan, nominal, Status API (RF-25) | 25 | 18 | 8 | **9** | 9 lulus | 0 |
@@ -62,6 +62,7 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F10 | `tungguServerBangun` | `extension/shared/config.js:231` | tunggu Render bangun: pesan sekali, jeda bertahap, batas ±90 dtk (deploy, RNF-12) | 12 | 9 | 4 | **5** | 5 lulus | 0 |
 | F11 | bagian cache `descriptionService.describe` | `backend/src/services/descriptionService.js:61` | cache hash gambar: kapan AI dipanggil, kuota kembali, apa yang di-cache (PF-13) | 22 | 16 | 7 | **8** | 7 lulus | 1 |
 | F12 | `GeminiCaptioner.describe_structured` | `ai-service/app/gemini.py:230` | JSON mode / mode teks Gemma, beralih otomatis (RF-10/PF-13) | 21 | 16 | 6 | **7** | 7 lulus | 0 |
+| F13 | middleware header keamanan (HSTS) | `backend/src/app.js:35` | HSTS di belakang proxy, CORS, preflight (RNF-07) | 13 | 10 | 4 | **5** | 5 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -76,50 +77,57 @@ Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus,
 
 ### F1 — Login: cek kata sandi + batas login gagal
 
-- **Fungsi:** `login` · **Lokasi:** `backend/src/services/accountService.js:80` (baris 80–98) · **Kebutuhan:** RF-05, RNF-09
+- **Fungsi:** `login` · **Lokasi:** `backend/src/services/accountService.js:93` (baris 93–114) · **Kebutuhan:** RF-05, RNF-09
+- **Revisi 1 Desember 2026** (temuan uji Back4app T-13): pembatas kedua per **akun** (20 gagal / 15 menit, kunci =
+  hash SHA-256 email) ditambahkan di samping pembatas per (akun, IP) (10 gagal). Keduanya digabung di node 5
+  (`max(...) > 0`) dan diperbarui bersama di node 10/11, jadi **struktur graf tidak berubah** (V(G) tetap 6). Isi node 4,
+  10, 11 diperbarui; nomor baris di bawah mengikuti kode baru.
 
 **1. Potongan kode** (nomor = nomor baris di berkas):
 
 ```js
-80    async function login(body, { ip = '-' } = {}) {
-81      const email = v.email(body);
-82      const kataSandi = typeof body?.kata_sandi === 'string' ? body.kata_sandi : '';
-83      if (!kataSandi) throw Errors.validation('kata_sandi', 'Kata sandi wajib diisi.');
-84  
-85      const key = `${email}|${ip}`;
-86      const wait = loginLimiter.blockedFor(key);
-87      if (wait > 0) throw Errors.tooManyAttempts(Math.ceil(wait / 60000));
-88  
-89      const user = await db.get('SELECT user_id, peran, status_akun, kata_sandi, tanggal_registrasi FROM users WHERE email = ?', [email]);
-90      const ok = await verifyPassword(kataSandi, user?.kata_sandi ?? DUMMY_HASH);
-91      if (!user || !ok) {
-92        loginLimiter.fail(key);
-93        throw Errors.invalidCredentials();
-94      }
-95      loginLimiter.reset(key);
-96      if (user.status_akun !== 'aktif') throw Errors.accountDisabled();
-97      return { token: issueToken(user), user: await profile(user.user_id) };
-98    }
+93    async function login(body, { ip = '-' } = {}) {
+94      const email = v.email(body);
+95      const kataSandi = typeof body?.kata_sandi === 'string' ? body.kata_sandi : '';
+96      if (!kataSandi) throw Errors.validation('kata_sandi', 'Kata sandi wajib diisi.');
+97  
+98      const akun = kunciAkun(email);
+99      const key = `${akun}|${ip}`;
+100     const wait = Math.max(loginLimiter.blockedFor(key), akunLimiter.blockedFor(akun));
+101     if (wait > 0) throw Errors.tooManyAttempts(Math.ceil(wait / 60000));
+102 
+103     const user = await db.get('SELECT user_id, peran, status_akun, kata_sandi, tanggal_registrasi FROM users WHERE email = ?', [email]);
+104     const ok = await verifyPassword(kataSandi, user?.kata_sandi ?? DUMMY_HASH);
+105     if (!user || !ok) {
+106       loginLimiter.fail(key);
+107       akunLimiter.fail(akun);
+108       throw Errors.invalidCredentials();
+109     }
+110     loginLimiter.reset(key);
+111     akunLimiter.reset(akun);
+112     if (user.status_akun !== 'aktif') throw Errors.accountDisabled();
+113     return { token: issueToken(user), user: await profile(user.user_id) };
+114   }
 ```
 
 **Pemetaan node → baris kode:**
 
 | Node | Baris | Isi | Jenis |
 |---|---|---|---|
-| 1 | 81–82 | email = v.email(body); kataSandi = … | proses |
-| 2 | 83 | kataSandi kosong? | **keputusan** |
-| 3 | 83 | throw 400 VALIDATION_ERROR | proses |
-| 4 | 85–86 | key = email/ip; wait = blockedFor(key) | proses |
-| 5 | 87 | wait > 0? | **keputusan** |
-| 6 | 87 | throw 429 TOO_MANY_ATTEMPTS | proses |
-| 7 | 89–90 | user = SELECT users; ok = verifyPassword(…) | proses |
-| 8 | 91 | user tidak ada? | **keputusan** |
-| 9 | 91 | sandi salah (!ok)? | **keputusan** |
-| 10 | 92–93 | loginLimiter.fail(key); throw 401 | proses |
-| 11 | 95 | loginLimiter.reset(key) | proses |
-| 12 | 96 | status_akun bukan aktif? | **keputusan** |
-| 13 | 96 | throw 403 ACCOUNT_DISABLED | proses |
-| 14 | 97 | return token + profil | proses |
+| 1 | 94–95 | email = v.email(body); kataSandi = … | proses |
+| 2 | 96 | kataSandi kosong? | **keputusan** |
+| 3 | 96 | throw 400 VALIDATION_ERROR | proses |
+| 4 | 98–100 | akun = hash(email); key = akun/ip; wait = max(blockedFor(key), blockedFor(akun)) | proses |
+| 5 | 101 | wait > 0? | **keputusan** |
+| 6 | 101 | throw 429 TOO_MANY_ATTEMPTS | proses |
+| 7 | 103–104 | user = SELECT users; ok = verifyPassword(…) | proses |
+| 8 | 105 | user tidak ada? | **keputusan** |
+| 9 | 105 | sandi salah (!ok)? | **keputusan** |
+| 10 | 106–108 | loginLimiter.fail(key); akunLimiter.fail(akun); throw 401 | proses |
+| 11 | 110–111 | loginLimiter.reset(key); akunLimiter.reset(akun) | proses |
+| 12 | 112 | status_akun bukan aktif? | **keputusan** |
+| 13 | 112 | throw 403 ACCOUNT_DISABLED | proses |
+| 14 | 113 | return token + profil | proses |
 | 15 | – | Selesai | akhir |
 
 **2a. Flowchart**
@@ -130,14 +138,14 @@ flowchart TD
   N1["1. email = v.email(body), kataSandi = …"]
   N2{"2. kataSandi kosong?"}
   N3["3. throw 400 VALIDATION_ERROR"]
-  N4["4. key = email/ip, wait = blockedFor(key)"]
+  N4["4. akun = hash(email), key = akun/ip, wait = max(blockedFor per IP, per akun)"]
   N5{"5. wait > 0?"}
   N6["6. throw 429 TOO_MANY_ATTEMPTS"]
   N7["7. user = SELECT users, ok = verifyPassword(…)"]
   N8{"8. user tidak ada?"}
   N9{"9. sandi salah (!ok)?"}
-  N10["10. loginLimiter.fail(key), throw 401"]
-  N11["11. loginLimiter.reset(key)"]
+  N10["10. fail(key), fail(akun), throw 401"]
+  N11["11. reset(key), reset(akun)"]
   N12{"12. status_akun bukan aktif?"}
   N13["13. throw 403 ACCOUNT_DISABLED"]
   N14["14. return token + profil"]
@@ -2254,6 +2262,139 @@ Rank vektor-edge 7 jalur = 7 = V(G); ketujuhnya layak dieksekusi dan melalui sem
 | G6 | `{rusak` | log "tidak valid", MODEL_BAD_OUTPUT | sesuai | Lulus | P:test_whitebox "test_g6_json_rusak" |
 | G7 | ringkasan hanya "Gambar ini menunjukkan" | MODEL_BAD_OUTPUT | MODEL_BAD_OUTPUT | Lulus | P:test_whitebox "test_g7_ringkasan_hanya_pembuka" |
 
+### F13 — Header keamanan & HSTS di belakang proxy (ditambahkan 1 Desember 2026)
+
+- **Fungsi:** middleware pertama `createApp` · **Lokasi:** `backend/src/app.js:35` (baris 35–49) · **Kebutuhan:** RNF-07, RNF-10
+- Dari temuan uji Back4app (T-13 a): HSTS dulu hanya bergantung pada `X-Forwarded-Proto`. Kini production dengan
+  `PUBLIC_URL` https selalu mengirim HSTS (node 2), dan selain itu hanya `req.secure` (node 3), yang membaca
+  `X-Forwarded-Proto` **hanya** dari proxy tepercaya (`TRUST_PROXY`). Kondisi `hstsSelalu || req.secure` dipecah menjadi
+  dua node keputusan.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```javascript
+35    const hstsSelalu = config.appEnv === 'production' && /^https:\/\//i.test(config.publicUrl || '');
+36    app.use((req, res, next) => {
+37      res.set('X-Content-Type-Options', 'nosniff');
+38      res.set('Referrer-Policy', 'no-referrer');
+39      // [RNF-07] HTTPS/TLS — selain itu HSTS dikirim bila permintaan HTTPS menurut Express: koneksi TLS langsung, atau
+40      // X-Forwarded-Proto: https dari proxy TEPERCAYA (TRUST_PROXY). Header dari klien langsung diabaikan.
+41      // http://localhost (pengembangan) tidak mendapat HSTS agar browser tidak terkunci ke https.
+42      if (hstsSelalu || req.secure) res.set('Strict-Transport-Security', HSTS);
+43      if (req.path.startsWith('/api/')) {
+44        // Hanya origin dari ALLOWED_ORIGINS (bukan '*'); lihat http/cors.js.
+45        res.set(corsHeaders(req.get('origin'), config.allowedOrigins));
+46        if (req.method === 'OPTIONS') return res.sendStatus(204);
+47      }
+48      next();
+49    });
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 37–38 | set nosniff & Referrer-Policy | proses |
+| 2 | 42 | hstsSelalu (production + PUBLIC_URL https)? | **keputusan** |
+| 3 | 42 | req.secure (TLS / X-Forwarded-Proto dari proxy tepercaya)? | **keputusan** |
+| 4 | 42 | set Strict-Transport-Security | proses |
+| 5 | 43 | path diawali /api/? | **keputusan** |
+| 6 | 45 | set header CORS | proses |
+| 7 | 46 | method OPTIONS? | **keputusan** |
+| 8 | 46 | return 204 | proses |
+| 9 | 48 | next() | proses |
+| 10 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. set nosniff & Referrer-Policy"]
+  N2{"2. hstsSelalu (production + PUBLIC_URL https)?"}
+  N3{"3. req.secure (TLS / X-Forwarded-Proto dari proxy tepercaya)?"}
+  N4["4. set Strict-Transport-Security"]
+  N5{"5. path diawali /api/?"}
+  N6["6. set header CORS"]
+  N7{"7. method OPTIONS?"}
+  N8["8. return 204"]
+  N9["9. next()"]
+  N10(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N4
+  N2 -->|tidak| N3
+  N3 -->|ya| N4
+  N3 -->|tidak| N5
+  N4 --> N5
+  N5 -->|ya| N6
+  N5 -->|tidak| N9
+  N6 --> N7
+  N7 -->|ya| N8
+  N7 -->|tidak| N9
+  N8 --> N10
+  N9 --> N10
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n1 --> n2
+  n2 -->|Y| n4
+  n2 -->|T| n3
+  n3 -->|Y| n4
+  n3 -->|T| n5
+  n4 --> n5
+  n5 -->|Y| n6
+  n5 -->|T| n9
+  n6 --> n7
+  n7 -->|Y| n8
+  n7 -->|T| n9
+  n8 --> n10
+  n9 --> n10
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- **E = 13**, **N = 10**, node predikat **P = 4** (node 2, 3, 5, 7).
+- Cara 1: V(G) = 13 − 10 + 2 = **5**
+- Cara 2: V(G) = 4 + 1 = **5**
+- Cara 3: 4 region tertutup + 1 region luar = **5**.
+- **V(G) = 5.**
+
+**4. Jalur independen**
+
+- **H1:** 1 → 2 → 4 → 5 → 9 → 10
+- **H2:** 1 → 2 → 3 → 5 → 9 → 10
+- **H3:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 9 → 10
+- **H4:** 1 → 2 → 3 → 5 → 6 → 7 → 8 → 10
+- **H5:** 1 → 2 → 4 → 5 → 6 → 7 → 9 → 10
+
+Rank vektor-edge 5 jalur = 5 = V(G); kelimanya layak dan melalui semua 13 edge.
+
+**5. Kasus uji per jalur** (`backend/test/proxy.test.js`, blok "WB F13 …", adaptor Express asli)
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| H1 | production, `PUBLIC_URL=https://…`, GET `/` | HSTS, tanpa CORS | HSTS ada, CORS tidak ada | Lulus | B:proxy "H1: production https, bukan /api/…" |
+| H2 | development, http biasa, GET `/` | tanpa HSTS, tanpa CORS | sesuai | Lulus | B:proxy "H2: development tanpa HTTPS…" |
+| H3 | development, `TRUST_PROXY=1`, `X-Forwarded-Proto: https`, GET `/api/v1/health` dari origin extension | HSTS + CORS, 200 | sesuai | Lulus | B:proxy "H3: development, proxy tepercaya https…" |
+| H4 | development, OPTIONS `/api/v1/auth/login` | 204, tanpa HSTS | sesuai | Lulus | B:proxy "H4: development, OPTIONS /api/…" |
+| H5 | production https, GET `/api/v1/health` dari origin extension | HSTS + CORS, 200 | sesuai | Lulus | B:proxy "H5: production https, GET /api/…" |
+
 ## 5. Code coverage
 
 ### 5.0a Pembaruan 1 Desember 2026 (tahan kuota habis & cache)
@@ -2474,6 +2615,8 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 
 | T-12 | (1 Des 2026) Uji nyata `gemma-4-31b-it` (1 permintaan, mode teks, gambar infografis) tidak menjawab dalam 60 dtk (`MODEL_TIMEOUT`). Dukungan input gambar Gemma 4 lewat Gemini API **belum terbukti**. | Keterbatasan layanan luar | Gemma tidak dimasukkan ke `GEMINI_MODELS` yang disarankan; kode mode teks tetap ada dan diuji dengan klien palsu (F12 G4). |
 
+| T-13 | (1 Des 2026, uji asap **nyata** Back4app 09.35 WITA, dilaporkan pemilik proyek) **(a)** tanpa header HSTS; **(b)** login salah berulang selalu 401, tidak pernah 429. Penyebab: HSTS hanya dikirim bila `X-Forwarded-Proto` = https, dan batas login hanya per (email, `req.ip`). Di balik proxy berlapis, `req.ip` dengan `TRUST_PROXY=1` adalah IP hop dalam yang dapat berganti tiap permintaan, dan hop dalam dapat meneruskan `X-Forwarded-Proto: http`. Proxy tiruan berlapis mereproduksi keduanya (`LAMPIRAN/uji-online/uji-asap-proxy-berlapis-2026-12-01.txt`). | **Bug** (deploy di balik proxy) | Diperbaiki: HSTS selalu di production dengan `PUBLIC_URL` https (F13), batas kedua per akun ter-hash (F1 revisi), `TRUST_PROXY` bawaan production 1 hop. Tes `backend/test/proxy.test.js`; uji ulang online DP-21/DP-22 [BELUM DIUJI]. |
+
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
 jalur utama pindah ke Render.
@@ -2494,20 +2637,21 @@ jalur utama pindah ke Render.
 | F10 `tungguServerBangun` | 5 | 5 | 5 | 0 |
 | F11 cache `descriptionService.describe` | 8 | 8 | 7 | 1 |
 | F12 `GeminiCaptioner.describe_structured` | 7 | 7 | 7 | 0 |
-| **Total** | **98** | **98** | **94** | **4** |
+| F13 middleware header keamanan (HSTS) | 5 | 5 | 5 | 0 |
+| **Total** | **103** | **103** | **99** | **4** |
 
-1. Kedua belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Ketiga belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 98 jalur dasar, **94 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
+2. Dari 103 jalur dasar, **99 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
    tertulis (T-01, T-02 untuk F6 J11/J12, F11 K8). Tidak ada jalur layak yang tanpa tes. Rank vektor-edge setiap
-   himpunan jalur F6, F11, dan F12 diperiksa dengan eliminasi Gauss (= V(G)).
+   himpunan jalur F6, F11, F12, dan F13 diperiksa dengan eliminasi Gauss (= V(G)).
 3. Coverage 1 Desember 2026: backend 94.47% statement / 91.26% branch / 94.53% function, logika extension
    94.53% / 90.74% / 91.26%, ai-service `service.py` & `kuota.py` 97% baris (5.0a). Sebelumnya, 30 November 2026
    (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
    logika extension 94.47% / 90.66% / 91.18% (`config.js` ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak
    terukur karena pytest-cov tidak terpasang).
-4. Semua suite lulus pada 1 Desember 2026: backend 262/262, ai-service 170/170 setelah Langkah 2b (148 sebelumnya; +22 subtes), unit extension 100/100,
+4. Semua suite lulus pada 1 Desember 2026: backend 274/274 setelah perbaikan proxy (262 sebelumnya), ai-service 170/170 setelah Langkah 2b (148 sebelumnya; +22 subtes), unit extension 100/100,
    E2E 138/138. Sebelumnya, 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
    unit extension 95/95, E2E 137/137 (sebelum Render: 236, 124, 75, 135; 29 November 2026: 192, 121, 52, 131).
 5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; satu celah desain (T-10) ditemukan saat

@@ -74,6 +74,12 @@ Back4app Containers Free: **256 MB RAM, 0.25 CPU**, alamat `https://NAMA.b4a.run
 direset tiap awal bulan; bila terlampaui, Back4app memberi tahu lalu **memblokir** kontainer gratis sampai bulan
 berikutnya (pakai cadangan bagian 12/15).
 
+> **Pengalaman nyata 1 Desember 2026:** server Back4app Free yang dibuat pemilik proyek
+> (`https://naravisi2-0njndehs.back4app`) hanya berupa **alamat sementara ±60 menit**. Karena itu Back4app dipakai
+> sebagai **bukti uji cloud** (uji asap DP-17, screenshot `BUKTI_DEPLOY.md`), **bukan server tetap**. Server tetap
+> untuk penguji = **ngrok dari laptop dengan jadwal uji** (bagian 15). Hasil uji Back4app itu: semua LULUS kecuali HSTS
+> dan batas login gagal (DP-19/DP-20), yang sudah diperbaiki (lihat `TRUST_PROXY` di 3.1).
+
 ### 3.1 Buat aplikasi
 
 1. Push repo ke GitHub (publik) — dijalankan sendiri.
@@ -123,6 +129,16 @@ berikutnya (pakai cadangan bagian 12/15).
 
 Sangat disarankan (kuota Gemini gratis kecil): `CAPTION_CHAIN=gemini,openrouter` + `OPENROUTER_API_KEY` +
 `OPENROUTER_MODEL`. Cara memilihnya ada di **3.5**. Opsional: `DB_SSL_CA` (hanya Aiven), `DESCRIPTION_CACHE_SIZE`.
+
+**`TRUST_PROXY`** (jumlah hop reverse proxy di depan backend) tidak perlu diisi: bawaan production = `1`, cocok untuk
+Back4app, ngrok, dan nginx. Jangan pernah mengisi `true`, karena nilai itu membuat `X-Forwarded-For` palsu dari
+klien mana pun dipercaya (ditolak saat start). Bila uji asap menulis *"Yang menahan batas per AKUN… periksa
+TRUST_PROXY"* (429 baru muncul pada percobaan ke-21), berarti ada lebih dari satu proxy: isi `TRUST_PROXY=2`, Redeploy,
+lalu uji lagi sampai 429 muncul pada percobaan ke-11. Login tetap aman walau pengaturan ini belum tepat, karena ada
+batas kedua per akun (20 gagal / 15 menit).
+
+HSTS (`Strict-Transport-Security: max-age=15552000; includeSubDomains`) selalu dikirim di production bila
+`PUBLIC_URL` diawali `https://`, jadi tidak bergantung pada header dari proxy.
 
 Yang **tidak perlu** diisi: `APP_ENV`, `DB_DRIVER`, `DB_SSL`, `TRUST_PROXY`, `CAPTION_PROVIDER`, `NODE_OPTIONS`,
 `MALLOC_ARENA_MAX` (sudah diatur di image).
@@ -392,7 +408,21 @@ git pull space main --allow-unrelated-histories --no-edit   # pertama kali
 git push space main
 ```
 
-## 15. Cadangan demo: ngrok dari laptop
+## 15. Server tetap untuk penguji: ngrok dari laptop (dengan jadwal uji)
+
+Karena Back4app Free hanya memberi alamat sementara (±60 menit, bagian 3), server yang dipakai penguji adalah laptop
+pemilik proyek yang dibuka ke internet lewat **ngrok** (domain statis gratis, HTTPS dari ngrok). Laptop harus menyala,
+jadi umumkan **jadwal uji** ke penguji, mis. di catatan rilis dan Google Form:
+
+| Hari | Jam (WITA) | Catatan |
+|---|---|---|
+| Senin–Jumat | 19.00–22.00 | contoh; sesuaikan, tulis juga di `docs/RILIS_v1.2.md` |
+| Sabtu | 09.00–12.00 | contoh |
+
+Di luar jadwal, extension membacakan "Tidak dapat terhubung ke server NaraVisi" dan tetap memberi hasil pengenalan di
+perangkat. Skrip ngrok sudah mengisi `TRUST_PROXY=1` (ngrok = 1 hop). Setelah server menyala, jalankan
+`node scripts/uji-asap-server.mjs --url https://nama-anda.ngrok-free.app --tanpa-deskripsi` sebagai bukti
+(DP-21, DP-22).
 
 1. `winget install --id ngrok.ngrok` → daftar di <https://dashboard.ngrok.com> (gratis) → salin **Authtoken** →
    `ngrok config add-authtoken <TOKEN>`. Token disimpan di konfigurasi ngrok, bukan di repo.
@@ -421,6 +451,8 @@ git push space main
 | `/health` → `"ai":{"ok":false}` | kunci/model Gemini salah atau ai-service mati | Logs: cari `ai-service berhenti` / galat Gemini; perbaiki variabel |
 | Deskripsi sering "terlalu lama menjawab" (`AI_TIMEOUT`) | Gemini lambat, CPU 0.25 | naikkan `AI_TIMEOUT_MS` (mis. 45000–60000) → Redeploy |
 | Extension: "Layanan AI sedang penuh…" lalu deskripsi sederhana | kuota Gemini (dan OpenRouter) habis; `/health` → `state: istirahat` | tunggu `istirahat_detik`; isi OpenRouter (3.5); kuota harian pulih ±15.00/16.00 WITA |
+| Uji asap: `Strict-Transport-Security: TIDAK ADA` | `PUBLIC_URL` bukan `https://…`, atau server belum memakai versi 1 Des 2026 | isi `PUBLIC_URL` dengan alamat https sebenarnya → Redeploy |
+| Uji asap: login salah selalu 401, 429 baru pada percobaan ke-21 | IP klien tidak terbaca (proxy lebih dari 1 hop) | `TRUST_PROXY=2` → Redeploy (bagian 3.1) |
 | `/health` → `openrouter` `tanpa_kunci` | `OPENROUTER_API_KEY` atau `OPENROUTER_MODEL` kosong | isi keduanya (3.5) → Redeploy |
 | Kontainer berhenti berulang, log `backend berhenti (kode 1)` | backend gagal start (konfigurasi/DB), pengawas mematikan semua | baca baris galat tepat di atasnya |
 | Extension: "Server sedang dinyalakan…" lalu "belum menyala setelah 90 detik" | build ulang / start lama / kontainer diblokir (jatah habis) | tunggu 1–2 menit lalu tekan Enter lagi; cek dasbor Back4app |

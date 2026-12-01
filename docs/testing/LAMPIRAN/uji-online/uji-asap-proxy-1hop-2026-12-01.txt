@@ -1,0 +1,25 @@
+Uji asap server NaraVisi — 2026-12-01T01:43:10.321Z (1 Desember 2026 pukul 09.43.10 WITA)
+Server: https://127.0.0.1:8443
+CATATAN Respons pertama: status 200 dalam 123 ms
+CATATAN Server siap (health 200 + ai.ok) setelah 123 ms sejak permintaan pertama
+LULUS  GET /health → 200, status=ok, ai.ok=true, provider=mock
+CATATAN Waktu /health berikutnya (server sudah bangun): 12, 7, 6 ms (median 7 ms)
+CATATAN Penyedia AI: mock=ready
+LULUS  /health tanpa rahasia/versi sensitif
+LULUS  Header X-Powered-By tidak ada
+CATATAN Header Server: tidak ada
+LULUS  HTTPS valid (sertifikat diterima Node.js/OpenSSL tanpa pengecualian)
+CATATAN http:// tidak menjawab (UND_ERR_SOCKET) — hanya HTTPS yang terbuka
+LULUS  Strict-Transport-Security: max-age=15552000; includeSubDomains
+LULUS  X-Content-Type-Options: nosniff
+LULUS  Referrer-Policy: no-referrer
+LULUS  CORS GET dari https://situs-asing.example → Access-Control-Allow-Origin tidak dikirim (ditolak)
+LULUS  CORS preflight OPTIONS dari origin asing → 204, Allow-Origin tidak dikirim (ditolak)
+LULUS  POST /auth/register akun sementara → 201 (120 ms)
+LULUS  POST /auth/login → 200 (70 ms)
+LULUS  POST /descriptions → 201, provider=mock, cadangan=false, cache=false, 52 karakter (46 ms)
+        cuplikan: "Gambar melebar yang sebagian besar berwarna abu-abu."
+LULUS  Rate limit login gagal → 429 TOO_MANY_ATTEMPTS pada percobaan ke-11
+CATATAN Batas per IP bekerja (IP klien terbaca benar di balik proxy)
+LULUS  DELETE /me (hapus akun sementara) → 200
+Semua langkah lulus

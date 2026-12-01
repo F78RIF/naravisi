@@ -1,0 +1,18 @@
+Uji asap server NaraVisi di Back4app Containers — 1 Desember 2026, 09.35 WITA
+Server: https://naravisi2-0njndehs.back4app (di belakang reverse proxy HTTPS Back4app)
+Perintah: node scripts/uji-asap-server.mjs --url <server> --out <berkas ini>
+
+CATATAN: output terminal asli belum ada di berkas ini. Uji dijalankan oleh pemilik proyek, lalu hasilnya DILAPORKAN
+oleh pemilik proyek; isi di bawah adalah ringkasan laporan itu, bukan keluaran mentah. Tempel keluaran asli
+skrip di bawah garis "KELUARAN ASLI" (tanpa token/kunci; skrip sudah menyensornya).
+
+Ringkasan laporan pemilik proyek:
+- Semua langkah LULUS, kecuali 2 GAGAL:
+  GAGAL  Strict-Transport-Security: TIDAK ADA   (pengalihan http:// → https:// 301 ada)
+  GAGAL  Rate limit login gagal: login salah berulang selalu 401, tidak pernah 429
+
+Tindak lanjut: perbaikan di commit "fix(backend): HSTS & batas login gagal di belakang reverse proxy"
+(1 Desember 2026). Uji ulang di server online = DP-21, DP-22 di BLACKBOX_NaraVisi.md [BELUM DIUJI].
+
+---------------------------------------------------------------- KELUARAN ASLI
+(belum ditempel)

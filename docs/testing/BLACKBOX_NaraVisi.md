@@ -52,7 +52,7 @@ langkah di luar batas diuji. Batas yang diuji di dokumen ini:
 
 | Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 → 30 Nov 2026 → 1 Des 2026 |
 |---|---|---|---|
-| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 → 226/226 (+11 tes awal 30 Nov, +23 tes bug/deploy/Admin) → 245/245 → **262/262** lulus (1 Des: +17 tes cache, AI penuh, HSTS, white box F11) |
+| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 → 226/226 (+11 tes awal 30 Nov, +23 tes bug/deploy/Admin) → 245/245 → 262/262 → **274/274** lulus (1 Des: +17 tes cache, AI penuh, HSTS, white box F11; +13 tes proxy & F13, −1 tes HSTS lama) |
 | **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 192 di atas) | idem | 10/10 lulus |
 | **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 → 135/135 → 137/137 → **138/138** lulus (1 Des: +1 skenario AI penuh) |
 | **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 → 68/68 → **100/100** lulus |
@@ -387,14 +387,34 @@ model ke Gemini API). BB-KUO-14..22 ditambahkan pada Langkah 2b (beberapa model 
 | BB-ASAP-01 | RNF-07 | HSTS hanya untuk HTTPS | `X-Forwarded-Proto: https` / tanpa header | GET `/api/v1/health` (Express) | HSTS `max-age=15552000` hanya pada HTTPS; `nosniff`, `no-referrer`, tanpa `X-Powered-By` | Sesuai. B:production "HSTS hanya bila X-Forwarded-Proto: https…" | Lulus |
 | BB-ASAP-02 | Deploy | Skrip uji asap lengkap terhadap server **lokal** | backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite, `http://localhost:3999` | `node scripts/uji-asap-server.mjs --url http://localhost:3999 --out …` | semua LULUS; HTTPS/HSTS dilewati (alamat http) | 1 Des 2026 08.33 WITA: semua LULUS (health 123 ms pertama, berikutnya median 8 ms; CORS GET & preflight ditolak; rate limit 429; deskripsi mock 201; akun uji terhapus). `LAMPIRAN/uji-online/uji-asap-lokal-2026-12-01.txt`. Server online **[BELUM DIUJI]** | Lulus (lokal) |
 
+### 5.8 Di belakang reverse proxy: HSTS & batas login gagal (1 Desember 2026)
+
+Perbaikan atas temuan uji asap **nyata** Back4app (DP-19, DP-20, bagian 6). Tes memakai adaptor Express asli
+(`backend/test/proxy.test.js`) dan proxy HTTPS tiruan di laptop.
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-PRX-01 | RNF-07 | HSTS production selalu (EP: X-Forwarded-Proto tidak ada / `http` / `https`) | `APP_ENV=production`, `PUBLIC_URL=https://naravisi.example` | GET `/api/v1/health` | `Strict-Transport-Security: max-age=15552000; includeSubDomains` pada ketiganya | Sesuai. B:proxy "production + PUBLIC_URL https:// → HSTS di setiap respons…" | Lulus |
+| BB-PRX-02 | RNF-07 | HSTS dari proxy tepercaya vs klien langsung | development; `TRUST_PROXY=1` + `X-Forwarded-Proto: https`; tanpa header; `TRUST_PROXY=0` + header palsu | GET `/api/v1/health` | HSTS hanya pada yang pertama; nosniff, no-referrer, tanpa X-Powered-By | Sesuai. B:proxy "development + TRUST_PROXY=1…", "tanpa proxy tepercaya…" | Lulus |
+| BB-PRX-03 | RNF-09 | `TRUST_PROXY` (EP/BVA) | kosong di production / development; `2`; `0`; `true` | `loadConfig` | 1 / 0 / 2 / 0 / ditolak (bukan `true` mentah) | Sesuai. B:proxy "TRUST_PROXY: kosong di production = 1 hop…" | Lulus |
+| BB-PRX-04 | RNF-09 | Lewat proxy 1 hop, IP klien sama (BVA 10/11) | `X-Forwarded-For: 198.51.100.7`, sandi salah | 11× POST `/auth/login` | ke-1..10 → 401, ke-11 → 429 `TOO_MANY_ATTEMPTS` | Sesuai. B:proxy "lewat proxy 1 hop: login salah ke-11…" | Lulus |
+| BB-PRX-05 | RNF-09 | IP berganti tiap permintaan (proxy berlapis / X-Forwarded-For palsu) (BVA 20/21) | `X-Forwarded-For: 203.0.113.<n>` berbeda tiap kali | POST `/auth/login` sampai 429 | batas per IP tidak tercapai; 429 tepat pada percobaan ke-21 (batas per akun); sandi benar dari IP lain juga 429 sampai 15 menit lewat, lalu 200 | Sesuai. B:proxy "IP berganti tiap permintaan…" | Lulus |
+| BB-PRX-06 | RNF-09 | Tanpa proxy: X-Forwarded-For palsu diabaikan | `TRUST_PROXY=0`, XFF berganti | 11× login salah | ke-11 → 429 | Sesuai. B:proxy "tanpa proxy (TRUST_PROXY=0)…" | Lulus |
+| BB-PRX-07 | RNF-09, RNF-13 | Reset penghitung & privasi kunci | 9 salah → sandi benar → 10 salah; `kunciAkun("rina@contoh.id")` | login | sandi benar mereset kedua penghitung (10 salah berikutnya masih 401); kunci = 64 heksa tanpa email | Sesuai. B:proxy "sandi benar mereset kedua penghitung…" | Lulus |
+| BB-PRX-08 | Deploy | Uji asap lewat proxy HTTPS tiruan **1 hop** (seperti ngrok) | proxy Node HTTPS (sertifikat uji sementara) → backend development `TRUST_PROXY=1` + ai-service mock | `node scripts/uji-asap-server.mjs --url https://127.0.0.1:8443` | semua LULUS; HSTS ada; 429 pada percobaan ke-11 | 1 Des 2026 09.43 WITA: semua LULUS; `max-age=15552000; includeSubDomains`; 429 ke-11 ("batas per IP bekerja"). `LAMPIRAN/uji-online/uji-asap-proxy-1hop-2026-12-01.txt` | Lulus (lokal) |
+| BB-PRX-09 | Deploy | Reproduksi proxy **berlapis** (dugaan Back4app): hop dalam menambah IP yang berganti & meneruskan `X-Forwarded-Proto: http` | idem, mode `berlapis`, backend **development** | idem | rate limit tetap 429 (oleh batas per akun, ke-21); HSTS tidak ada karena development tanpa `PUBLIC_URL` production (mereproduksi temuan a; di production jalur BB-PRX-01 yang berlaku) | 1 Des 2026: 429 pada percobaan ke-21 ("yang menahan batas per AKUN"); HSTS TIDAK ADA (sesuai dugaan, reproduksi). `LAMPIRAN/uji-online/uji-asap-proxy-berlapis-2026-12-01.txt` | Lulus (reproduksi) |
+
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
 Dijalankan **setelah** server Back4app aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.b4a.run`). Kolom Hasil Aktual & Status sengaja
 **[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`
 (daftar screenshot: `docs/testing/BUKTI_DEPLOY.md`).
 
-**Status 1 Desember 2026:** belum ada DP yang dijalankan. Alamat server Back4app yang sebenarnya belum tersedia,
-jadi uji asap online (DP-17) belum bisa dijalankan. Semua baris di bawah tetap [BELUM DIUJI].
+**Status 1 Desember 2026:** uji asap online (DP-17) dijalankan pemilik proyek pada 09.35 WITA di Back4app
+(`https://naravisi2-0njndehs.back4app`) dan dilaporkan: semua langkah LULUS kecuali 2 GAGAL (DP-19, DP-20).
+Keluaran terminal aslinya belum ditempel ke `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`; berkas itu berisi catatan laporan. Server Back4app Free hanya
+berjalan ±60 menit (alamat sementara), sehingga uji ulang (DP-21, DP-22) dilakukan di server berikutnya (ngrok).
+Baris lain tetap [BELUM DIUJI].
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|
@@ -413,8 +433,12 @@ jadi uji asap online (DP-17) belum bisa dijalankan. Semua baris di bawah tetap [
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-14 | RAM di Back4app (256 MB) | dasbor Back4app → **Metrics** (memori) saat idle dan setelah 3 deskripsi | keduanya < 230 MB; kontainer tidak restart karena kehabisan memori | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat pemakaian di dasbor Back4app | deskripsi tanpa "Server sedang dinyalakan"; kontainer tidak diblokir karena jatah | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-17 | Uji asap otomatis server online | `node scripts/uji-asap-server.mjs --url https://<server> --out docs/testing/LAMPIRAN/uji-online/uji-asap-b4a-<tanggal>.txt` (1 kuota Gemini) | semua LULUS: HTTPS valid, HSTS, `nosniff`, CORS menolak origin asing, `/health` tanpa rahasia, daftar/login/deskripsi/hapus akun, rate limit 429; catat waktu respons pertama & berikutnya | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-17 | Uji asap otomatis server online | `node scripts/uji-asap-server.mjs --url https://<server> --out docs/testing/LAMPIRAN/uji-online/uji-asap-b4a-<tanggal>.txt` (1 kuota Gemini) | semua LULUS: HTTPS valid, HSTS, `nosniff`, CORS menolak origin asing, `/health` tanpa rahasia, daftar/login/deskripsi/hapus akun, rate limit 429; catat waktu respons pertama & berikutnya | 1 Des 2026 09.35 WITA, Back4app (dilaporkan pemilik proyek): semua LULUS kecuali HSTS (DP-19) & rate limit (DP-20). Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt` | **Gagal** |
 | DP-18 | Kuota Gemini habis di server online | isi `CAPTION_CHAIN=gemini,openrouter` + kunci OpenRouter; pakai sampai Gemini 429 (atau tunggu kuota harian habis); lihat `/health` | `gemini` `istirahat`, deskripsi tetap datang dari `openrouter`; tanpa OpenRouter: extension membacakan "Layanan AI sedang penuh…" + hasil lokal, kuota tidak berkurang | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-19 | HSTS di Back4app (temuan a) | DP-17 baris `Strict-Transport-Security` | header `Strict-Transport-Security` ada | 1 Des 2026 09.35 WITA: **TIDAK ADA**; pengalihan `http://` → `https://` 301 ada. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F13, BB-PRX-01) | **Gagal** |
+| DP-20 | Batas login gagal di Back4app (temuan b) | DP-17 baris rate limit (login salah berulang) | 429 `TOO_MANY_ATTEMPTS` setelah 10 kali salah | 1 Des 2026 09.35 WITA: selalu **401**, tidak pernah 429. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F1 revisi, BB-PRX-04/05) | **Gagal** |
+| DP-21 | Uji ulang HSTS di server online setelah perbaikan | `git push` → redeploy / jalankan ngrok → `node scripts/uji-asap-server.mjs --url https://<server> --tanpa-deskripsi` | `Strict-Transport-Security: max-age=15552000; includeSubDomains` | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-22 | Uji ulang batas login gagal di server online | idem, baris rate limit | 429 pada percobaan ke-11 (batas per IP) — atau paling lambat ke-21 (batas per akun; berarti `TRUST_PROXY` perlu disesuaikan) | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
 
 ## 7. Ringkasan
@@ -425,14 +449,16 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis) | 75 | 74 | 1 | 0 | 0 |
-| **Total** | **225** | **214** | **1** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 84 | 83 | 1 | 0 | 0 |
+| **Total** | **234** | **223** | **1** | **9** | **1** |
 
-| Uji di lingkungan deploy (bagian 6) | 18 kasus | – | – | 18 [BELUM DIUJI] | – |
+| Uji di lingkungan deploy (bagian 6) | 22 kasus | 0 | 3 (DP-17, DP-19, DP-20 — Back4app 1 Des 2026) | 19 [BELUM DIUJI] | – |
 
+- **Uji server online nyata (Back4app, 1 Des 2026 09.35 WITA): 2 temuan GAGAL** (DP-19 HSTS, DP-20 batas login), sudah
+  diperbaiki dan diuji ulang lewat proxy tiruan (5.8); uji ulang online DP-21/DP-22 [BELUM DIUJI].
 - **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
   kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
-  29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 262/262, ai-service 170/170 + 22 subtes,
+  29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 274/274, ai-service 170/170 + 22 subtes,
   unit extension 100/100, e2e 138/138). Saat mengembangkan skenario e2e BB-KUO-12,
   dua percobaan pertama gagal karena **tes**-nya (teks panel dari skenario sebelumnya membuat penantian langsung
   selesai); skenario dipindah ke setelah "server mati", lalu lulus. Kode aplikasi tidak diubah karena kegagalan itu.
