@@ -40,9 +40,12 @@ export class ConfigError extends Error {
   }
 }
 
-/** TRUST_PROXY: bilangan bulat ≥ 0 (jumlah proxy tepercaya). */
-function trustProxyFrom(raw) {
-  if (raw === undefined || String(raw).trim() === '') return 0;
+/**
+ * TRUST_PROXY: bilangan bulat ≥ 0 = jumlah HOP proxy tepercaya (bukan `true`, yang membuat X-Forwarded-For dari klien
+ * mana pun dipercaya). Kosong: production = 1 (Back4app, ngrok, nginx di depan backend), development = 0.
+ */
+function trustProxyFrom(raw, appEnv = 'development') {
+  if (raw === undefined || String(raw).trim() === '') return appEnv === 'production' ? 1 : 0;
   const n = Number(String(raw).trim());
   if (!Number.isInteger(n) || n < 0) throw new Error(`TRUST_PROXY harus bilangan bulat ≥ 0, didapat "${raw}"`);
   return n;
@@ -153,7 +156,7 @@ export function loadConfig(env = process.env) {
     appEnv,
     port: intFromEnv(env, 'PORT', 3000),
     // Jumlah proxy tepercaya di depan backend (1 = nginx atau cloudflared). 0/kosong = langsung (tanpa proxy).
-    trustProxy: trustProxyFrom(env.TRUST_PROXY),
+    trustProxy: trustProxyFrom(env.TRUST_PROXY, appEnv),
     // Origin yang boleh memanggil API dari browser (mis. chrome-extension://<ID>); kosong = localhost saja.
     allowedOrigins: parseAllowedOrigins(env.ALLOWED_ORIGINS),
     publicUrl: (env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, ''),

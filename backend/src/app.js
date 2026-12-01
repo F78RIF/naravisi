@@ -18,6 +18,9 @@ function send(res, out) {
   return res.json(out.body);
 }
 
+/** max-age 180 hari (≥ 15552000 dtk) + subdomain dari host server. */
+export const HSTS = 'max-age=15552000; includeSubDomains';
+
 /** Aplikasi Express 5 (SRS 2.4). Semua rute berasal dari http/routes.js. */
 export function createApp(services) {
   const { config } = services;
@@ -27,13 +30,16 @@ export function createApp(services) {
   // agar batas login gagal tetap per (email, IP pengguna), bukan per IP proxy yang sama untuk semua orang.
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 
+  // [RNF-07] HTTPS/TLS — production dengan PUBLIC_URL https:// SELALU mengirim HSTS. Tidak bergantung pada
+  // X-Forwarded-Proto, karena proxy berlapis (uji Back4app 1 Des 2026) bisa meneruskan "http" dari hop dalam.
+  const hstsSelalu = config.appEnv === 'production' && /^https:\/\//i.test(config.publicUrl || '');
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
-    // [RNF-07] HTTPS/TLS — HSTS hanya bila permintaan datang lewat HTTPS (langsung, atau proxy Back4app/Render yang
-    // mengirim X-Forwarded-Proto: https). Lewat http://localhost tidak dikirim agar pengembangan lokal tidak terkunci.
-    const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-    if (req.secure || proto === 'https') res.set('Strict-Transport-Security', 'max-age=15552000');
+    // [RNF-07] HTTPS/TLS — selain itu HSTS dikirim bila permintaan HTTPS menurut Express: koneksi TLS langsung, atau
+    // X-Forwarded-Proto: https dari proxy TEPERCAYA (TRUST_PROXY). Header dari klien langsung diabaikan.
+    // http://localhost (pengembangan) tidak mendapat HSTS agar browser tidak terkunci ke https.
+    if (hstsSelalu || req.secure) res.set('Strict-Transport-Security', HSTS);
     if (req.path.startsWith('/api/')) {
       // Hanya origin dari ALLOWED_ORIGINS (bukan '*'); lihat http/cors.js.
       res.set(corsHeaders(req.get('origin'), config.allowedOrigins));

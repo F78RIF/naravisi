@@ -145,7 +145,9 @@ if (isHttps) {
   } catch (err) {
     info(`http:// tidak menjawab (${err?.cause?.code || err?.name}) — hanya HTTPS yang terbuka`);
   }
-  catat(Boolean(h.headers.get('strict-transport-security')), `Strict-Transport-Security: ${h.headers.get('strict-transport-security') ?? 'TIDAK ADA'}`);
+  const hsts = h.headers.get('strict-transport-security');
+  const maxAge = Number(/max-age=(\d+)/i.exec(hsts ?? '')?.[1] ?? 0);
+  catat(maxAge >= 15552000, `Strict-Transport-Security: ${hsts ?? 'TIDAK ADA'}${hsts && maxAge < 15552000 ? ' (max-age < 15552000)' : ''}`);
 } else {
   info('Alamat bukan https:// (uji lokal) — cek HTTPS & HSTS dilewati');
 }
@@ -195,14 +197,21 @@ if (token) {
     }
   }
 
-  // Rate limit: 10 login salah → percobaan ke-11 ditolak 429 TOO_MANY_ATTEMPTS (hanya akun sementara ini yang terkunci).
+  // Rate limit: 10 login salah per (akun, IP) → percobaan ke-11 ditolak 429; bila IP klien tidak terbaca benar di balik
+  // proxy berlapis, batas per akun (20) yang menahan → 429 pada percobaan ke-21. Hanya akun sementara ini yang terkunci.
   let terakhir = null;
-  for (let i = 0; i < 11; i += 1) {
+  let ke = 0;
+  while (ke < 25) {
+    ke += 1;
     terakhir = await panggil('POST', '/auth/login', { body: { email, kata_sandi: 'sandi-salah-uji' }, timeoutMs: 30000 });
     if (terakhir.status === 429) break;
   }
-  catat(terakhir?.status === 429 && terakhir.data?.error?.code === 'TOO_MANY_ATTEMPTS',
-    `Rate limit login gagal → ${terakhir?.status} ${terakhir?.data?.error?.code ?? ''}`.trim());
+  const kena = terakhir?.status === 429 && terakhir.data?.error?.code === 'TOO_MANY_ATTEMPTS';
+  catat(kena, `Rate limit login gagal → ${terakhir?.status} ${terakhir?.data?.error?.code ?? ''} pada percobaan ke-${ke}`.trim());
+  if (kena) {
+    info(ke <= 11 ? 'Batas per IP bekerja (IP klien terbaca benar di balik proxy)'
+      : 'Yang menahan batas per AKUN; IP klien tidak terbaca tetap → periksa TRUST_PROXY (jumlah hop proxy)');
+  }
 
   const del = await panggil('DELETE', '/me', { body: { konfirmasi: 'HAPUS', kata_sandi: sandi }, token });
   catat(del.status === 200, `DELETE /me (hapus akun sementara) → ${del.status}`);

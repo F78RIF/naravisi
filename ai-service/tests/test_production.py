@@ -10,7 +10,7 @@ from unittest import mock
 from app.config import ConfigError, load_settings
 
 AI_DIR = Path(__file__).resolve().parent.parent
-KEYS = ("APP_ENV", "CAPTION_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "FALLBACK_PROVIDER", "GEMINI_THINKING_BUDGET",
+KEYS = ("APP_ENV", "CAPTION_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_MODELS", "FALLBACK_PROVIDER", "GEMINI_THINKING_BUDGET",
         "ENABLE_BLIP_FALLBACK", "CAPTION_CHAIN")
 PROD = {"APP_ENV": "production", "CAPTION_PROVIDER": "gemini", "GEMINI_API_KEY": "kunci-palsu", "GEMINI_MODEL": "model-palsu", "FALLBACK_PROVIDER": "blip"}
 

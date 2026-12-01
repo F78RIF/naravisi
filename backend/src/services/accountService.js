@@ -3,6 +3,7 @@
 // Kebutuhan: RF-01..RF-05, RNF-08, RNF-09, RNF-10
 // Terkait  : lib/password.js, lib/jwt.js, lib/rateLimit.js, tabel users
 
+import { createHash } from 'node:crypto';
 import { Errors } from '../lib/errors.js';
 import { signJwt, verifyJwt } from '../lib/jwt.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../lib/password.js';
@@ -10,10 +11,22 @@ import { createFailureLimiter } from '../lib/rateLimit.js';
 import { sqlToIso, toSqlDateTime } from '../lib/time.js';
 import * as v from '../lib/validate.js';
 
+export const LOGIN_MAX_PER_IP = 10;
+export const LOGIN_MAX_PER_AKUN = 20;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+// [RNF-09] Autentikasi token — kunci pembatas = hash SHA-256 email (email mentah tidak disimpan di memori pembatas)
+export function kunciAkun(email) {
+  return createHash('sha256').update(`naravisi-login:${email}`).digest('hex');
+}
+
 /** Akun & profil: RF-01..RF-05 (UC-AKUN-01..05), autentikasi JWT (RNF-09). */
 export function createAccountService({ db, config, clock, subscriptions, quota }) {
-  // Maksimal 10 login gagal per (email, alamat IP) dalam 15 menit.
-  const loginLimiter = createFailureLimiter({ max: 10, windowMs: 15 * 60 * 1000, clock });
+  // Maksimal 10 login gagal per (akun, alamat IP) dalam 15 menit, DAN maksimal 20 per akun dari IP mana pun.
+  // Batas per akun tetap bekerja walau IP terlihat berganti-ganti (proxy berlapis, X-Forwarded-For dipalsukan);
+  // dibuat lebih longgar dari batas per IP agar penyerang dari IP lain tidak langsung mengunci pemilik akun.
+  const loginLimiter = createFailureLimiter({ max: LOGIN_MAX_PER_IP, windowMs: LOGIN_WINDOW_MS, clock });
+  const akunLimiter = createFailureLimiter({ max: LOGIN_MAX_PER_AKUN, windowMs: LOGIN_WINDOW_MS, clock });
 
   // [RNF-09] Autentikasi token — membuat JWT berisi id, peran & waktu registrasi
   // "reg" = waktu registrasi akun: token akun yang sudah dihapus tidak berlaku untuk akun baru ber-ID sama.
@@ -75,24 +88,27 @@ export function createAccountService({ db, config, clock, subscriptions, quota }
   }
 
   // [RF-05] Login — cek email & kata sandi, terbitkan token
-  // [RNF-09] Autentikasi token — 10 kali gagal per email+IP → dikunci 15 menit
+  // [RNF-09] Autentikasi token — 10 kali gagal per akun+IP atau 20 kali per akun → dikunci 15 menit
   // UC-AKUN-05
   async function login(body, { ip = '-' } = {}) {
     const email = v.email(body);
     const kataSandi = typeof body?.kata_sandi === 'string' ? body.kata_sandi : '';
     if (!kataSandi) throw Errors.validation('kata_sandi', 'Kata sandi wajib diisi.');
 
-    const key = `${email}|${ip}`;
-    const wait = loginLimiter.blockedFor(key);
+    const akun = kunciAkun(email);
+    const key = `${akun}|${ip}`;
+    const wait = Math.max(loginLimiter.blockedFor(key), akunLimiter.blockedFor(akun));
     if (wait > 0) throw Errors.tooManyAttempts(Math.ceil(wait / 60000));
 
     const user = await db.get('SELECT user_id, peran, status_akun, kata_sandi, tanggal_registrasi FROM users WHERE email = ?', [email]);
     const ok = await verifyPassword(kataSandi, user?.kata_sandi ?? DUMMY_HASH);
     if (!user || !ok) {
       loginLimiter.fail(key);
+      akunLimiter.fail(akun);
       throw Errors.invalidCredentials();
     }
     loginLimiter.reset(key);
+    akunLimiter.reset(akun);
     if (user.status_akun !== 'aktif') throw Errors.accountDisabled();
     return { token: issueToken(user), user: await profile(user.user_id) };
   }

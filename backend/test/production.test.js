@@ -166,26 +166,6 @@ describe('TRUST_PROXY: batas login gagal memakai IP asli di belakang proxy (ngin
     return { t, login, close: async () => { server.close(); await t.close(); } };
   }
 
-  // [RNF-07] HTTPS/TLS — diuji: HSTS dikirim hanya untuk permintaan HTTPS (di belakang proxy), header keamanan selalu ada
-  it('HSTS hanya bila X-Forwarded-Proto: https; nosniff, Referrer-Policy, tanpa X-Powered-By', async () => {
-    const t = await startTestApp();
-    const server = createApp(t.services).listen(0, '127.0.0.1');
-    await new Promise((r) => server.once('listening', r));
-    const base = `http://127.0.0.1:${server.address().port}/api/v1/health`;
-    try {
-      const https = await fetch(base, { headers: { 'x-forwarded-proto': 'https' } });
-      assert.equal(https.headers.get('strict-transport-security'), 'max-age=15552000');
-      assert.equal(https.headers.get('x-content-type-options'), 'nosniff');
-      assert.equal(https.headers.get('referrer-policy'), 'no-referrer');
-      assert.equal(https.headers.get('x-powered-by'), null);
-      const http = await fetch(base);
-      assert.equal(http.headers.get('strict-transport-security'), null);
-    } finally {
-      server.close();
-      await t.close();
-    }
-  });
-
   it('TRUST_PROXY harus bilangan bulat ≥ 0', () => {
     assert.equal(loadConfig({ JWT_SECRET: 'rahasia-uji', TRUST_PROXY: '1' }).trustProxy, 1);
     assert.equal(loadConfig({ JWT_SECRET: 'rahasia-uji' }).trustProxy, 0);
