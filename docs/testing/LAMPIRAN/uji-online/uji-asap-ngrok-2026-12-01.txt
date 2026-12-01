@@ -1,0 +1,25 @@
+Uji asap server NaraVisi — 2026-12-01T02:33:37.496Z (1 Desember 2026 pukul 10.33.37 WITA)
+Server: https://lapped-observant-quirk.ngrok-free.dev
+CATATAN Respons pertama: status 200 dalam 372 ms
+CATATAN Server siap (health 200 + ai.ok) setelah 373 ms sejak permintaan pertama
+LULUS  GET /health → 200, status=ok, ai.ok=true, provider=gemini
+CATATAN Waktu /health berikutnya (server sudah bangun): 115, 136, 105 ms (median 115 ms)
+CATATAN Penyedia AI: gemini=ready, gemini=ready, blip=ready
+LULUS  /health tanpa rahasia/versi sensitif
+LULUS  Header X-Powered-By tidak ada
+CATATAN Header Server: tidak ada
+LULUS  HTTPS valid (sertifikat diterima Node.js/OpenSSL tanpa pengecualian)
+CATATAN http:// → 307 ke https://lapped-observant-quirk.ngrok-free.dev/api/v1/health (pengalihan ke HTTPS ADA)
+LULUS  Strict-Transport-Security: max-age=15552000; includeSubDomains
+LULUS  X-Content-Type-Options: nosniff
+LULUS  Referrer-Policy: no-referrer
+LULUS  CORS GET dari https://situs-asing.example → Access-Control-Allow-Origin tidak dikirim (ditolak)
+LULUS  CORS preflight OPTIONS dari origin asing → 204, Allow-Origin tidak dikirim (ditolak)
+LULUS  POST /auth/register akun sementara → 201 (234 ms)
+LULUS  POST /auth/login → 200 (192 ms)
+LULUS  POST /descriptions → 201, provider=gemini, cadangan=false, cache=false, 1822 karakter (5739 ms)
+        cuplikan: "Infografis: Tentang sejarah Sumpah Pemuda, rangkaian rapat, isi ikrar, dan tokoh-tokoh penting dengan latar warna merah …"
+LULUS  Rate limit login gagal → 429 TOO_MANY_ATTEMPTS pada percobaan ke-11
+CATATAN Batas per IP bekerja (IP klien terbaca benar di balik proxy)
+LULUS  DELETE /me (hapus akun sementara) → 200
+Semua langkah lulus
