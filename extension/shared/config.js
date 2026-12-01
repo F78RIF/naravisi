@@ -262,9 +262,20 @@ export async function tungguServerBangun(apiBase, { onWaking, batas = Date.now()
   throw galatBelumMenyala(apiBase);
 }
 
-/** Server cadangan lewat ngrok (domain *.ngrok-free.app / .dev, *.ngrok.app / .dev / .io). */
+// [RNF-12] Info saat AI/server mati — SATU daftar domain ngrok. Server lewat ngrok gratis menjawab browser dengan halaman
+// peringatan HTML kecuali ada header ngrok-skip-browser-warning; domain ngrok baru cukup ditambah satu baris di sini.
+export const DOMAIN_NGROK = Object.freeze([
+  'ngrok-free.app', // domain statis gratis (lama)
+  'ngrok-free.dev', // domain statis gratis (baru), mis. lapped-observant-quirk.ngrok-free.dev
+  'ngrok.app', // domain berbayar
+  'ngrok.dev',
+  'ngrok.io', // domain lama
+]);
+
+/** true bila host = subdomain salah satu DOMAIN_NGROK (port & huruf besar diabaikan; "ngrok-free.dev.jahat.example" tidak). */
 export function isNgrokHost(host) {
-  return /(^|\.)ngrok(-free)?\.(app|dev|io)$/i.test(String(host || '').replace(/:\d+$/, ''));
+  const h = String(host || '').replace(/:\d+$/, '').toLowerCase();
+  return Boolean(h) && DOMAIN_NGROK.some((d) => h.endsWith(`.${d}`));
 }
 
 /**

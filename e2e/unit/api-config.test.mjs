@@ -28,7 +28,7 @@ const area = (name) => ({
 });
 globalThis.chrome = { storage: { sync: area('sync'), local: area('local') }, runtime: { sendMessage: async () => ({}) } };
 
-const { apiFetch, ApiError, DEFAULTS, DOMAIN_SERVER_TIDUR, isNgrokHost, isServerTidurHost, KUNCI_KONTAK, normalisasiApiBase, serverHeaders, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
+const { apiFetch, ApiError, DEFAULTS, DOMAIN_NGROK, DOMAIN_SERVER_TIDUR, isNgrokHost, isServerTidurHost, KUNCI_KONTAK, normalisasiApiBase, serverHeaders, setWakeNotifier, tungguServerBangun, WAKE, WAKE_TEXT } = await import('../../extension/shared/config.js');
 
 // Waktu tunggu dipersingkat agar tes cepat (aslinya 90 dtk, jeda 2–10 dtk, cek awal 4 dtk, lama tidak dipakai 10 menit).
 assert.equal(WAKE.maxMs, 90000);
@@ -216,6 +216,41 @@ test('cadangan ngrok: domain ngrok dikenali; domain lain (termasuk yang mirip) t
   }
   assert.deepEqual(serverHeaders('https://contoh.ngrok-free.app/api/v1'), { 'ngrok-skip-browser-warning': '1' });
   assert.deepEqual(serverHeaders('https://nama.hf.space/api/v1'), {});
+});
+
+// [RNF-12] Info saat AI/server mati — diuji: SEMUA domain ngrok di satu konstanta; domain palsu yang mirip ditolak
+test('ngrok: satu konstanta DOMAIN_NGROK berisi kelima domain dan beku', () => {
+  assert.deepEqual([...DOMAIN_NGROK].sort(), ['ngrok-free.app', 'ngrok-free.dev', 'ngrok.app', 'ngrok.dev', 'ngrok.io']);
+  assert.ok(Object.isFrozen(DOMAIN_NGROK));
+});
+
+test('ngrok: domain pemilik proyek & semua akhiran dikenali → header ngrok-skip-browser-warning', () => {
+  const asli = ['lapped-observant-quirk.ngrok-free.dev', 'LAPPED-OBSERVANT-QUIRK.NGROK-FREE.DEV:443', 'a.b.ngrok-free.app',
+    'x.ngrok.app', 'x.ngrok.dev', 'x.ngrok.io'];
+  for (const h of asli) assert.equal(isNgrokHost(h), true, h);
+  for (const d of DOMAIN_NGROK) {
+    assert.deepEqual(serverHeaders(`https://contoh.${d}/api/v1`), { 'ngrok-skip-browser-warning': '1' }, d);
+  }
+  assert.deepEqual(serverHeaders('https://lapped-observant-quirk.ngrok-free.dev/api/v1'), { 'ngrok-skip-browser-warning': '1' });
+});
+
+test('ngrok: domain palsu yang mirip TIDAK dikenali (tanpa header)', () => {
+  const palsu = [
+    'lapped-observant-quirk.ngrok-free.dev.jahat.example', // akhiran ngrok di tengah
+    'ngrok-free.dev', 'ngrok.io', // domain induk tanpa subdomain bukan alamat tunnel
+    'xngrok-free.dev', 'bukanngrok.io', 'contoh-ngrok.app', // tanpa titik pemisah
+    'contoh.ngrok-free.devv', 'contoh.ngrok.iox', 'contoh.ngrok-free.de', 'contoh.ngrok.co',
+    'contoh.ngrok_free.dev', 'contoh.ngrokfree.app', 'contoh.b4a.run', '', null,
+  ];
+  for (const h of palsu) assert.equal(isNgrokHost(h), false, String(h));
+  assert.deepEqual(serverHeaders('https://ngrok-free.dev.jahat.example/api/v1'), {});
+});
+
+test('ngrok: apiFetch & cek /health ke domain .ngrok-free.dev mengirim header', async () => {
+  store.sync.apiBase = 'https://lapped-observant-quirk.ngrok-free.dev/api/v1';
+  fakeFetch(() => json(200, { ok: true }));
+  await apiFetch('/me');
+  assert.equal(calls[0].init.headers['ngrok-skip-browser-warning'], '1');
 });
 
 test('cadangan ngrok: apiFetch mengirim header ngrok-skip-browser-warning; server HF tidak', async () => {

@@ -410,7 +410,7 @@ git push space main
 
 ## 15. Server tetap untuk penguji: ngrok dari laptop (dengan jadwal uji)
 
-Karena Back4app Free hanya memberi alamat sementara (±60 menit, bagian 3), server yang dipakai penguji adalah laptop
+Karena Back4app Free hanya memberi alamat sementara (sekitar 60 menit, bagian 3), server yang dipakai penguji adalah laptop
 pemilik proyek yang dibuka ke internet lewat **ngrok** (domain statis gratis, HTTPS dari ngrok). Laptop harus menyala,
 jadi umumkan **jadwal uji** ke penguji, mis. di catatan rilis dan Google Form:
 
@@ -420,20 +420,43 @@ jadi umumkan **jadwal uji** ke penguji, mis. di catatan rilis dan Google Form:
 | Sabtu | 09.00–12.00 | contoh |
 
 Di luar jadwal, extension membacakan "Tidak dapat terhubung ke server NaraVisi" dan tetap memberi hasil pengenalan di
-perangkat. Skrip ngrok sudah mengisi `TRUST_PROXY=1` (ngrok = 1 hop). Setelah server menyala, jalankan
-`node scripts/uji-asap-server.mjs --url https://nama-anda.ngrok-free.app --tanpa-deskripsi` sebagai bukti
-(DP-21, DP-22).
+perangkat.
+
+**Domain ngrok proyek ini:** `https://lapped-observant-quirk.ngrok-free.dev` (akhiran `.ngrok-free.dev`). Domain ini
+**tidak** ditulis di kode. Skrip membacanya dari variabel lingkungan Windows `NGROK_DOMAIN`.
 
 1. `winget install --id ngrok.ngrok` → daftar di <https://dashboard.ngrok.com> (gratis) → salin **Authtoken** →
    `ngrok config add-authtoken <TOKEN>`. Token disimpan di konfigurasi ngrok, bukan di repo.
-2. Dashboard ngrok → **Domains** → klaim **satu domain statis gratis** (mis. `nama-anda.ngrok-free.app`).
-3. Siapkan `backend\.env` (MySQL lokal Laragon, `APP_ENV=production`, kunci lengkap, `ALLOWED_ORIGINS`) dan
-   `ai-service\.env` seperti README bagian "Menjalankan di laptop".
-4. Jalankan `powershell -ExecutionPolicy Bypass -File scripts\start-online-ngrok.ps1 -Domain nama-anda.ngrok-free.app`.
-   Skrip menyalakan MySQL → AI → backend → ngrok, lalu memeriksa `/api/v1/health`.
-5. Di Pengaturan extension → Koneksi server, tempel `https://nama-anda.ngrok-free.app` → Simpan alamat. Extension
-   mengirim header `ngrok-skip-browser-warning`, jadi halaman peringatan ngrok tidak mengganggu.
-6. Setelah demo selesai: `powershell -ExecutionPolicy Bypass -File scripts\stop-online-ngrok.ps1`.
+2. Dashboard ngrok → **Domains** → klaim **satu domain statis gratis** (akun baru mendapat akhiran `.ngrok-free.dev`).
+3. Simpan domain itu sekali, lalu **buka PowerShell baru**:
+   `setx NGROK_DOMAIN lapped-observant-quirk.ngrok-free.dev`
+4. Siapkan `backend\.env` (MySQL lokal Laragon, `APP_ENV=production`, kunci lengkap) dan `ai-service\.env` seperti
+   README bagian "Menjalankan di laptop". Di `backend\.env`, `ALLOWED_ORIGINS` berisi ID extension
+   (`chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme`, ditambah ID Edge bila sudah ada). `PUBLIC_URL` dan
+   `TRUST_PROXY` **tidak perlu** diisi di `.env`: skrip mengisinya untuk proses backend
+   (`PUBLIC_URL=https://<NGROK_DOMAIN>`, `TRUST_PROXY=1` karena ngrok = satu reverse proxy). `PUBLIC_URL` https
+   membuat backend production selalu mengirim HSTS. Pembatas login membaca IP pengguna dari `X-Forwarded-For` yang
+   ditambahkan ngrok.
+5. Periksa tanpa menyalakan apa pun:
+   `powershell -ExecutionPolicy Bypass -File scripts\start-online-ngrok.ps1 -Cek`
+   → menampilkan domain, `PUBLIC_URL`, `TRUST_PROXY`, alamat API. Domain yang bukan ngrok (mis.
+   `…ngrok-free.dev.jahat.example`) ditolak.
+6. Jalankan: `powershell -ExecutionPolicy Bypass -File scripts\start-online-ngrok.ps1`
+   (atau `-Domain <domain>` untuk sekali pakai). Skrip menyalakan MySQL → AI → backend → ngrok, lalu memeriksa
+   `/api/v1/health` lewat alamat publik.
+7. Bukti: `node scripts/uji-asap-server.mjs --url https://lapped-observant-quirk.ngrok-free.dev --tanpa-deskripsi --out docs/testing/LAMPIRAN/uji-online/uji-asap-ngrok-<tanggal>.txt`
+   (DP-21 HSTS, DP-22 rate limit 429 pada percobaan ke-11).
+8. Extension: build ZIP dengan alamat ini
+   (`npm run build:extension -- --api https://lapped-observant-quirk.ngrok-free.dev --key "E:\kunci-naravisi\naravisi-extension.pem"`)
+   atau Pengaturan extension → Koneksi server → tempel alamatnya → Simpan alamat.
+9. Selesai jadwal uji: `powershell -ExecutionPolicy Bypass -File scripts\stop-online-ngrok.ps1`.
+
+**Halaman peringatan ngrok.** ngrok gratis menjawab permintaan dari browser dengan halaman peringatan HTML, kecuali
+ada header `ngrok-skip-browser-warning`. Extension mengirim header itu otomatis untuk **semua** domain ngrok. Daftarnya
+satu konstanta `DOMAIN_NGROK` di `extension/shared/config.js`: `ngrok-free.app`, `ngrok-free.dev`, `ngrok.app`,
+`ngrok.dev`, `ngrok.io`. Hanya subdomain asli yang dikenali; `ngrok-free.dev.jahat.example` atau `contoh.ngrok-free.devv`
+tidak. Daftar yang sama ada di `$DomainNgrok` pada skrip PowerShell, dan tes unit memastikan keduanya sama. CORS
+backend sudah mengizinkan header itu.
 
 ## 16. Kalau error
 
