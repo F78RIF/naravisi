@@ -188,4 +188,4 @@ tests/test_whitebox.py::TestGeminiDescribeBasisPath::test_g7_ringkasan_hanya_pem
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-============= 170 passed, 1 warning, 22 subtests passed in 5.09s ==============
+============= 170 passed, 1 warning, 22 subtests passed in 5.33s ==============

@@ -6,7 +6,7 @@
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
 | Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2` |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7: tahan kuota habis & uji asap) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7–5.8: tahan kuota habis, uji asap, proxy; bagian 6: hasil uji online Back4app & ngrok serta uji manual Chrome/Edge/Midtrans Sandbox/GitHub Pages) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -17,7 +17,8 @@
 |---|---|
 | Sistem operasi | Windows 11 Home Single Language 10.0.26200, Intel i5-11400H, RAM 8 GB |
 | Peramban (uji otomatis) | Chromium 156.0.8078.4 lewat Playwright 1.64.1 (extension asli dimuat, `e2e/run.mjs`) |
-| Peramban (uji manual) | Google Chrome versi stabil terbaru — diisi penguji saat uji manual |
+| Peramban (uji manual) | Google Chrome & Microsoft Edge versi stabil di laptop pemilik proyek (1 Des 2026; nomor versi belum dicatat) |
+| Server uji online | (a) Back4app Containers Free, alamat sementara ±60 menit (1 Des 2026 09.35 WITA); (b) laptop pemilik proyek + tunnel ngrok `https://lapped-observant-quirk.ngrok-free.dev`, MySQL lokal (1 Des 2026 mulai 10.33 WITA) |
 | Node.js | v26.13.0 (backend mensyaratkan ≥ 22.9) |
 | Python | 3.12.10 (venv `ai-service/.venv`, pytest 9.1.1) |
 | Basis data | Uji otomatis: SQLite di memori dengan skema yang sama seperti MySQL. Uji manual: MySQL 8.x (Laragon) |
@@ -186,8 +187,9 @@ model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikos
 | BB-25-08 | RF-25 | Notifikasi expire | `transaction_status: expire` | POST notifikasi | transaksi `kedaluwarsa`, tetap Gratis | Sesuai. B:premiumAdmin "notifikasi expire → kedaluwarsa" | Lulus |
 | BB-25-09 | RF-25 | Webhook saat mode simulasi | tanpa server key | POST notifikasi | ditolak (403) | Sesuai. B:premiumAdmin "webhook Midtrans ditolak saat mode simulasi" | Lulus |
 | BB-25-10 | RF-25 | Server key tidak bocor | semua respons API | periksa body | server key tidak pernah muncul | Sesuai. B:premiumAdmin "server key Midtrans tidak pernah ikut dalam respons API" | Lulus |
-| BB-25-11 | RF-25 | Pembayaran nyata di Midtrans **Sandbox** (QRIS simulator) | akun Sandbox, Rp15.000 | M-04 langkah 1–4 | Snap Sandbox terbuka dengan Rp15.000; setelah bayar di simulator QRIS → Premium; `order_id` & nominal sama di dashboard Sandbox | | [UJI MANUAL] |
+| BB-25-11 | RF-25 | Pembayaran nyata di Midtrans **Sandbox** (QRIS simulator) | akun Sandbox, Rp15.000 | M-04 langkah 1–4 | Snap Sandbox terbuka dengan Rp15.000; setelah bayar di simulator QRIS → Premium; `order_id` & nominal sama di dashboard Sandbox | 1 Des 2026 (ngrok + laptop, Chrome): langkah 1 Snap Sandbox terbuka Rp15.000 — LULUS setelah server key diganti ke kunci Sandbox (percobaan pertama GAGAL karena server key Production; BB-MID-01/02, temuan TB-03). Langkah bayar di simulator → Premium **[BELUM DIUJI]** (BB-MID-03) | [UJI MANUAL] (sebagian) |
 | BB-25-12 | RF-25 | Transaksi Sandbox kedaluwarsa / dibatalkan | transaksi dibiarkan expire | M-04 langkah 5 | tetap Gratis / masa aktif tidak bertambah | | [UJI MANUAL] |
+| BB-25-13 | RF-25 | Server key Midtrans salah lingkungan (Production dipakai ke Sandbox) | Snap menjawab 401 "Access denied…" | POST `/payments` | 502 `PAYMENT_GATEWAY_ERROR` "Gagal menghubungi layanan pembayaran…"; transaksi `gagal`; tetap Gratis; server key tidak bocor | Sesuai. B:whitebox-midtrans "M4: Sandbox, Snap 401 (server key Production di Sandbox)…" (tes ditambahkan 1 Des 2026 dari temuan TB-03) | Lulus |
 | BB-26-01 | RF-26 / UC-PRM-04 | Status & masa aktif | Premium aktif | halaman Premium | status Premium + "Berlaku hingga" | Sesuai. E "UC-PRM-04: status & masa aktif langganan tampil" | Lulus |
 | BB-26-02 | RF-26 | Perpanjangan | Premium dibeli lagi saat masih aktif | bayar | masa aktif disambung +30 hari | Sesuai. B:premiumAdmin "W2: Premium memperpanjang → masa aktif disambung 30 hari" | Lulus |
 | BB-26-03 | RF-26 | Masa habis | jam dimajukan melewati tanggal berakhir | GET `/me` | kembali Gratis | Sesuai. B:premiumAdmin "masa Premium habis → otomatis kembali Gratis…" | Lulus |
@@ -297,7 +299,7 @@ di laptop (bukan tes otomatis; dicatat apa adanya).
 |---|---|---|---|---|---|---|---|
 | BB-NG-01 | Deploy | Header `ngrok-skip-browser-warning` hanya ke domain ngrok (EP) | `*.ngrok-free.app/.dev`, `*.ngrok.app/.dev/.io`; bukan: `nama.hf.space`, `ngrok-free.app.jahat.example` | `apiFetch`, cek `/health`, Enter | header dikirim ke ngrok saja; halaman peringatan ngrok tidak muncul; deskripsi berhasil | Sesuai. U:api "cadangan ngrok: domain ngrok dikenali…", "cadangan ngrok: apiFetch mengirim header…"; E "cadangan ngrok: header ngrok-skip-browser-warning dikirim → tanpa halaman peringatan…" | Lulus |
 | BB-NG-02 | RNF-10 | CORS mengizinkan header ngrok untuk origin extension; origin lain tetap ditolak | `chrome-extension://abc`, `https://situs-lain.example` | `corsHeaders` | Allow-Headers memuat header ngrok; origin lain tanpa ACAO | Sesuai. B:ngrok "header ngrok-skip-browser-warning diizinkan untuk origin extension", "origin lain tetap tidak mendapat izin CORS" | Lulus |
-| BB-NG-03 | Deploy | Validasi skrip `start-online-ngrok.ps1` | tanpa domain; domain `contoh.hf.space` | jalankan skrip | "Domain ngrok belum diisi…"; "…bukan domain ngrok…"; tidak menyalakan apa pun | A (30 Nov 2026): kedua pesan GAGAL muncul sesuai. Jalan penuh dengan ngrok sungguhan **[BELUM DIUJI]** (ngrok belum terpasang) | Lulus (validasi) |
+| BB-NG-03 | Deploy | Validasi skrip `start-online-ngrok.ps1` | tanpa domain; domain `contoh.hf.space` | jalankan skrip | "Domain ngrok belum diisi…"; "…bukan domain ngrok…"; tidak menyalakan apa pun | A (30 Nov 2026): kedua pesan GAGAL muncul sesuai. Server ngrok sungguhan berjalan 1 Des 2026 (DP-12, DP-23); apakah dinyalakan lewat skrip ini tidak tercatat di log | Lulus (validasi) |
 
 ### 5.4 Ringkasan pemakaian Admin, paket rilis, akun penguji
 
@@ -385,7 +387,7 @@ model ke Gemini API). BB-KUO-14..22 ditambahkan pada Langkah 2b (beberapa model 
 | BB-KUO-21 | PF-13 | Uji nyata Flash-Lite (1 permintaan per model) | `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`; gambar `img-0001.jpg` (infografis Sumpah Pemuda); batas 60 dtk | skrip uji nyata (kunci tidak dicetak) | deskripsi valid berbahasa Indonesia, jenis benar | 1 Des 2026: keduanya LULUS, JSON mode, jenis `infografis`, keyakinan `tinggi`; 4.193 ms dan 7.207 ms. `LAMPIRAN/uji-online/uji-model-gemini-2026-12-01.txt` | Lulus |
 | BB-KUO-22 | PF-13 | Uji nyata Gemma 4 31B (1 permintaan) | `gemma-4-31b-it`, mode teks, gambar & batas waktu sama | idem | deskripsi valid dalam 60 dtk | 1 Des 2026: **tidak menjawab dalam 60 dtk** (`MODEL_TIMEOUT`, 59.682 ms). Dukungan gambar belum terbukti; tidak diulang karena batas 1 permintaan. Gemma tidak dimasukkan ke `GEMINI_MODELS` yang disarankan | **Gagal** |
 | BB-ASAP-01 | RNF-07 | HSTS hanya untuk HTTPS | `X-Forwarded-Proto: https` / tanpa header | GET `/api/v1/health` (Express) | HSTS `max-age=15552000` hanya pada HTTPS; `nosniff`, `no-referrer`, tanpa `X-Powered-By` | Sesuai. B:production "HSTS hanya bila X-Forwarded-Proto: https…" | Lulus |
-| BB-ASAP-02 | Deploy | Skrip uji asap lengkap terhadap server **lokal** | backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite, `http://localhost:3999` | `node scripts/uji-asap-server.mjs --url http://localhost:3999 --out …` | semua LULUS; HTTPS/HSTS dilewati (alamat http) | 1 Des 2026 08.33 WITA: semua LULUS (health 123 ms pertama, berikutnya median 8 ms; CORS GET & preflight ditolak; rate limit 429; deskripsi mock 201; akun uji terhapus). `LAMPIRAN/uji-online/uji-asap-lokal-2026-12-01.txt`. Server online **[BELUM DIUJI]** | Lulus (lokal) |
+| BB-ASAP-02 | Deploy | Skrip uji asap lengkap terhadap server **lokal** | backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite, `http://localhost:3999` | `node scripts/uji-asap-server.mjs --url http://localhost:3999 --out …` | semua LULUS; HTTPS/HSTS dilewati (alamat http) | 1 Des 2026 08.33 WITA: semua LULUS (health 123 ms pertama, berikutnya median 8 ms; CORS GET & preflight ditolak; rate limit 429; deskripsi mock 201; akun uji terhapus). `LAMPIRAN/uji-online/uji-asap-lokal-2026-12-01.txt`. Server online: Back4app DP-17 (Gagal, 2 temuan), ngrok DP-23 (Lulus) | Lulus (lokal) |
 
 ### 5.8 Di belakang reverse proxy: HSTS & batas login gagal (1 Desember 2026)
 
@@ -406,40 +408,78 @@ Perbaikan atas temuan uji asap **nyata** Back4app (DP-19, DP-20, bagian 6). Tes 
 
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
-Dijalankan **setelah** server Back4app aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.b4a.run`). Kolom Hasil Aktual & Status sengaja
-**[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`
-(daftar screenshot: `docs/testing/BUKTI_DEPLOY.md`).
+Dijalankan setelah server online aktif (`docs/DEPLOY_GRATIS.md`). `<server>` = alamat server yang sedang dipakai:
+Back4app (sementara) atau ngrok (server tetap, `lapped-observant-quirk.ngrok-free.dev`). Hasil hanya diisi dari log
+di `LAMPIRAN/uji-online/` dan dari hasil uji manual yang dilaporkan pemilik proyek; sisanya **[BELUM DIUJI]**.
+Screenshot disimpan di `docs/testing/LAMPIRAN/manual/deploy/` (daftar: `docs/testing/BUKTI_DEPLOY.md`).
 
-**Status 1 Desember 2026:** uji asap online (DP-17) dijalankan pemilik proyek pada 09.35 WITA di Back4app
-(`https://naravisi2-0njndehs.back4app`) dan dilaporkan: semua langkah LULUS kecuali 2 GAGAL (DP-19, DP-20).
-Keluaran terminal aslinya belum ditempel ke `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`; berkas itu berisi catatan laporan. Server Back4app Free hanya
-berjalan ±60 menit (alamat sementara), sehingga uji ulang (DP-21, DP-22) dilakukan di server berikutnya (ngrok).
-Baris lain tetap [BELUM DIUJI].
+**Status 1 Desember 2026:**
+
+1. **09.35 WITA, Back4app** (`https://naravisi2-0njndehs.back4app`, alamat sementara ±60 menit): uji asap DP-17
+   dijalankan pemilik proyek: semua langkah LULUS kecuali 2 GAGAL (DP-19 HSTS, DP-20 batas login). Berkas
+   `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt` berisi **ringkasan dari output terminal pengguna**, bukan
+   keluaran mentah.
+2. Perbaikan (commit `8a121ce`), diuji lewat proxy tiruan (bagian 5.8).
+3. **10.33 WITA, ngrok + laptop** (`https://lapped-observant-quirk.ngrok-free.dev`): uji asap lengkap (DP-23) **semua
+   LULUS**, termasuk HSTS (DP-21) dan 429 pada percobaan ke-11 (DP-22); deskripsi Gemini 5.739 ms. Bukti:
+   `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt`.
+4. Uji manual pemilik proyek di Chrome & Edge, Midtrans Sandbox, dan GitHub Pages: bagian 6.1. Jam uji manual tidak
+   dicatat.
+
+Status "(sebagian)" = sebagian langkah sudah terbukti, sisanya belum; dihitung sebagai [BELUM DIUJI] di ringkasan.
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|
-| DP-01 | Health server online | buka `https://<server>/api/v1/health` di browser | `"status":"ok"` dan `"ai":{"ok":true,…}` | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-01 | Health server online | buka `https://<server>/api/v1/health` di browser | `"status":"ok"` dan `"ai":{"ok":true,…}` | 1 Des 2026 10.33 WITA, ngrok: lewat skrip uji asap (bukan browser) → 200, `status=ok`, `ai.ok=true`, provider gemini; respons pertama 372 ms, berikutnya median 115 ms; tanpa rahasia. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt`. Screenshot browser belum | Lulus |
 | DP-02 | Beranda server | buka `https://<server>/` | halaman "Server NaraVisi berjalan" | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-03 | Server sepi / baru di-Redeploy → pesan & coba ulang | (a) jangan memakai server ≥ 30 menit (ping DP-15 mati), lalu Alt+Shift+K → Enter; (b) klik **Redeploy** di Back4app lalu segera Enter | bila kontainer sedang dinyalakan: "Server sedang dinyalakan, tunggu sebentar" terdengar sekali, lalu deskripsi muncul ≤ ±90 dtk; bila tidak tidur: deskripsi langsung. Catat mana yang terjadi & lama tunggu | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | 1 Des 2026, ngrok + laptop, Chrome (ZIP 1.2.1): daftar & login LULUS (BB-KOM-02); skrip uji asap: register 201, login 200. Basis data kini MySQL lokal (bukan TiDB); baris tabel `users` tidak diperiksa terpisah | Lulus |
+| DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | 1 Des 2026, ngrok: 1 gambar di Wikipedia dibacakan (BB-KOM-03, waktu tidak dicatat) + 1 deskripsi Gemini lewat skrip (gambar uji infografis, 201 dalam 5.739 ms). 3 gambar situs berita **[BELUM DIUJI]** | [BELUM DIUJI] (sebagian) |
 | DP-06 | Data tetap setelah server dinyalakan ulang | Back4app → aplikasi `naravisi` → **Redeploy** | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | 1 Des 2026, ngrok: Snap Sandbox terbuka Rp15.000 setelah server key diganti ke Sandbox (BB-MID-01 Gagal → BB-MID-02 Lulus). Bayar di simulator → Premium dan webhook **[BELUM DIUJI]** (BB-MID-03) | [BELUM DIUJI] (sebagian) |
 | DP-08 | Dashboard Admin & ringkasan | `https://<server>/admin/` → masuk Admin | kartu Ringkasan pemakaian sesuai jumlah pengguna/deskripsi uji | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | 1 Des 2026 10.33 WITA, ngrok: origin asing ditolak (GET & preflight tanpa ACAO) lewat skrip. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt`. Header ACAO untuk origin extension di DevTools **[BELUM DIUJI]** | [BELUM DIUJI] (sebagian) |
 | DP-10 | ID Edge ditambahkan | setelah listing disetujui, tambah ID Edge ke `ALLOWED_ORIGINS`, ulangi DP-09 dengan versi toko | header ACAO muncul untuk ID Edge | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-11 | Dari HP dengan data seluler | matikan Wi-Fi HP, buka DP-01 | `"status":"ok"` | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-12 | Cadangan ngrok end-to-end | `scripts\start-online-ngrok.ps1 -Domain <domain>`, extension rilis ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-12 | Server ngrok end-to-end | server di laptop + ngrok (`scripts\start-online-ngrok.ps1`), extension memakai alamat ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | 1 Des 2026, Chrome: Alt+Shift+K di Wikipedia → deskripsi dibacakan lewat server ngrok (BB-KOM-03); tidak ada halaman peringatan yang menghalangi. Cara server dinyalakan (skrip/manual) tidak dicatat | Lulus |
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-14 | RAM di Back4app (256 MB) | dasbor Back4app → **Metrics** (memori) saat idle dan setelah 3 deskripsi | keduanya < 230 MB; kontainer tidak restart karena kehabisan memori | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat pemakaian di dasbor Back4app | deskripsi tanpa "Server sedang dinyalakan"; kontainer tidak diblokir karena jatah | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-17 | Uji asap otomatis server online | `node scripts/uji-asap-server.mjs --url https://<server> --out docs/testing/LAMPIRAN/uji-online/uji-asap-b4a-<tanggal>.txt` (1 kuota Gemini) | semua LULUS: HTTPS valid, HSTS, `nosniff`, CORS menolak origin asing, `/health` tanpa rahasia, daftar/login/deskripsi/hapus akun, rate limit 429; catat waktu respons pertama & berikutnya | 1 Des 2026 09.35 WITA, Back4app (dilaporkan pemilik proyek): semua LULUS kecuali HSTS (DP-19) & rate limit (DP-20). Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt` | **Gagal** |
+| DP-17 | Uji asap otomatis server online (Back4app) | `node scripts/uji-asap-server.mjs --url https://<server> --out …` (1 kuota Gemini) | semua LULUS: HTTPS valid, HSTS, `nosniff`, CORS menolak origin asing, `/health` tanpa rahasia, daftar/login/deskripsi/hapus akun, rate limit 429; catat waktu respons pertama & berikutnya | 1 Des 2026 09.35 WITA, Back4app (ringkasan dari output terminal pengguna): semua LULUS kecuali HSTS (DP-19) & rate limit (DP-20). Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diuji ulang di ngrok: DP-23 Lulus | **Gagal** |
 | DP-18 | Kuota Gemini habis di server online | isi `CAPTION_CHAIN=gemini,openrouter` + kunci OpenRouter; pakai sampai Gemini 429 (atau tunggu kuota harian habis); lihat `/health` | `gemini` `istirahat`, deskripsi tetap datang dari `openrouter`; tanpa OpenRouter: extension membacakan "Layanan AI sedang penuh…" + hasil lokal, kuota tidak berkurang | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-19 | HSTS di Back4app (temuan a) | DP-17 baris `Strict-Transport-Security` | header `Strict-Transport-Security` ada | 1 Des 2026 09.35 WITA: **TIDAK ADA**; pengalihan `http://` → `https://` 301 ada. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F13, BB-PRX-01) | **Gagal** |
-| DP-20 | Batas login gagal di Back4app (temuan b) | DP-17 baris rate limit (login salah berulang) | 429 `TOO_MANY_ATTEMPTS` setelah 10 kali salah | 1 Des 2026 09.35 WITA: selalu **401**, tidak pernah 429. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F1 revisi, BB-PRX-04/05) | **Gagal** |
-| DP-21 | Uji ulang HSTS di server online setelah perbaikan | `git push` → redeploy / jalankan ngrok → `node scripts/uji-asap-server.mjs --url https://<server> --tanpa-deskripsi` | `Strict-Transport-Security: max-age=15552000; includeSubDomains` | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-22 | Uji ulang batas login gagal di server online | idem, baris rate limit | 429 pada percobaan ke-11 (batas per IP) — atau paling lambat ke-21 (batas per akun; berarti `TRUST_PROXY` perlu disesuaikan) | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-19 | HSTS di Back4app (temuan a) | DP-17 baris `Strict-Transport-Security` | header `Strict-Transport-Security` ada | 1 Des 2026 09.35 WITA: **TIDAK ADA**; pengalihan `http://` → `https://` 301 ada. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F13, BB-PRX-01); uji ulang online DP-21 Lulus | **Gagal** |
+| DP-20 | Batas login gagal di Back4app (temuan b) | DP-17 baris rate limit (login salah berulang) | 429 `TOO_MANY_ATTEMPTS` setelah 10 kali salah | 1 Des 2026 09.35 WITA: selalu **401**, tidak pernah 429. Bukti: `LAMPIRAN/uji-online/uji-asap-back4app-2026-12-01.txt`. Diperbaiki (F1 revisi, BB-PRX-04/05); uji ulang online DP-22 Lulus | **Gagal** |
+| DP-21 | Uji ulang HSTS di server online setelah perbaikan | jalankan server ngrok → `node scripts/uji-asap-server.mjs --url https://<server>` | `Strict-Transport-Security: max-age=15552000; includeSubDomains` | 1 Des 2026 10.33 WITA, ngrok: `Strict-Transport-Security: max-age=15552000; includeSubDomains`; `http://` → 307 ke https. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
+| DP-22 | Uji ulang batas login gagal di server online | idem, baris rate limit | 429 pada percobaan ke-11 (batas per IP) — atau paling lambat ke-21 (batas per akun; berarti `TRUST_PROXY` perlu disesuaikan) | 1 Des 2026 10.33 WITA, ngrok: 429 `TOO_MANY_ATTEMPTS` pada **percobaan ke-11**; "IP klien terbaca benar di balik proxy" (`TRUST_PROXY=1`). Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
+| DP-23 | Uji asap lengkap server tetap ngrok | `node scripts/uji-asap-server.mjs --url https://lapped-observant-quirk.ngrok-free.dev --out …` (1 kuota Gemini) | semua LULUS (sama dengan DP-17) | 1 Des 2026 10.33 WITA: **semua lulus** (14 baris LULUS, 0 GAGAL): health 200 (pertama 372 ms, median 115 ms), HTTPS valid, HSTS, nosniff, `no-referrer`, tanpa `X-Powered-By`, CORS GET & preflight menolak origin asing, register 201 (234 ms), login 200 (192 ms), deskripsi Gemini 201 (5.739 ms, 1.822 karakter, bukan cadangan, bukan cache), 429 ke-11, hapus akun 200. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
 | DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
+
+### 6.1 Kompatibilitas browser & uji manual (1 Desember 2026, dilaporkan pemilik proyek)
+
+Lingkungan: laptop pemilik proyek (Windows 11), server ngrok + laptop (`lapped-observant-quirk.ngrok-free.dev`),
+MySQL lokal, Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam tidak dicatat. Screenshot belum ada
+(`BUKTI_DEPLOY.md`).
+
+| ID Uji | Kebutuhan | Skenario | Lingkungan | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-KOM-01 | Kompatibilitas (Chrome) | Pasang ZIP rilis 1.2.1 | Google Chrome | `chrome://extensions` → Developer mode → Load unpacked (isi ZIP) | terpasang tanpa galat; ID `lmiclmfijkhmammedbldehbpbbfmhhme` (sama dengan kunci rilis) | 1 Des 2026: terpasang, ID `lmiclmfijkhmammedbldehbpbbfmhhme` | Lulus |
+| BB-KOM-02 | RF-01, RF-02 (Chrome) | Daftar & login lewat server ngrok | Chrome + ngrok | Daftar akun baru → Masuk | akun dibuat, masuk berhasil, tanpa halaman peringatan ngrok | 1 Des 2026: daftar & login berhasil | Lulus |
+| BB-KOM-03 | RF-08..RF-12 (Chrome) | Alt+Shift+K di Wikipedia → deskripsi dibacakan | Chrome + ngrok + Gemini | buka artikel Wikipedia → Alt+Shift+K → pilih gambar → Enter | deskripsi AI tampil & dibacakan suara | 1 Des 2026: deskripsi dibacakan suara | Lulus |
+| BB-KOM-04 | RF-19 (Chrome) | Jenis suara "Google Bahasa Indonesia" dipakai saat membacakan | Chrome, akun dengan jenis suara terbuka | Pengaturan → Jenis suara → "Google Bahasa Indonesia" → **Simpan** → Alt+Shift+K → Enter | deskripsi dibacakan dengan suara yang dipilih | 1 Des 2026: suara pilihan dipakai. **Catatan:** tanpa klik Simpan, suara tetap default (temuan TB-04, kegunaan) | Lulus |
+| BB-KOM-05 | Kompatibilitas (Edge) | Pasang ZIP yang sama di Microsoft Edge | Microsoft Edge + ngrok | `edge://extensions` → Developer mode → Load unpacked → fungsi utama | terpasang; fungsi utama berjalan seperti di Chrome | 1 Des 2026: terpasang, fungsi utama jalan (rincian langkah tidak dicatat) | Lulus |
+| BB-MID-01 | RF-24 | Snap Midtrans Sandbox terbuka — percobaan pertama | Chrome + ngrok; `MIDTRANS_IS_PRODUCTION=false`, server key **Production** | Premium → Beli Premium Bulanan | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: **tidak terbuka** karena server key Production dipakai terhadap Sandbox (temuan TB-03). Perilaku server yang diharapkan pada kondisi ini (502, transaksi `gagal`, tetap Gratis) kini diuji otomatis BB-25-13 | **Gagal** |
+| BB-MID-02 | RF-24 | Snap Midtrans Sandbox terbuka — uji ulang | idem, server key diganti **Sandbox** | idem | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: Snap Sandbox terbuka, Rp15.000 | Lulus |
+| BB-MID-03 | RF-25, RF-26 | Simulasi bayar → status Premium | Snap Sandbox, simulator VA BCA | bayar di simulator Sandbox → Cek status | status Premium, "Berlaku hingga" +30 hari | [BELUM DIUJI] (hasil belum dilaporkan) | [BELUM DIUJI] |
+| BB-WEB-01 | Situs informasi | GitHub Pages online | browser | buka situs GitHub Pages + `privasi.html` | kedua halaman tampil | 1 Des 2026: online | Lulus |
+
+### 6.2 Temuan uji nyata & status perbaikan
+
+| ID | Temuan | Ditemukan oleh | Penyebab | Perbaikan | Status |
+|---|---|---|---|---|---|
+| TB-01 | HSTS tidak dikirim di Back4app | DP-19 | proxy dalam Back4app meneruskan `X-Forwarded-Proto: http` | production + `PUBLIC_URL` https selalu mengirim HSTS (commit `8a121ce`, WHITEBOX F13) | Diperbaiki; uji ulang online **Lulus** (DP-21) |
+| TB-02 | Login salah tidak pernah 429 di Back4app | DP-20 | di balik proxy berlapis, IP klien berganti tiap permintaan sehingga kunci pembatas tidak pernah sama | `TRUST_PROXY` (bawaan production 1 hop) + batas kedua per akun dengan kunci hash (commit `8a121ce`, WHITEBOX F1 revisi) | Diperbaiki; uji ulang online **Lulus** (DP-22, 429 ke-11) |
+| TB-03 | Snap Midtrans tidak terbuka | BB-MID-01 | server key **Production** dipakai, padahal server memakai endpoint Sandbox (`MIDTRANS_IS_PRODUCTION=false`); Midtrans menolak kunci | konfigurasi: server key diganti kunci **Sandbox** (`SB-Mid-server-…`). Tes otomatis jalur kegagalan Snap ditambahkan (BB-25-13, WHITEBOX F14). Kode tidak diubah | Diperbaiki (konfigurasi); uji ulang **Lulus** (BB-MID-02) |
+| TB-04 | Pilihan jenis suara tidak berlaku bila tidak klik **Simpan** | BB-KOM-04 | sesuai rancangan: pengaturan akun baru dikirim ke server saat Simpan | belum diubah. **Rekomendasi:** simpan otomatis saat jenis suara dipilih, lalu bacakan "Pengaturan disimpan" | Rekomendasi (tidak dikerjakan) |
 
 ## 7. Ringkasan
 
@@ -447,19 +487,33 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [UJI MANUAL] (belum diuji) | Belum diuji (fitur belum ada) |
 |---|---|---|---|---|---|
-| RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
+| RF-01..RF-30 | 120 | 115 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
 | Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 84 | 83 | 1 | 0 | 0 |
-| **Total** | **234** | **223** | **1** | **9** | **1** |
+| **Total** | **235** | **224** | **1** | **9** | **1** |
 
-| Uji di lingkungan deploy (bagian 6) | 22 kasus | 0 | 3 (DP-17, DP-19, DP-20 — Back4app 1 Des 2026) | 19 [BELUM DIUJI] | – |
+Bagian 6 (uji nyata di server online, browser, dan layanan luar):
 
-- **Uji server online nyata (Back4app, 1 Des 2026 09.35 WITA): 2 temuan GAGAL** (DP-19 HSTS, DP-20 batas login), sudah
-  diperbaiki dan diuji ulang lewat proxy tiruan (5.8); uji ulang online DP-21/DP-22 [BELUM DIUJI].
+| Bagian | Jumlah kasus | Lulus | Gagal | [BELUM DIUJI] (termasuk "sebagian") |
+|---|---|---|---|---|
+| DP-01..DP-23 | 23 | 6 (DP-01, DP-04, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 14 (3 di antaranya sebagian: DP-05, DP-07, DP-09) |
+| 6.1 kompatibilitas & uji manual | 9 | 7 | 1 (BB-MID-01, sudah diperbaiki) | 1 (BB-MID-03) |
+| **Total bagian 6** | **32** | **13** | **4** | **15** |
+
+**Seluruh dokumen (bagian 3–6): 267 kasus — 237 Lulus, 5 Gagal, 25 belum diuji** (9 [UJI MANUAL], 1 fitur belum ada,
+15 di bagian 6). Keempat kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji ulang
+(bagian 6.2); kegagalan BB-KUO-22 adalah batas layanan luar (Gemma).
+
+- **Uji server online nyata:** Back4app (1 Des 2026 09.35 WITA) menemukan 2 kegagalan (DP-19 HSTS, DP-20 batas login).
+  Keduanya diperbaiki, diuji lewat proxy tiruan (5.8), lalu **lulus** di server ngrok pukul 10.33 WITA (DP-21, DP-22,
+  DP-23 semua lulus).
+- **Uji manual 1 Des 2026:** Chrome & Edge memasang ZIP 1.2.1 yang sama (ID `lmiclm…hme`) dan fungsi utama jalan;
+  Snap Midtrans Sandbox terbuka setelah server key Production diganti kunci Sandbox (TB-03); jenis suara baru dipakai
+  setelah klik Simpan (TB-04, rekomendasi simpan otomatis). Simulasi bayar → Premium belum dilaporkan.
 - **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
   kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
   29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 274/274, ai-service 170/170 + 22 subtes,
-  unit extension 100/100, e2e 138/138). Saat mengembangkan skenario e2e BB-KUO-12,
+  unit extension 100/100, e2e 138/138; angka terbaru di WHITEBOX bagian 5). Saat mengembangkan skenario e2e BB-KUO-12,
   dua percobaan pertama gagal karena **tes**-nya (teks panel dari skenario sebelumnya membuat penantian langsung
   selesai); skenario dipindah ke setelah "server mati", lalu lulus. Kode aplikasi tidak diubah karena kegagalan itu.
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.

@@ -1,4 +1,4 @@
-# Coverage baris ai-service - python -m trace (pustaka standar), 1 Desember 2026
+# Coverage baris ai-service - python -m trace (pustaka standar), 1 Desember 2026 (dijalankan ulang sore hari; angka modul sama)
 # pytest-cov / coverage.py TIDAK terpasang di ai-service/.venv, jadi dipakai modul trace bawaan Python.
 # Perintah (dari folder ai-service): .venv\Scripts\python -m trace --count --summary --missing --module pytest -q
 # trace hanya mengukur baris (statement); branch & function coverage tidak tersedia.
@@ -22,4 +22,4 @@ lines   cov%   module   (path)
   135    94%   eval.metrics   (eval\metrics.py)
   270    82%   eval.run_eval   (eval\run_eval.py)
 
-170 passed, 1 warning, 22 subtests passed in 39.84s
+170 passed, 1 warning, 22 subtests passed in 38.04s

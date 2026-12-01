@@ -6,13 +6,14 @@ CATATAN: output terminal asli belum ada di berkas ini. Uji dijalankan oleh pemil
 oleh pemilik proyek; isi di bawah adalah ringkasan laporan itu, bukan keluaran mentah. Tempel keluaran asli
 skrip di bawah garis "KELUARAN ASLI" (tanpa token/kunci; skrip sudah menyensornya).
 
-Ringkasan laporan pemilik proyek:
+RINGKASAN DARI OUTPUT TERMINAL PENGGUNA (bukan keluaran mentah):
 - Semua langkah LULUS, kecuali 2 GAGAL:
   GAGAL  Strict-Transport-Security: TIDAK ADA   (pengalihan http:// → https:// 301 ada)
   GAGAL  Rate limit login gagal: login salah berulang selalu 401, tidak pernah 429
 
 Tindak lanjut: perbaikan di commit "fix(backend): HSTS & batas login gagal di belakang reverse proxy"
-(1 Desember 2026). Uji ulang di server online = DP-21, DP-22 di BLACKBOX_NaraVisi.md [BELUM DIUJI].
+(1 Desember 2026). Uji ulang di server online = DP-21, DP-22 di BLACKBOX_NaraVisi.md: LULUS di server ngrok
+1 Desember 2026 10.33 WITA (uji-asap-ngrok-2026-12-01.txt).
 
 ---------------------------------------------------------------- KELUARAN ASLI
 (belum ditempel)

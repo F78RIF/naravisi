@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
-| Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, F13, F1 revisi, T-11..T-13, coverage 5.0a) |
+| Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render); F13 & F1 revisi pada commit `8a121ce` (proxy); F14 (Midtrans Snap) 1 Des 2026 sore |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, F13, F1 revisi, F14, T-11..T-15, coverage 5.0a & 5.0b) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -63,6 +63,7 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F11 | bagian cache `descriptionService.describe` | `backend/src/services/descriptionService.js:61` | cache hash gambar: kapan AI dipanggil, kuota kembali, apa yang di-cache (PF-13) | 22 | 16 | 7 | **8** | 7 lulus | 1 |
 | F12 | `GeminiCaptioner.describe_structured` | `ai-service/app/gemini.py:230` | JSON mode / mode teks Gemma, beralih otomatis (RF-10/PF-13) | 21 | 16 | 6 | **7** | 7 lulus | 0 |
 | F13 | middleware header keamanan (HSTS) | `backend/src/app.js:35` | HSTS di belakang proxy, CORS, preflight (RNF-07) | 13 | 10 | 4 | **5** | 5 lulus | 0 |
+| F14 | `create` (transaksi Premium) | `backend/src/services/paymentService.js:38` | Snap Midtrans Sandbox / simulasi; Snap ditolak → transaksi `gagal` (RF-24/25; temuan uji manual T-14) | 13 | 11 | 3 | **4** | 4 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -72,6 +73,7 @@ Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus,
 | `ai-service/tests/test_whitebox.py` | 8 + 10 | F6 J1 (rantai kosong), J6, J7, J8 (slot cadangan belum siap); 1 Des: kelas `TestCaptionRouterBasisPathRevisi` J1–J10 untuk F6 revisi |
 | `backend/test/whitebox-cache.test.js` (1 Des) | 7 | F11 K1–K7; K6 (hasil BLIP tidak di-cache) dan K2/K7 (kuota kembali) tidak punya padanan di tes lain |
 | `e2e/unit/whitebox-urutan.test.mjs` | 5 | F7 J1, J2, J4 dan nilai batas selisih tepat setengah tinggi |
+| `backend/test/whitebox-midtrans.test.js` (1 Des sore) | 9 | F14 M4 (Snap menolak → transaksi `gagal`, 502, tetap Gratis) **belum pernah diuji**; `createTransaction` gagal karena 401 / jaringan / 201 tanpa `redirect_url` / 500 (baris 28–29 `midtransClient.js` sebelumnya tidak tercakup) |
 
 ## 4. Analisis per fungsi
 
@@ -2395,7 +2397,189 @@ Rank vektor-edge 5 jalur = 5 = V(G); kelimanya layak dan melalui semua 13 edge.
 | H4 | development, OPTIONS `/api/v1/auth/login` | 204, tanpa HSTS | sesuai | Lulus | B:proxy "H4: development, OPTIONS /api/…" |
 | H5 | production https, GET `/api/v1/health` dari origin extension | HSTS + CORS, 200 | sesuai | Lulus | B:proxy "H5: production https, GET /api/…" |
 
+### F14 — Membuat transaksi Premium: Midtrans Snap Sandbox / simulasi (ditambahkan 1 Desember 2026)
+
+- **Fungsi:** `create` · **Lokasi:** `backend/src/services/paymentService.js:38` (baris 38–79) · **Kebutuhan:** RF-24, RF-25
+- Dipilih karena temuan uji manual 1 Des 2026 (T-14, BLACKBOX BB-MID-01): server key **Production** dipakai terhadap
+  endpoint Sandbox, Snap menolak, dan halaman pembayaran tidak terbuka. Jalur "Snap gagal" (node 8) belum pernah punya
+  tes. Panggilan `midtrans.createTransaction` dianggap satu pernyataan; `try/catch` digambar sebagai keputusan
+  "terjadi galat?" (node 6).
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```javascript
+38    async function create(user, body) {
+39      const paketId = v.id(body?.paket_id, 'Paket');
+40      const plan = await db.get('SELECT * FROM paket_premium WHERE paket_id = ? AND aktif = 1', [paketId]);
+41      if (!plan) throw Errors.notFound('Paket');
+42      const amount = Math.round(Number(plan.harga));
+43      const orderId = `NV-${user.id}-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`.toUpperCase();
+45      await db.run(
+46        'INSERT INTO transaksi (user_id, paket_id, order_id, jumlah, status_pembayaran, waktu_transaksi) VALUES (?, ?, ?, ?, ?, ?)',
+47        [user.id, paketId, orderId, amount, 'menunggu', toSqlDateTime(clock.now())],
+48      );
+50      let redirectUrl;
+51      let token = null;
+52      if (midtrans.enabled) {
+53        try {
+54          const snap = await midtrans.createTransaction({ orderId, amount, itemId: paketId,
+58            itemName: `NaraVisi Premium ${plan.nama_paket}`, customer: { nama: user.nama, email: user.email },
+60            finishUrl: `${config.publicUrl}/pay/finish` });
+62          redirectUrl = snap.redirectUrl;
+63          token = snap.token;
+64        } catch (err) {
+65          await db.run("UPDATE transaksi SET status_pembayaran = 'gagal' WHERE order_id = ?", [orderId]);
+66          throw err;
+67        }
+68      } else {
+69        redirectUrl = `${config.publicUrl}/pay/simulate/${orderId}`;
+70      }
+72      return { order_id: orderId, jumlah: amount, paket: mapPlan(plan), redirect_url: redirectUrl,
+77               snap_token: token, mode_pembayaran: mode };
+```
+
+(Baris 54–61 dan 72–79 diringkas; baris kosong 44, 49, 71 tidak ditampilkan.)
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 39–40 | validasi `paket_id`, ambil paket aktif | proses |
+| 2 | 41 | paket ada? | **keputusan** |
+| 3 | 41 | throw 404 `NOT_FOUND` | proses |
+| 4 | 42–51 | hitung nominal dari database, buat `order_id`, INSERT transaksi `menunggu` | proses |
+| 5 | 52 | `midtrans.enabled` (ada server key)? | **keputusan** |
+| 6 | 53–61 | panggil Snap `createTransaction` — terjadi galat? | **keputusan** |
+| 7 | 62–63 | simpan `redirect_url` & token Snap | proses |
+| 8 | 65–66 | UPDATE transaksi `gagal`, lempar ulang galat (502 `PAYMENT_GATEWAY_ERROR`) | proses |
+| 9 | 69 | `redirect_url` halaman SIMULASI | proses |
+| 10 | 72–79 | return data pembayaran | proses |
+| 11 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. validasi paket_id, ambil paket"]
+  N2{"2. paket ada?"}
+  N3["3. throw 404"]
+  N4["4. hitung nominal, INSERT transaksi 'menunggu'"]
+  N5{"5. midtrans.enabled?"}
+  N6{"6. Snap createTransaction galat?"}
+  N7["7. simpan redirect_url & token"]
+  N8["8. UPDATE 'gagal', throw 502"]
+  N9["9. redirect halaman SIMULASI"]
+  N10["10. return data pembayaran"]
+  N11(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|tidak| N3
+  N2 -->|ya| N4
+  N3 --> N11
+  N4 --> N5
+  N5 -->|ya| N6
+  N5 -->|tidak| N9
+  N6 -->|tidak| N7
+  N6 -->|ya| N8
+  N7 --> N10
+  N8 --> N11
+  N9 --> N10
+  N10 --> N11
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n1 --> n2
+  n2 -->|T| n3
+  n2 -->|Y| n4
+  n3 --> n11
+  n4 --> n5
+  n5 -->|Y| n6
+  n5 -->|T| n9
+  n6 -->|T| n7
+  n6 -->|Y| n8
+  n7 --> n10
+  n8 --> n11
+  n9 --> n10
+  n10 --> n11
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah (node 2: Y = paket ada; node 6: Y = terjadi galat).
+
+**3. Cyclomatic Complexity**
+
+- **E = 13**, **N = 11**, node predikat **P = 3** (node 2, 5, 6).
+- Cara 1: V(G) = 13 − 11 + 2 = **4**
+- Cara 2: V(G) = 3 + 1 = **4**
+- Cara 3: 3 region tertutup + 1 region luar = **4**.
+- **V(G) = 4.**
+
+**4. Jalur independen**
+
+- **M1:** 1 → 2 → 3 → 11
+- **M2:** 1 → 2 → 4 → 5 → 9 → 10 → 11
+- **M3:** 1 → 2 → 4 → 5 → 6 → 7 → 10 → 11
+- **M4:** 1 → 2 → 4 → 5 → 6 → 8 → 11
+
+Rank vektor-edge 4 jalur = 4 = V(G) (eliminasi Gauss); keempatnya layak dan melalui semua 13 edge.
+
+**5. Kasus uji per jalur** (`backend/test/whitebox-midtrans.test.js`, server uji dengan klien Midtrans asli + HTTP Midtrans palsu)
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| M1 | Sandbox, `paket_id: 9999` | 404; Midtrans tidak dipanggil; tidak ada baris `transaksi` | sesuai | Lulus | B:whitebox-midtrans "M1: paket tidak ada → 404, tidak ada transaksi dibuat" |
+| M2 | tanpa server key, paket 1 | 201, `mode_pembayaran` simulasi, `redirect_url` `/pay/simulate/…`, `snap_token` null, transaksi `menunggu` | sesuai | Lulus | B:whitebox-midtrans "M2: mode simulasi (tanpa server key)…" |
+| M3 | server key Sandbox, Snap 201 | 201, `mode_pembayaran` sandbox, redirect `https://app.sandbox.midtrans.com/…`, token, transaksi `menunggu` | sesuai | Lulus | B:whitebox-midtrans "M3: Sandbox, Snap 201…" |
+| M4 | server key Sandbox, Snap 401 "Access denied… check client or server key" (keadaan saat kunci Production dipakai di Sandbox) | 502 `PAYMENT_GATEWAY_ERROR`, server key tidak ada di respons, transaksi `gagal`, akun tetap Gratis | sesuai | Lulus | B:whitebox-midtrans "M4: Sandbox, Snap 401 (server key Production di Sandbox)…" |
+
+Tes pelengkap di dalam node 6 (`midtransClient.createTransaction`): 401, jaringan putus (`fetch failed`), 201 tanpa
+`redirect_url`, dan 500 semuanya menjadi `PAYMENT_GATEWAY_ERROR` 502; Sandbox memanggil
+`https://app.sandbox.midtrans.com/snap/v1/transactions` (B:whitebox-midtrans "401 kunci salah lingkungan…",
+"jaringan putus / timeout…", "201 tanpa redirect_url…", "500 dari Midtrans…", "Sandbox memakai app.sandbox.midtrans.com…").
+Kode aplikasi tidak diubah; semua tes lulus pada percobaan pertama.
+
 ## 5. Code coverage
+
+### 5.0b Pembaruan 1 Desember 2026 sore (setelah perbaikan proxy, tes F14, uji online)
+
+Semua suite dijalankan ulang 1 Desember 2026 sore. Log: `LAMPIRAN/backend-test-coverage.log`,
+`LAMPIRAN/coverage-backend.txt`, `LAMPIRAN/extension-unit.log`, `LAMPIRAN/coverage-extension-unit.txt`,
+`LAMPIRAN/ai-service-pytest.log`, `LAMPIRAN/ai-service-coverage-trace.txt`, `LAMPIRAN/e2e.log`.
+
+| Suite | Tes | Statement % | Branch % | Function % |
+|---|---|---|---|---|
+| Backend (`backend/test`) | **283/283** lulus | **94.71** | **91.78** | **94.91** |
+| Logika extension (`e2e/unit`) | **107/107** lulus | **94.58** | **90.78** | **91.35** |
+| ai-service (`trace`, baris saja) | **170/170** + 22 subtes lulus | `service.py` 97, `kuota.py` 97, `gemini.py` 92, `config.py` 98, `cloud.py` 85, `main.py` 85 | tidak tersedia | tidak tersedia |
+| E2E (Chromium + extension asli) | **138/138** skenario lulus, axe-core 16× | – | – | – |
+
+Modul yang berubah sejak 5.0a:
+
+| Modul | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `backend/src/app.js` (F13 HSTS) | 90.63 | 94.44 | 55.56 | 80, 85-92 (Dashboard Admin statis, diuji E2E) |
+| `backend/src/config.js` (`TRUST_PROXY`) | 97.96 | 98.06 | 100.00 | 149-150, 152-153 |
+| `backend/src/services/accountService.js` (F1 revisi) | 98.92 | 92.94 | 100.00 | 163-164 |
+| `backend/src/services/midtransClient.js` (tes F14) | **100.00** (sebelumnya 97.78) | **87.88** (sebelumnya 78.57) | 85.71 | – |
+| `backend/src/services/paymentService.js` (tes F14) | 100.00 | 92.19 | 100.00 | – |
+| `extension/shared/config.js` (daftar domain ngrok) | 86.57 | 88.00 | 75.00 | fungsi yang memakai `chrome.*`, diuji E2E |
+
+Uji online nyata (bukan coverage): uji asap server ngrok 1 Des 2026 10.33 WITA semua lulus, termasuk jalur F13 (HSTS)
+dan F1 revisi (429 pada percobaan ke-11) di balik proxy sungguhan (BLACKBOX DP-21..DP-23).
 
 ### 5.0a Pembaruan 1 Desember 2026 (tahan kuota habis & cache)
 
@@ -2615,7 +2799,11 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 
 | T-12 | (1 Des 2026) Uji nyata `gemma-4-31b-it` (1 permintaan, mode teks, gambar infografis) tidak menjawab dalam 60 dtk (`MODEL_TIMEOUT`). Dukungan input gambar Gemma 4 lewat Gemini API **belum terbukti**. | Keterbatasan layanan luar | Gemma tidak dimasukkan ke `GEMINI_MODELS` yang disarankan; kode mode teks tetap ada dan diuji dengan klien palsu (F12 G4). |
 
-| T-13 | (1 Des 2026, uji asap **nyata** Back4app 09.35 WITA, dilaporkan pemilik proyek) **(a)** tanpa header HSTS; **(b)** login salah berulang selalu 401, tidak pernah 429. Penyebab: HSTS hanya dikirim bila `X-Forwarded-Proto` = https, dan batas login hanya per (email, `req.ip`). Di balik proxy berlapis, `req.ip` dengan `TRUST_PROXY=1` adalah IP hop dalam yang dapat berganti tiap permintaan, dan hop dalam dapat meneruskan `X-Forwarded-Proto: http`. Proxy tiruan berlapis mereproduksi keduanya (`LAMPIRAN/uji-online/uji-asap-proxy-berlapis-2026-12-01.txt`). | **Bug** (deploy di balik proxy) | Diperbaiki: HSTS selalu di production dengan `PUBLIC_URL` https (F13), batas kedua per akun ter-hash (F1 revisi), `TRUST_PROXY` bawaan production 1 hop. Tes `backend/test/proxy.test.js`; uji ulang online DP-21/DP-22 [BELUM DIUJI]. |
+| T-13 | (1 Des 2026, uji asap **nyata** Back4app 09.35 WITA, dilaporkan pemilik proyek) **(a)** tanpa header HSTS; **(b)** login salah berulang selalu 401, tidak pernah 429. Penyebab: HSTS hanya dikirim bila `X-Forwarded-Proto` = https, dan batas login hanya per (email, `req.ip`). Di balik proxy berlapis, `req.ip` dengan `TRUST_PROXY=1` adalah IP hop dalam yang dapat berganti tiap permintaan, dan hop dalam dapat meneruskan `X-Forwarded-Proto: http`. Proxy tiruan berlapis mereproduksi keduanya (`LAMPIRAN/uji-online/uji-asap-proxy-berlapis-2026-12-01.txt`). | **Bug** (deploy di balik proxy) | Diperbaiki: HSTS selalu di production dengan `PUBLIC_URL` https (F13), batas kedua per akun ter-hash (F1 revisi), `TRUST_PROXY` bawaan production 1 hop. Tes `backend/test/proxy.test.js`; uji ulang online di server ngrok 1 Des 2026 10.33 WITA **lulus** (DP-21 HSTS ada, DP-22 429 pada percobaan ke-11). |
+
+| T-14 | (1 Des 2026, uji manual pemilik proyek) Snap Midtrans tidak terbuka: server key **Production** dipakai, padahal server memakai endpoint Sandbox (`MIDTRANS_IS_PRODUCTION=false`). Jalur F14 M4 (Snap menolak) belum pernah punya tes. | Kesalahan konfigurasi + celah tes | Kunci diganti ke Sandbox → Snap terbuka Rp15.000 (BLACKBOX BB-MID-02). Ditambah `backend/test/whitebox-midtrans.test.js` (F14 M1–M4 + 5 tes `createTransaction`); terbukti server menandai transaksi `gagal`, menjawab 502, tidak membocorkan kunci, akun tetap Gratis. Kode tidak diubah. Saran: peringatan saat start bila awalan kunci tidak cocok dengan mode (perlu dicek dulu apakah semua kunci Sandbox berawalan `SB-`). |
+
+| T-15 | (1 Des 2026, uji manual) Jenis suara baru berlaku setelah tombol **Simpan** diklik; tanpa Simpan suara tetap default. | Kegunaan (sesuai rancangan, bukan bug) | Tidak diubah. **Rekomendasi:** simpan otomatis saat jenis suara dipilih, lalu bacakan "Pengaturan disimpan". |
 
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
@@ -2638,21 +2826,23 @@ jalur utama pindah ke Render.
 | F11 cache `descriptionService.describe` | 8 | 8 | 7 | 1 |
 | F12 `GeminiCaptioner.describe_structured` | 7 | 7 | 7 | 0 |
 | F13 middleware header keamanan (HSTS) | 5 | 5 | 5 | 0 |
-| **Total** | **103** | **103** | **99** | **4** |
+| F14 `create` (transaksi Premium, Midtrans) | 4 | 4 | 4 | 0 |
+| **Total** | **107** | **107** | **103** | **4** |
 
-1. Ketiga belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Keempat belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 103 jalur dasar, **99 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
+2. Dari 107 jalur dasar, **103 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
    tertulis (T-01, T-02 untuk F6 J11/J12, F11 K8). Tidak ada jalur layak yang tanpa tes. Rank vektor-edge setiap
-   himpunan jalur F6, F11, F12, dan F13 diperiksa dengan eliminasi Gauss (= V(G)).
-3. Coverage 1 Desember 2026: backend 94.47% statement / 91.26% branch / 94.53% function, logika extension
-   94.53% / 90.74% / 91.26%, ai-service `service.py` & `kuota.py` 97% baris (5.0a). Sebelumnya, 30 November 2026
+   himpunan jalur F6, F11, F12, F13, dan F14 diperiksa dengan eliminasi Gauss (= V(G)).
+3. Coverage terbaru (1 Desember 2026 sore, 5.0b): backend **94.71%** statement / **91.78%** branch / **94.91%** function,
+   logika extension **94.58% / 90.78% / 91.35%**, ai-service `service.py` & `kuota.py` 97% baris. Pagi harinya (5.0a):
+   backend 94.47% / 91.26% / 94.53%, extension 94.53% / 90.74% / 91.26%. Sebelumnya, 30 November 2026
    (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
    logika extension 94.47% / 90.66% / 91.18% (`config.js` ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak
    terukur karena pytest-cov tidak terpasang).
-4. Semua suite lulus pada 1 Desember 2026: backend 274/274 setelah perbaikan proxy (262 sebelumnya), ai-service 170/170 setelah Langkah 2b (148 sebelumnya; +22 subtes), unit extension 100/100,
-   E2E 138/138. Sebelumnya, 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
+4. Semua suite lulus pada 1 Desember 2026 sore: backend **283/283** (274 setelah perbaikan proxy + 9 tes F14), ai-service
+   **170/170** (+22 subtes), unit extension **107/107** (tes domain ngrok), E2E **138/138**. Pagi harinya: backend 262, unit 100. Sebelumnya, 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
    unit extension 95/95, E2E 137/137 (sebelum Render: 236, 124, 75, 135; 29 November 2026: 192, 121, 52, 131).
 5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; satu celah desain (T-10) ditemukan saat
    pindah ke Render dan diperbaiki. F8, F9, dan F10 menguji logika deploy baru.

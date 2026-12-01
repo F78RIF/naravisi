@@ -223,3 +223,8 @@ Kondisi gagal (RNF-06, RNF-12)
 
 138/138 skenario lulus
 Audit axe-core 4.14.0: 16 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa
+npm notice
+npm notice New major version of npm available! 11.20.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
