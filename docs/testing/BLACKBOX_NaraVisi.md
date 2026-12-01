@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.2.0 (`extension/manifest.json`); pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2` |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) |
+| Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2` |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7: tahan kuota habis & uji asap) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -50,13 +50,13 @@ langkah di luar batas diuji. Batas yang diuji di dokumen ini:
 **Sumber Hasil Aktual.** Setiap Hasil Aktual di bawah berasal dari tes otomatis yang **benar-benar dijalankan pada
 29 November 2026**. Log mentahnya ada di `docs/testing/LAMPIRAN/`. Nama tes ditulis sebagai bukti dengan kode:
 
-| Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 → 30 Nov 2026 |
+| Kode | Suite | Cara menjalankan | Hasil 29 Nov 2026 → 30 Nov 2026 → 1 Des 2026 |
 |---|---|---|---|
-| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 → **226/226** lulus (+11 tes awal 30 Nov, +23 tes bug/deploy/Admin) |
+| **B:berkas** | `backend/test/<berkas>.test.js` | `cd backend && npm test` | 192/192 → 226/226 (+11 tes awal 30 Nov, +23 tes bug/deploy/Admin) → 245/245 → **262/262** lulus (1 Des: +17 tes cache, AI penuh, HSTS, white box F11) |
 | **BVA** | `backend/test/batasNilai.test.js` (tes nilai batas, dibuat untuk dokumen ini; bagian dari 192 di atas) | idem | 10/10 lulus |
-| **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 → **135/135** lulus |
-| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 → **68/68** lulus |
-| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 → **124/124** lulus (+22 subtes) |
+| **E** | `e2e/run.mjs` (extension asli di Chromium + backend + dashboard Admin) | `cd e2e && npm test` | 131/131 → 135/135 → 137/137 → **138/138** lulus (1 Des: +1 skenario AI penuh) |
+| **U** | `e2e/unit/*.test.mjs` (logika extension) | `cd e2e && npm run test:unit` | 52/52 → 68/68 → **100/100** lulus |
+| **P** | `ai-service/tests/*.py` | `cd ai-service && .venv\Scripts\python -m pytest` | 121/121 → 124/124 → **148/148** lulus (+22 subtes; 1 Des: +14 tes kuota, +10 jalur white box F6 revisi) |
 
 Kasus yang hanya dapat dibuktikan dengan perangkat sungguhan (suara nyata, NVDA, Chrome biasa, Midtrans Sandbox,
 model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikosongkan** dan langkahnya ada di
@@ -352,10 +352,39 @@ Containers Free (0.25 CPU, 256 MB RAM, tanpa kartu). Domain hosting yang bisa ti
 | BB-B4A-06 | Deploy | `/Dockerfile` (Root = `/` di Back4app) sama dengan image utama | `Dockerfile`, `deploy/huggingface/Dockerfile` | bandingkan | isi identik (abaikan CR); `EXPOSE` memuat 8080 | Sesuai. B:render "/Dockerfile (Root = / di Back4app) identik…" | Lulus |
 | BB-B4A-07 | RNF (256 MB) | RAM < 230 MB (90% dari 256 MB) dengan heap Node 128 MB | BLIP mati; `NODE_OPTIONS=--max-old-space-size=128`; gambar `img-0001.jpg` | `node scripts/ukur-ram-server.mjs --lokal` (2×) | idle & puncak < 230 MB | A (30 Nov 2026, proses Windows dengan pengaturan image): idle **154 MB**, puncak selama permintaan deskripsi **167 MB** (kedua pengukuran sama). Permintaan Gemini berakhir 504 `AI_TIMEOUT` ±25,6 dtk karena Gemini tidak menjawab saat itu, jadi pemrosesan jawaban sukses belum terukur (`LAMPIRAN/pemeriksaan-back4app/`). Kontainer & dasbor Back4app **[BELUM DIUJI]** | Lulus (lokal, RAM) |
 
+### 5.7 Tahan kuota AI habis & uji asap server (1 Desember 2026)
+
+Kuota Gemini gratis sangat kecil (±5 permintaan/menit, ±20/hari per model). Server kini membedakan 429
+(`RESOURCE_EXHAUSTED`, kuota) dari 504/timeout (Google lambat), mengistirahatkan penyedia yang kuotanya habis, dan
+menyimpan cache deskripsi per hash gambar. Semua hasil di tabel ini berasal dari tes otomatis yang dijalankan
+1 Desember 2026, kecuali BB-ASAP-02 (uji asap terhadap server **lokal**).
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-KUO-01 | PF-13 | Gemini 429 → langsung OpenRouter; Gemini istirahat lalu pulih | Gemini: 429 `RESOURCE_EXHAUSTED` + `retryDelay: 37s`; OpenRouter sukses; jam palsu | 3× `describe`; jam +38 dtk sebelum yang ke-3 | ke-1: OpenRouter, `fallback_reason=MODEL_BUSY`; ke-2: Gemini **tidak** dipanggil (tetap 1×), `/health` gemini `istirahat` 37 dtk; ke-3: Gemini dipanggil lagi | Sesuai. P:test_kuota "test_429_lompat_ke_openrouter_lalu_gemini_istirahat" | Lulus |
+| BB-KUO-02 | PF-13 | Lama istirahat (EP + BVA) | `retryDelay` 37s / 2.5s; tanpa petunjuk; pesan "Please retry in 12.3s"; kuota harian (`…PerDay…`) pada 12.00 UTC | `retry_after_from_gemini` | 37 / 2,5 / 60 / 12,3 dtk; harian = sampai tengah malam Pasifik (20 jam + 5 dtk) | Sesuai. P:test_kuota "test_retry_info_dipakai", "test_tanpa_petunjuk_60_detik", "test_pesan_please_retry_in", "test_kuota_harian_sampai_tengah_malam_pasifik" | Lulus |
+| BB-KUO-03 | PF-13 | 504 bukan kuota (EP) | Gemini 504 `DEADLINE_EXCEEDED`, OpenRouter sukses; lalu tanpa OpenRouter | `describe` / POST `/caption` | `MODEL_TIMEOUT`, Gemini dipanggil 1× (tidak diulang), **tidak** diistirahatkan; tanpa cadangan → HTTP 504 | Sesuai. P:test_kuota "test_504_bukan_kuota", "test_504_tanpa_cadangan_http_504" | Lulus |
+| BB-KUO-04 | PF-13 | 429 tanpa OpenRouter | `CAPTION_CHAIN=gemini,openrouter`, kunci OpenRouter kosong | 2× POST `/caption` | keduanya 429 `MODEL_BUSY`; Gemini hanya dipanggil 1×; OpenRouter `tanpa_kunci` | Sesuai. P:test_kuota "test_429_tanpa_openrouter_model_busy_dan_tanpa_panggilan_ulang" | Lulus |
+| BB-KUO-05 | PF-13 | Semua penyedia cloud gagal | (a) Gemini 429 + OpenRouter 500; (b) keduanya 429 | POST `/caption`; 3× `describe` | (a) 429 `MODEL_BUSY` (bukan 503); (b) `MODEL_BUSY`, masing-masing dipanggil 1×, keduanya `istirahat` | Sesuai. P:test_kuota "test_429_lalu_openrouter_500_tetap_model_busy", "test_keduanya_429_keduanya_istirahat" | Lulus |
+| BB-KUO-06 | PF-13 | Istirahat OpenRouter dari header | `Retry-After: 9`; `Retry-After: 15`; `X-RateLimit-Reset` (epoch ms, +42 dtk); tanpa header | `retry_after_from_headers`, OpenRouter 429 | 9 / 15 / 42 / 60 dtk | Sesuai. P:test_kuota "test_header_openrouter", "test_openrouter_429_membawa_retry_after", "test_header_tidak_lazim" (tanggal HTTP / teks → 60 dtk, `0` → 1 dtk) | Lulus |
+| BB-KUO-07 | PF-13, RNF-10 | `/health` status penyedia tanpa rahasia | Gemini 429 (45s), OpenRouter sukses | POST `/caption`, GET `/health` | `providers`: gemini `istirahat`, openrouter `ready`; kunci Gemini/OpenRouter tidak muncul | Sesuai. P:test_kuota "test_health_status_istirahat_tanpa_rahasia" | Lulus |
+| BB-KUO-08 | PF-13, RF-09 | Semua AI penuh → kuota pengguna kembali | ai-service menjawab 429 `MODEL_BUSY` | POST `/descriptions` | 503 `AI_BUSY` "…sedang penuh… Kuota Anda tidak terpakai…"; kuota terpakai 0; riwayat 0 | Sesuai. B:descriptionCache "ai-service 429 MODEL_BUSY → AI_BUSY 503…" | Lulus |
+| BB-KUO-09 | PF-13 | Cache hit tidak memanggil AI | gambar PNG sama 3×; ke-3 saat AI penuh | POST `/descriptions` | ke-1 `cache:false`; ke-2 & ke-3 `cache:true`, teks sama, AI dipanggil 1×; kuota terpakai 2 setelah ke-2; riwayat 2 | Sesuai. B:descriptionCache "gambar sama → jawaban dari cache, AI tidak dipanggil lagi…" | Lulus |
+| BB-KUO-10 | PF-13 | Bukan cache hit (EP) | gambar sama bahasa `en`; gambar yang sebelumnya gagal (AI_BUSY) | POST `/descriptions` | AI dipanggil lagi; kegagalan tidak disimpan di cache | Sesuai. B:descriptionCache "bahasa lain atau gambar lain → bukan cache hit", "kegagalan AI tidak di-cache…" | Lulus |
+| BB-KUO-11 | PF-13, RNF-13 | Batas cache & privasi (BVA) | LRU 2 entri; TTL 1000 ms (t = 999 / 2000); `DESCRIPTION_CACHE_SIZE` kosong / `0` / `-1` | unit `createDescriptionCache`, `loadConfig` | entri terlama dibuang; masih ada di 999 ms, hilang di 2000 ms; bawaan 300, 0 = mati, −1 ditolak; kunci = 64 heksa + `:id` tanpa base64 gambar | Sesuai. B:descriptionCache "kunci = hash SHA-256…", "LRU…", "kedaluwarsa setelah TTL…", "config: DESCRIPTION_CACHE_SIZE…" | Lulus |
+| BB-KUO-12 | PF-13, PF-05 | Extension saat AI cloud penuh | backend `AI_BUSY`; detektor lokal palsu "2 orang, 1 sepeda" | Alt+Shift+K → pilih gambar 4 → Enter | status & suara: "Layanan AI sedang penuh. Saya bacakan hasil pengenalan di perangkat Anda. Deskripsi sederhana (tanpa AI): … Kuota Anda tidak terpakai."; kuota & riwayat tidak berubah | Sesuai. E "PF-13: AI cloud penuh (AI_BUSY) → …" | Lulus |
+| BB-KUO-13 | PF-13 | `/health` backend memuat statistik cache | setelah cache hit | GET `/api/v1/health` | `cache.aktif` true, `hit` ≥ 1; tanpa teks deskripsi/JWT secret | Sesuai. B:descriptionCache "/health memuat statistik cache tanpa isi deskripsi" | Lulus |
+| BB-ASAP-01 | RNF-07 | HSTS hanya untuk HTTPS | `X-Forwarded-Proto: https` / tanpa header | GET `/api/v1/health` (Express) | HSTS `max-age=15552000` hanya pada HTTPS; `nosniff`, `no-referrer`, tanpa `X-Powered-By` | Sesuai. B:production "HSTS hanya bila X-Forwarded-Proto: https…" | Lulus |
+| BB-ASAP-02 | Deploy | Skrip uji asap lengkap terhadap server **lokal** | backend Express + ai-service `CAPTION_CHAIN=mock`, SQLite, `http://localhost:3999` | `node scripts/uji-asap-server.mjs --url http://localhost:3999 --out …` | semua LULUS; HTTPS/HSTS dilewati (alamat http) | 1 Des 2026 08.33 WITA: semua LULUS (health 123 ms pertama, berikutnya median 8 ms; CORS GET & preflight ditolak; rate limit 429; deskripsi mock 201; akun uji terhapus). `LAMPIRAN/uji-online/uji-asap-lokal-2026-12-01.txt`. Server online **[BELUM DIUJI]** | Lulus (lokal) |
+
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
 Dijalankan **setelah** server Back4app aktif (`docs/DEPLOY_GRATIS.md`; `<server>` = `NAMA.b4a.run`). Kolom Hasil Aktual & Status sengaja
-**[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`.
+**[BELUM DIUJI]**; isi dengan hasil sebenarnya dan simpan screenshot di `docs/testing/LAMPIRAN/manual/deploy/`
+(daftar screenshot: `docs/testing/BUKTI_DEPLOY.md`).
+
+**Status 1 Desember 2026:** belum ada DP yang dijalankan. Alamat server Back4app yang sebenarnya belum tersedia,
+jadi uji asap online (DP-17) belum bisa dijalankan. Semua baris di bawah tetap [BELUM DIUJI].
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|
@@ -374,6 +403,8 @@ Dijalankan **setelah** server Back4app aktif (`docs/DEPLOY_GRATIS.md`; `<server>
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-14 | RAM di Back4app (256 MB) | dasbor Back4app → **Metrics** (memori) saat idle dan setelah 3 deskripsi | keduanya < 230 MB; kontainer tidak restart karena kehabisan memori | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat pemakaian di dasbor Back4app | deskripsi tanpa "Server sedang dinyalakan"; kontainer tidak diblokir karena jatah | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-17 | Uji asap otomatis server online | `node scripts/uji-asap-server.mjs --url https://<server> --out docs/testing/LAMPIRAN/uji-online/uji-asap-b4a-<tanggal>.txt` (1 kuota Gemini) | semua LULUS: HTTPS valid, HSTS, `nosniff`, CORS menolak origin asing, `/health` tanpa rahasia, daftar/login/deskripsi/hapus akun, rate limit 429; catat waktu respons pertama & berikutnya | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-18 | Kuota Gemini habis di server online | isi `CAPTION_CHAIN=gemini,openrouter` + kunci OpenRouter; pakai sampai Gemini 429 (atau tunggu kuota harian habis); lihat `/health` | `gemini` `istirahat`, deskripsi tetap datang dari `openrouter`; tanpa OpenRouter: extension membacakan "Layanan AI sedang penuh…" + hasil lokal, kuota tidak berkurang | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
 
 ## 7. Ringkasan
@@ -384,16 +415,18 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 119 | 114 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render dan 5.6 Back4app) | 51 | 51 | 0 | 0 | 0 |
-| **Total** | **201** | **191** | **0** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis) | 66 | 66 | 0 | 0 | 0 |
+| **Total** | **216** | **206** | **0** | **9** | **1** |
 
-| Uji di lingkungan deploy (bagian 6) | 16 kasus | – | – | 16 [BELUM DIUJI] | – |
+| Uji di lingkungan deploy (bagian 6) | 18 kasus | – | – | 18 [BELUM DIUJI] | – |
 
-- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026 maupun jalan ulang 30 November 2026 setelah
-  perubahan Render dan Back4app (backend 245/245, ai-service 124/124 + 22 subtes, unit extension 100/100,
-  e2e 137/137).
+- **Tidak ada kasus yang gagal** pada pengujian otomatis 29 November 2026, jalan ulang 30 November 2026 setelah
+  perubahan Render dan Back4app, maupun jalan ulang 1 Desember 2026 setelah fitur tahan kuota habis (backend 262/262,
+  ai-service 148/148 + 22 subtes, unit extension 100/100, e2e 138/138). Saat mengembangkan skenario e2e BB-KUO-12,
+  dua percobaan pertama gagal karena **tes**-nya (teks panel dari skenario sebelumnya membuat penantian langsung
+  selesai); skenario dipindah ke setelah "server mati", lalu lulus. Kode aplikasi tidak diubah karena kegagalan itu.
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.
-- 4 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15, BB-B4A-07) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
+- 5 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15, BB-B4A-07, BB-ASAP-02) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
   otomatis; bagian yang butuh kontainer Linux (`docker build`/`docker stats`) / ngrok sungguhan ditandai [BELUM DIUJI]
   di kolom Hasil Aktual.
 - 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).

@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
-| Versi | 1.2.0; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) |
+| Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, T-11, coverage 5.0a) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -55,18 +55,20 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F3 | `increment (dipanggil reserve)` | `backend/src/services/quotaService.js:37` | pemesanan kuota atomik & balapan (RF-09) | 14 | 11 | 4 | **5** | 5 lulus | 0 |
 | F4 | `handleNotification` | `backend/src/services/paymentService.js:133` | webhook Midtrans: tanda tangan, nominal, Status API (RF-25) | 25 | 18 | 8 | **9** | 9 lulus | 0 |
 | F5 | `deleteUser + assertNotLastAdmin` | `backend/src/services/adminService.js:109` | konfirmasi email & Admin terakhir (RF-30) | 17 | 12 | 6 | **7** | 7 lulus | 0 |
-| F6 | `CaptionRouter.describe` | `ai-service/app/service.py:282` | alur Gemini → cadangan (PF-04/PF-13) | 26 | 19 | 8 | **9** | 8 lulus | 2 |
+| F6 | `CaptionRouter.describe` (revisi 1 Des) | `ai-service/app/service.py:309` | alur Gemini → cadangan, 429 → istirahat (PF-04/PF-13) | 35 | 25 | 11 | **12** | 10 lulus | 2 |
 | F7 | `urutkanBaris` | `extension/shared/ocr.js:31` | urutan atas→bawah, kiri→kanan (PF-06) | 10 | 8 | 3 | **4** | 4 lulus | 0 |
 | F8 | `tandaServerTidur` | `extension/shared/config.js:166` | server online tidur / Render HTML loading → pesan & coba ulang (deploy, RNF-12) | 21 | 13 | 9 | **10** | 10 lulus | 0 |
 | F9 | `mysqlSslFrom` | `backend/src/config.js:49` | TLS ke MySQL online TiDB/Aiven (deploy, RNF-07) | 28 | 20 | 9 | **10** | 10 lulus | 0 |
 | F10 | `tungguServerBangun` | `extension/shared/config.js:231` | tunggu Render bangun: pesan sekali, jeda bertahap, batas ±90 dtk (deploy, RNF-12) | 12 | 9 | 4 | **5** | 5 lulus | 0 |
+| F11 | bagian cache `descriptionService.describe` | `backend/src/services/descriptionService.js:61` | cache hash gambar: kapan AI dipanggil, kuota kembali, apa yang di-cache (PF-13) | 22 | 16 | 7 | **8** | 7 lulus | 1 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
 | Berkas tes baru | Jumlah tes | Jalur yang sebelumnya **belum** punya tes |
 |---|---|---|
 | `backend/test/whitebox.test.js` | 41 | F3 J4 & J5 (baris 52–59 `quotaService.js` sebelumnya tidak tercakup), F4 J5 & J8 (status Midtrans tidak dikenal), F2 J10 (lolos perkiraan tetapi ditolak setelah decode); jalur lain F1–F5 dibuat eksplisit satu tes per jalur |
-| `ai-service/tests/test_whitebox.py` | 8 | F6 J1 (rantai kosong), J6, J7, J8 (slot cadangan belum siap) |
+| `ai-service/tests/test_whitebox.py` | 8 + 10 | F6 J1 (rantai kosong), J6, J7, J8 (slot cadangan belum siap); 1 Des: kelas `TestCaptionRouterBasisPathRevisi` J1–J10 untuk F6 revisi |
+| `backend/test/whitebox-cache.test.js` (1 Des) | 7 | F11 K1–K7; K6 (hasil BLIP tidak di-cache) dan K2/K7 (kuota kembali) tidak punya padanan di tes lain |
 | `e2e/unit/whitebox-urutan.test.mjs` | 5 | F7 J1, J2, J4 dan nilai batas selisih tepat setengah tinggi |
 
 ## 4. Analisis per fungsi
@@ -1018,67 +1020,89 @@ Rank vektor-edge dari 7 jalur di atas = 7 = V(G), jadi jalur-jalur ini saling in
 | J6 | Admin kedua, masih ada Admin lain | terhapus | dihapus: true | Lulus | B:whitebox "jalur 6: target Admin, masih ada Admin aktif lain → terhapus (node 8 benar, node 9 salah)"; B:premiumAdmin "RF-30: Admin lain boleh dihapus selama masih ada Admin aktif" |
 | J7 | target = satu-satunya Admin aktif | 409 LAST_ADMIN, tidak terhapus | 409 LAST_ADMIN, Admin tetap ada | Lulus | B:whitebox "jalur 7: target Admin aktif terakhir → 409 LAST_ADMIN, tidak terhapus (node 9 benar)"; B:premiumAdmin "saling menghapus → satu berhasil, satu LAST_ADMIN…" |
 
-### F6 — Alur deskripsi AI: Gemini → cadangan berikutnya
+### F6 — Alur deskripsi AI: Gemini → cadangan berikutnya, 429 → istirahat (revisi 1 Desember 2026)
 
-- **Fungsi:** `CaptionRouter.describe` · **Lokasi:** `ai-service/app/service.py:282` (baris 282–309) · **Kebutuhan:** PF-04, PF-13, RF-10
-- Karena ada loop, sebagian kombinasi jalur dasar tidak bisa dicapai: J9 dan J10 secara graf independen tetapi tidak layak dieksekusi (infeasible). J8 adalah kombinasi linear J6 − J1 + J2 (tidak menambah rank), tetap diuji karena mewakili kasus nyata: cadangan lokal belum siap lalu provider cloud berikutnya dipakai.
+- **Fungsi:** `CaptionRouter.describe` · **Lokasi:** `ai-service/app/service.py:309` (baris 309–347) · **Kebutuhan:** PF-04, PF-13, RF-10
+- **Revisi 1 Desember 2026:** ditambah logika tahan kuota habis. Node 7–8 melewati provider yang sedang istirahat tanpa
+  memanggilnya, node 13–14 mengistirahatkan provider yang menjawab 429 dengan `retry_after`, dan node 18–19 memilih
+  `MODEL_BUSY` bila ada provider yang kuotanya habis (agar backend mengembalikan kuota pengguna). V(G) naik dari 9 ke
+  **12**. Analisis lama (V(G) = 9, 29 November 2026) digantikan; tesnya tetap dijalankan sebagai regresi
+  (`TestCaptionRouterBasisPath`).
+- Karena ada loop, dua kombinasi jalur dasar tidak bisa dicapai (J11, J12), sama seperti analisis sebelumnya.
 
 **1. Potongan kode** (nomor = nomor baris di berkas):
 
 ```python
-282      def describe(self, image: Image.Image, lang: str = "id", context: dict | None = None) -> CaptionResult:
-283          errors: list[ProviderError] = []
-284          result = None
-285          for link in self.links:
-286              svc = link.service if isinstance(link, FallbackSlot) else link
-287              if svc is None:
-288                  if errors:
-289                      log.warning("Provider %s gagal (%s); cadangan %s belum siap (%s).", self._name(self.links[0]),
-290                                  errors[0].code, link.name, link.state)
-291                  link.retry_if_failed()
-292                  continue
-293              try:
-294                  result = svc.describe(image, lang, context)
-295                  break
-296              except ProviderError as err:
-297                  if err.code not in FALLBACK_CODES:
-298                      raise
-299                  log.warning("Provider %s gagal (%s); mencoba cadangan berikutnya.", svc.provider, err.code)
-300                  errors.append(err)
-301          if result is None:
-302              if errors:
-303                  raise errors[0]  # galat provider pertama → main.py memetakannya ke 429/502/503/504 (bukan 500)
-304              raise ProviderError("MODEL_UNAVAILABLE", "Belum ada layanan AI yang siap. Coba lagi sebentar lagi.")
-305          if errors:
-306              result.fallback = True
-307              result.fallback_reason = errors[0].code
-308          log.info("Deskripsi: provider=%s cadangan=%s jenis=%s %d ms", result.provider, result.fallback, result.jenis, result.latency_ms)
-309          return result
+309     def describe(self, image: Image.Image, lang: str = "id", context: dict | None = None) -> CaptionResult:
+310         errors: list[ProviderError] = []
+311         result = None
+312         for link in self.links:
+313             svc = link.service if isinstance(link, FallbackSlot) else link
+314             if svc is None:
+315                 if errors:
+316                     log.warning("Provider %s gagal (%s); cadangan %s belum siap (%s).", self._name(self.links[0]),
+317                                 errors[0].code, link.name, link.state)
+318                 link.retry_if_failed()
+319                 continue
+320             # [PF-13] Cadangan AI cloud gratis — provider yang sedang istirahat tidak dipanggil (hemat kuota & waktu)
+321             rest = self.resting_seconds(svc.provider)
+322             if rest:
+323                 log.info("Provider %s istirahat %d dtk lagi; langsung ke berikutnya.", svc.provider, rest)
+324                 errors.append(ProviderError("MODEL_BUSY", f"Kuota {svc.provider} sedang habis.", retry_after=rest))
+325                 continue
+326             try:
+327                 result = svc.describe(image, lang, context)
+328                 break
+329             except ProviderError as err:
+330                 if err.code not in FALLBACK_CODES:
+331                     raise
+332                 if err.code == "MODEL_BUSY" and err.retry_after:
+333                     self.rest(svc.provider, err.retry_after)
+334                 log.warning("Provider %s gagal (%s); mencoba cadangan berikutnya.", svc.provider, err.code)
+335                 errors.append(err)
+336         if result is None:
+337             if errors:
+338                 # [PF-13] Cadangan AI cloud gratis — ada yang kuotanya habis → MODEL_BUSY (429) agar backend mengembalikan
+339                 # kuota pengguna & extension memakai hasil pengenalan di perangkat; selain itu galat provider pertama.
+340                 busy = next((e for e in errors if e.code == "MODEL_BUSY"), None)
+341                 raise busy or errors[0]  # main.py memetakannya ke 429/502/503/504 (bukan 500)
+342             raise ProviderError("MODEL_UNAVAILABLE", "Belum ada layanan AI yang siap. Coba lagi sebentar lagi.")
+343         if errors:
+344             result.fallback = True
+345             result.fallback_reason = errors[0].code
+346         log.info("Deskripsi: provider=%s cadangan=%s jenis=%s %d ms", result.provider, result.fallback, result.jenis, result.latency_ms)
+347         return result
 ```
 
 **Pemetaan node → baris kode:**
 
 | Node | Baris | Isi | Jenis |
 |---|---|---|---|
-| 1 | 283–284 | errors = []; result = None | proses |
-| 2 | 285 | masih ada link di rantai? | **keputusan** |
-| 3 | 286–287 | svc = link.service / link; svc None? | **keputusan** |
-| 4 | 288 | errors tidak kosong? | **keputusan** |
-| 5 | 289–290 | log: cadangan belum siap | proses |
-| 6 | 291–292 | link.retry_if_failed(); continue | proses |
-| 7 | 293–294 | try svc.describe(); ProviderError? | **keputusan** |
-| 8 | 295 | break | proses |
-| 9 | 297 | kode bukan FALLBACK_CODES? | **keputusan** |
-| 10 | 298 | raise (galat apa adanya) | proses |
-| 11 | 299–300 | log; errors.append(err) | proses |
-| 12 | 301 | result is None? | **keputusan** |
-| 13 | 302 | errors tidak kosong? | **keputusan** |
-| 14 | 303 | raise errors[0] | proses |
-| 15 | 304 | raise MODEL_UNAVAILABLE | proses |
-| 16 | 305 | errors tidak kosong? | **keputusan** |
-| 17 | 306–307 | result.fallback = True; fallback_reason | proses |
-| 18 | 308–309 | log; return result | proses |
-| 19 | – | Selesai | akhir |
+| 1 | 310–311 | errors = [], result = None | proses |
+| 2 | 312 | masih ada link di rantai? | **keputusan** |
+| 3 | 313–314 | svc = link.service / link, svc None? | **keputusan** |
+| 4 | 315 | errors tidak kosong? | **keputusan** |
+| 5 | 316–317 | log: cadangan belum siap | proses |
+| 6 | 318–319 | link.retry_if_failed(), continue | proses |
+| 7 | 321–322 | rest = resting_seconds(provider), sedang istirahat? | **keputusan** |
+| 8 | 323–325 | log, errors.append(MODEL_BUSY), continue | proses |
+| 9 | 326–327 | try svc.describe(), ProviderError? | **keputusan** |
+| 10 | 328 | break | proses |
+| 11 | 330 | kode bukan FALLBACK_CODES? | **keputusan** |
+| 12 | 331 | raise (galat apa adanya) | proses |
+| 13 | 332 | MODEL_BUSY dan retry_after terisi? | **keputusan** |
+| 14 | 333 | self.rest(provider, retry_after) | proses |
+| 15 | 334–335 | log, errors.append(err) | proses |
+| 16 | 336 | result is None? | **keputusan** |
+| 17 | 337 | errors tidak kosong? | **keputusan** |
+| 18 | 340–341 | busy = galat MODEL_BUSY pertama, ada? | **keputusan** |
+| 19 | 341 | raise busy | proses |
+| 20 | 341 | raise errors[0] | proses |
+| 21 | 342 | raise MODEL_UNAVAILABLE | proses |
+| 22 | 343 | errors tidak kosong? | **keputusan** |
+| 23 | 344–345 | result.fallback = True, fallback_reason | proses |
+| 24 | 346–347 | log, return result | proses |
+| 25 | – | Selesai | akhir |
 
 **2a. Flowchart**
 
@@ -1091,46 +1115,61 @@ flowchart TD
   N4{"4. errors tidak kosong?"}
   N5["5. log: cadangan belum siap"]
   N6["6. link.retry_if_failed(), continue"]
-  N7{"7. try svc.describe(), ProviderError?"}
-  N8["8. break"]
-  N9{"9. kode bukan FALLBACK_CODES?"}
-  N10["10. raise (galat apa adanya)"]
-  N11["11. log, errors.append(err)"]
-  N12{"12. result is None?"}
-  N13{"13. errors tidak kosong?"}
-  N14["14. raise errors[0]"]
-  N15["15. raise MODEL_UNAVAILABLE"]
-  N16{"16. errors tidak kosong?"}
-  N17["17. result.fallback = True, fallback_reason"]
-  N18["18. log, return result"]
-  N19(["Selesai"])
+  N7{"7. rest = resting_seconds(provider), sedang istirahat?"}
+  N8["8. log, errors.append(MODEL_BUSY), continue"]
+  N9{"9. try svc.describe(), ProviderError?"}
+  N10["10. break"]
+  N11{"11. kode bukan FALLBACK_CODES?"}
+  N12["12. raise (galat apa adanya)"]
+  N13{"13. MODEL_BUSY dan retry_after terisi?"}
+  N14["14. self.rest(provider, retry_after)"]
+  N15["15. log, errors.append(err)"]
+  N16{"16. result is None?"}
+  N17{"17. errors tidak kosong?"}
+  N18{"18. busy = galat MODEL_BUSY pertama, ada?"}
+  N19["19. raise busy"]
+  N20["20. raise errors[0]"]
+  N21["21. raise MODEL_UNAVAILABLE"]
+  N22{"22. errors tidak kosong?"}
+  N23["23. result.fallback = True, fallback_reason"]
+  N24["24. log, return result"]
+  N25(["Selesai"])
   S --> N1
   N1 --> N2
   N2 -->|ya| N3
-  N2 -->|tidak| N12
+  N2 -->|tidak| N16
   N3 -->|ya| N4
   N3 -->|tidak| N7
   N4 -->|ya| N5
   N4 -->|tidak| N6
   N5 --> N6
   N6 -->|lanjut| N2
-  N7 -->|tidak| N8
-  N7 -->|ya| N9
-  N8 --> N12
-  N9 -->|ya| N10
-  N9 -->|tidak| N11
-  N10 --> N19
-  N11 -->|lanjut| N2
-  N12 -->|ya| N13
-  N12 -->|tidak| N16
+  N7 -->|ya| N8
+  N7 -->|tidak| N9
+  N8 -->|lanjut| N2
+  N9 -->|tidak| N10
+  N9 -->|ya| N11
+  N10 --> N16
+  N11 -->|ya| N12
+  N11 -->|tidak| N13
+  N12 --> N25
   N13 -->|ya| N14
   N13 -->|tidak| N15
-  N14 --> N19
-  N15 --> N19
+  N14 --> N15
+  N15 -->|lanjut| N2
   N16 -->|ya| N17
-  N16 -->|tidak| N18
-  N17 --> N18
-  N18 --> N19
+  N16 -->|tidak| N22
+  N17 -->|ya| N18
+  N17 -->|tidak| N21
+  N18 -->|ya| N19
+  N18 -->|tidak| N20
+  N19 --> N25
+  N20 --> N25
+  N21 --> N25
+  N22 -->|ya| N23
+  N22 -->|tidak| N24
+  N23 --> N24
+  N24 --> N25
 ```
 
 **2b. Flow graph** (lingkaran = node bernomor, panah = edge)
@@ -1156,73 +1195,94 @@ flowchart TD
   n17((17))
   n18((18))
   n19((19))
+  n20((20))
+  n21((21))
+  n22((22))
+  n23((23))
+  n24((24))
+  n25((25))
   n1 --> n2
   n2 -->|Y| n3
-  n2 -->|T| n12
+  n2 -->|T| n16
   n3 -->|Y| n4
   n3 -->|T| n7
   n4 -->|Y| n5
   n4 -->|T| n6
   n5 --> n6
   n6 --> n2
-  n7 -->|T| n8
-  n7 -->|Y| n9
-  n8 --> n12
-  n9 -->|Y| n10
-  n9 -->|T| n11
-  n10 --> n19
-  n11 --> n2
-  n12 -->|Y| n13
-  n12 -->|T| n16
+  n7 -->|Y| n8
+  n7 -->|T| n9
+  n8 --> n2
+  n9 -->|T| n10
+  n9 -->|Y| n11
+  n10 --> n16
+  n11 -->|Y| n12
+  n11 -->|T| n13
+  n12 --> n25
   n13 -->|Y| n14
   n13 -->|T| n15
-  n14 --> n19
-  n15 --> n19
+  n14 --> n15
+  n15 --> n2
   n16 -->|Y| n17
-  n16 -->|T| n18
-  n17 --> n18
-  n18 --> n19
+  n16 -->|T| n22
+  n17 -->|Y| n18
+  n17 -->|T| n21
+  n18 -->|Y| n19
+  n18 -->|T| n20
+  n19 --> n25
+  n20 --> n25
+  n21 --> n25
+  n22 -->|Y| n23
+  n22 -->|T| n24
+  n23 --> n24
+  n24 --> n25
 ```
 
 Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
 
 **3. Cyclomatic Complexity**
 
-- Jumlah edge **E = 26**, jumlah node **N = 19**, node predikat (keputusan) **P = 8** (node 2, 3, 4, 7, 9, 12, 13, 16).
-- Cara 1: V(G) = E − N + 2 = 26 − 19 + 2 = **9**
-- Cara 2: V(G) = P + 1 = 8 + 1 = **9**
-- Cara 3: jumlah region = 8 region tertutup + 1 region luar = **9** — R1 (ditutup cabang node 2), R2 (ditutup cabang node 3), R3 (ditutup cabang node 4), R4 (ditutup cabang node 7), R5 (ditutup cabang node 9), R6 (ditutup cabang node 12), R7 (ditutup cabang node 13), R8 (ditutup cabang node 16), R9 (region luar).
-- **Ketiga cara memberi hasil sama: V(G) = 9.** Artinya minimal 9 jalur independen perlu diuji.
+- Jumlah edge **E = 35**, jumlah node **N = 25**, node predikat (keputusan) **P = 11** (node 2, 3, 4, 7, 9, 11, 13, 16, 17, 18, 22).
+- Cara 1: V(G) = E − N + 2 = 35 − 25 + 2 = **12**
+- Cara 2: V(G) = P + 1 = 11 + 1 = **12**
+- Cara 3: jumlah region = 11 region tertutup (satu per node keputusan) + 1 region luar = **12**.
+- **Ketiga cara memberi hasil sama: V(G) = 12.** Artinya minimal 12 jalur independen.
 
 **4. Jalur independen (basis path)**
 
-- **J1:** 1 → 2 → 12 → 13 → 15 → 19
-- **J2:** 1 → 2 → 3 → 7 → 8 → 12 → 16 → 18 → 19
-- **J3:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 3 → 7 → 8 → 12 → 16 → 17 → 18 → 19
-- **J4:** 1 → 2 → 3 → 7 → 9 → 10 → 19
-- **J5:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 12 → 13 → 14 → 19
-- **J6:** 1 → 2 → 3 → 4 → 6 → 2 → 12 → 13 → 15 → 19
-- **J7:** 1 → 2 → 3 → 7 → 9 → 11 → 2 → 3 → 4 → 5 → 6 → 2 → 12 → 13 → 14 → 19
-- **J8:** 1 → 2 → 3 → 4 → 6 → 2 → 3 → 7 → 8 → 12 → 16 → 18 → 19
-- **J9:** 1 → 2 → 12 → 16 → 17 → 18 → 19 — *tidak layak dieksekusi (infeasible)*
-- **J10:** 1 → 2 → 12 → 13 → 14 → 19 — *tidak layak dieksekusi (infeasible)*
+- **J1:** 1 → 2 → 16 → 17 → 21 → 25
+- **J2:** 1 → 2 → 3 → 7 → 9 → 10 → 16 → 22 → 24 → 25
+- **J3:** 1 → 2 → 3 → 7 → 9 → 11 → 13 → 15 → 2 → 3 → 7 → 9 → 10 → 16 → 22 → 23 → 24 → 25
+- **J4:** 1 → 2 → 3 → 7 → 9 → 11 → 12 → 25
+- **J5:** 1 → 2 → 3 → 7 → 9 → 11 → 13 → 15 → 2 → 16 → 17 → 18 → 20 → 25
+- **J6:** 1 → 2 → 3 → 4 → 6 → 2 → 16 → 17 → 21 → 25
+- **J7:** 1 → 2 → 3 → 7 → 9 → 11 → 13 → 15 → 2 → 3 → 4 → 5 → 6 → 2 → 16 → 17 → 18 → 20 → 25
+- **J8:** 1 → 2 → 3 → 7 → 9 → 11 → 13 → 14 → 15 → 2 → 3 → 7 → 9 → 10 → 16 → 22 → 23 → 24 → 25
+- **J9:** 1 → 2 → 3 → 7 → 8 → 2 → 3 → 7 → 9 → 10 → 16 → 22 → 23 → 24 → 25
+- **J10:** 1 → 2 → 3 → 7 → 8 → 2 → 16 → 17 → 18 → 19 → 25
+- **J11:** 1 → 2 → 16 → 22 → 23 → 24 → 25 — *tidak layak dieksekusi (infeasible)*
+- **J12:** 1 → 2 → 16 → 17 → 18 → 20 → 25 — *tidak layak dieksekusi (infeasible)*
 
-Rank vektor-edge dari 10 jalur di atas = 9 = V(G), jadi jalur-jalur ini saling independen (diperiksa dengan eliminasi Gauss). Semua edge dilalui oleh jalur yang layak dieksekusi.
+Rank vektor-edge dari 12 jalur = 12 = V(G) (eliminasi Gauss, skrip pemeriksa di luar repo); 10 jalur yang layak
+dieksekusi saja sudah ber-rank 10 dan melalui **semua 35 edge**.
 
-**5. Kasus uji per jalur**
+**5. Kasus uji per jalur** (`ai-service/tests/test_whitebox.py`, kelas `TestCaptionRouterBasisPathRevisi`; perilaku
+yang sama juga diuji black box di `tests/test_kuota.py`, BB-KUO-01..07)
 
 | Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
 |---|---|---|---|---|---|
-| J1 | rantai kosong | MODEL_UNAVAILABLE | ProviderError MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_jalur_1_tanpa_provider_model_unavailable" |
-| J2 | [gemini berhasil, blip] | hasil gemini, fallback False; blip tidak dipanggil | provider gemini, fallback False, blip 0 panggilan | Lulus | P:test_whitebox "test_jalur_2_provider_pertama_berhasil_tanpa_cadangan"; P:test_gemini "test_sukses_keluaran_terstruktur_dan_kalimat_siap_baca" |
-| J3 | [gemini MODEL_BUSY, blip berhasil] | hasil blip, fallback True, alasan MODEL_BUSY | provider blip, fallback True, MODEL_BUSY | Lulus | P:test_whitebox "test_jalur_3_pertama_gagal_kode_cadangan_kedua_berhasil"; P:test_gemini "test_429_model_busy_otomatis_ke_cadangan_dan_provider_tercatat" |
-| J4 | [gemini MODEL_SAFETY, blip] | MODEL_SAFETY dilempar, blip tidak dipanggil | MODEL_SAFETY, blip 0 panggilan | Lulus | P:test_whitebox "test_jalur_4_galat_bukan_kode_cadangan_langsung_dilempar"; P:test_chain "test_safety_gemini_tidak_dialihkan" |
-| J5 | [gemini MODEL_TIMEOUT] | galat pertama (MODEL_TIMEOUT) dilempar | MODEL_TIMEOUT | Lulus | P:test_whitebox "test_jalur_5_satu_provider_gagal_tanpa_sisa_galat_pertama_dilempar"; P:test_gemini "test_429_tanpa_cadangan_kode_model_busy" |
-| J6 | [slot BLIP belum siap] | retry dipanggil, tanpa peringatan, MODEL_UNAVAILABLE | retry 1×, warning 0×, MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_jalur_6_hanya_cadangan_belum_siap_tanpa_galat" |
-| J7 | [gemini MODEL_BUSY, slot BLIP belum siap] | peringatan "belum siap", retry, MODEL_BUSY dilempar | log "belum siap", retry 1×, MODEL_BUSY | Lulus | P:test_whitebox "test_jalur_7_utama_gagal_cadangan_belum_siap_dicatat_lalu_galat_utama"; P:test_gemini "test_cadangan_belum_siap_galat_asli_diteruskan" |
-| J8 | [slot lokal belum siap, openrouter berhasil] | hasil openrouter, fallback False | provider openrouter, fallback False | Lulus | P:test_whitebox "test_jalur_8_cadangan_belum_siap_dilewati_lalu_provider_berikutnya_berhasil" |
-| J9 | – (tidak ada masukan yang bisa) | hasil dengan fallback True tanpa provider dicoba | Tidak layak dieksekusi: tanpa iterasi loop, result pasti None sehingga node 12 tidak bisa bernilai "tidak" | Tidak layak (infeasible) | – (tidak bisa diuji; tepi 12→16 dan 16→17 sudah dilalui J2, J3) |
-| J10 | – (tidak ada masukan yang bisa) | galat pertama dilempar tanpa provider dicoba | Tidak layak dieksekusi: tanpa iterasi loop, errors pasti kosong sehingga node 13 tidak bisa bernilai "ya" | Tidak layak (infeasible) | – (tidak bisa diuji; tepi 13→14 sudah dilalui J5, J7) |
+| J1 | rantai kosong | MODEL_UNAVAILABLE | ProviderError MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_r_jalur_1_rantai_kosong" |
+| J2 | [gemini berhasil, openrouter] | hasil gemini, fallback False; openrouter 0 panggilan | provider gemini, fallback False, openrouter 0× | Lulus | P:test_whitebox "test_r_jalur_2_pertama_berhasil" |
+| J3 | [gemini MODEL_TIMEOUT (504), openrouter berhasil] | hasil openrouter, fallback MODEL_TIMEOUT; gemini **tidak** diistirahatkan | openrouter, MODEL_TIMEOUT, resting_seconds('gemini') = 0 | Lulus | P:test_whitebox "test_r_jalur_3_timeout_tanpa_istirahat_lalu_berikutnya" |
+| J4 | [gemini MODEL_SAFETY, openrouter] | MODEL_SAFETY dilempar, openrouter tidak dipanggil | MODEL_SAFETY, openrouter 0× | Lulus | P:test_whitebox "test_r_jalur_4_safety_langsung_dilempar" |
+| J5 | [gemini MODEL_TIMEOUT] | galat pertama (MODEL_TIMEOUT) dilempar | MODEL_TIMEOUT | Lulus | P:test_whitebox "test_r_jalur_5_satu_provider_timeout_galat_pertama" |
+| J6 | [slot BLIP belum siap] | retry dipanggil, MODEL_UNAVAILABLE | retry 1×, MODEL_UNAVAILABLE | Lulus | P:test_whitebox "test_r_jalur_6_hanya_slot_belum_siap" |
+| J7 | [gemini MODEL_TIMEOUT, slot BLIP belum siap] | log "belum siap", MODEL_TIMEOUT dilempar (tidak ada MODEL_BUSY) | log "belum siap", MODEL_TIMEOUT | Lulus | P:test_whitebox "test_r_jalur_7_timeout_lalu_slot_belum_siap" |
+| J8 | [gemini MODEL_BUSY retry_after=30, openrouter berhasil] | hasil openrouter, alasan MODEL_BUSY; gemini istirahat 30 dtk | openrouter, MODEL_BUSY, resting_seconds('gemini') = 30 | Lulus | P:test_whitebox "test_r_jalur_8_429_diistirahatkan_lalu_berikutnya" |
+| J9 | gemini sedang istirahat 20 dtk, [gemini, openrouter berhasil] | gemini **tidak** dipanggil; hasil openrouter, fallback MODEL_BUSY | gemini 0×, openrouter, MODEL_BUSY | Lulus | P:test_whitebox "test_r_jalur_9_sedang_istirahat_dilewati_tanpa_dipanggil" |
+| J10 | gemini sedang istirahat 20 dtk, [gemini] | MODEL_BUSY tanpa memanggil gemini; setelah 21 dtk gemini dipanggil lagi | MODEL_BUSY, gemini 0×; jam +21 → provider gemini | Lulus | P:test_whitebox "test_r_jalur_10_satu_satunya_provider_istirahat_model_busy" |
+| J11 | – (tidak ada masukan yang bisa) | – | Tidak layak dieksekusi: tanpa iterasi loop, result pasti None sehingga node 16 tidak bisa bernilai "tidak" | Tidak layak (infeasible) | – (semua edge-nya sudah dilalui jalur lain) |
+| J12 | – (tidak ada masukan yang bisa) | – | Tidak layak dieksekusi: tanpa iterasi loop, errors pasti kosong sehingga node 17 tidak bisa bernilai "ya" | Tidak layak (infeasible) | – (semua edge-nya sudah dilalui jalur lain) |
 
 ### F7 — Pengurutan baris teks atas→bawah, kiri→kanan
 
@@ -1825,7 +1885,211 @@ Rank vektor-edge 5 jalur = 5 = V(G) (eliminasi Gauss dengan `fractions` Python);
 
 Jeda bertahap juga diuji black box (BB-RND-07, U:api "jeda bertahap: pemeriksaan /health makin jarang…").
 
+### F11 — Cache deskripsi per hash gambar (ditambahkan 1 Desember 2026)
+
+- **Fungsi:** bagian cache di `descriptionService.describe` · **Lokasi:** `backend/src/services/descriptionService.js:61` (baris 61–76) · **Kebutuhan:** PF-13, RF-09, RNF-13
+- Dipilih karena menentukan kapan AI dipanggil (kuota Gemini), kapan kuota pengguna dikembalikan, dan apa yang boleh
+  disimpan. Kondisi gabungan di baris 75 (`key && !(result.fallback && result.provider === 'blip')`) dipecah
+  menjadi tiga node keputusan (11, 12, 13) agar setiap sub-kondisi teruji (*condition coverage*). Ternary di baris
+  62 dan 64 digambar sebagai keputusan dengan dua node proses.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```javascript
+61      const started = performance.now();
+62      const key = cache ? cacheKey(image.buffer, lang) : null;
+63      // [PF-13] Cadangan AI cloud gratis — gambar yang sama → dari cache, provider AI tidak dipanggil
+64      let result = key ? cache.get(key) : null;
+65      const fromCache = Boolean(result);
+66      if (!result) {
+67        try {
+68          // [RF-09] Mengirim gambar ke AI — memanggil layanan AI; gagal → kuota dikembalikan
+69          result = await aiClient.caption({ imageBase64: image.base64, lang, context });
+70        } catch (err) {
+71          await reservation?.release();
+72          throw err;
+73        }
+74        // Hasil BLIP cadangan (mutu lebih rendah) tidak di-cache agar lain kali dicoba lagi ke AI cloud.
+75        if (key && !(result.fallback && result.provider === 'blip')) cache.set(key, result);
+76      }
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 61 | started = performance.now() | proses |
+| 2 | 62 | cache ada? | **keputusan** |
+| 3 | 62 | key = cacheKey(hash SHA-256, lang) | proses |
+| 4 | 62 | key = null | proses |
+| 5 | 64 | key ada? | **keputusan** |
+| 6 | 64 | result = cache.get(key) | proses |
+| 7 | 64 | result = null | proses |
+| 8 | 65–66 | fromCache = Boolean(result), result kosong? | **keputusan** |
+| 9 | 67–69 | try aiClient.caption(), galat? | **keputusan** |
+| 10 | 70–73 | reservation.release(), throw err | proses |
+| 11 | 75 | key ada? | **keputusan** |
+| 12 | 75 | result.fallback? | **keputusan** |
+| 13 | 75 | result.provider === 'blip'? | **keputusan** |
+| 14 | 75 | cache.set(key, result) | proses |
+| 15 | 76→78 | lanjut: jenis, provider, riwayat, return | proses |
+| 16 | – | Selesai | akhir |
+
+**2a. Flowchart**
+
+```mermaid
+flowchart TD
+  S([Mulai])
+  N1["1. started = performance.now()"]
+  N2{"2. cache ada?"}
+  N3["3. key = cacheKey(hash SHA-256, lang)"]
+  N4["4. key = null"]
+  N5{"5. key ada?"}
+  N6["6. result = cache.get(key)"]
+  N7["7. result = null"]
+  N8{"8. fromCache = Boolean(result), result kosong?"}
+  N9{"9. try aiClient.caption(), galat?"}
+  N10["10. reservation.release(), throw err"]
+  N11{"11. key ada?"}
+  N12{"12. result.fallback?"}
+  N13{"13. result.provider === 'blip'?"}
+  N14["14. cache.set(key, result)"]
+  N15["15. lanjut: jenis, provider, riwayat, return"]
+  N16(["Selesai"])
+  S --> N1
+  N1 --> N2
+  N2 -->|ya| N3
+  N2 -->|tidak| N4
+  N3 --> N5
+  N4 --> N5
+  N5 -->|ya| N6
+  N5 -->|tidak| N7
+  N6 --> N8
+  N7 --> N8
+  N8 -->|ya| N9
+  N8 -->|tidak| N15
+  N9 -->|ya| N10
+  N9 -->|tidak| N11
+  N10 --> N16
+  N11 -->|ya| N12
+  N11 -->|tidak| N15
+  N12 -->|ya| N13
+  N12 -->|tidak| N14
+  N13 -->|ya| N15
+  N13 -->|tidak| N14
+  N14 --> N15
+  N15 --> N16
+```
+
+**2b. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1))
+  n2((2))
+  n3((3))
+  n4((4))
+  n5((5))
+  n6((6))
+  n7((7))
+  n8((8))
+  n9((9))
+  n10((10))
+  n11((11))
+  n12((12))
+  n13((13))
+  n14((14))
+  n15((15))
+  n16((16))
+  n1 --> n2
+  n2 -->|Y| n3
+  n2 -->|T| n4
+  n3 --> n5
+  n4 --> n5
+  n5 -->|Y| n6
+  n5 -->|T| n7
+  n6 --> n8
+  n7 --> n8
+  n8 -->|Y| n9
+  n8 -->|T| n15
+  n9 -->|Y| n10
+  n9 -->|T| n11
+  n10 --> n16
+  n11 -->|Y| n12
+  n11 -->|T| n15
+  n12 -->|Y| n13
+  n12 -->|T| n14
+  n13 -->|Y| n15
+  n13 -->|T| n14
+  n14 --> n15
+  n15 --> n16
+```
+
+Keterangan edge: **Y** = kondisi benar, **T** = kondisi salah.
+
+**3. Cyclomatic Complexity**
+
+- **E = 22**, **N = 16**, node predikat **P = 7** (node 2, 5, 8, 9, 11, 12, 13).
+- Cara 1: V(G) = 22 − 16 + 2 = **8**
+- Cara 2: V(G) = 7 + 1 = **8**
+- Cara 3: 7 region tertutup + 1 region luar = **8**.
+- **V(G) = 8.**
+
+**4. Jalur independen**
+
+- **K1:** 1 → 2 → 4 → 5 → 7 → 8 → 9 → 11 → 15 → 16
+- **K2:** 1 → 2 → 4 → 5 → 7 → 8 → 9 → 10 → 16
+- **K3:** 1 → 2 → 3 → 5 → 6 → 8 → 15 → 16
+- **K4:** 1 → 2 → 3 → 5 → 6 → 8 → 9 → 11 → 12 → 14 → 15 → 16
+- **K5:** 1 → 2 → 3 → 5 → 6 → 8 → 9 → 11 → 12 → 13 → 14 → 15 → 16
+- **K6:** 1 → 2 → 3 → 5 → 6 → 8 → 9 → 11 → 12 → 13 → 15 → 16
+- **K7:** 1 → 2 → 3 → 5 → 6 → 8 → 9 → 10 → 16
+- **K8:** 1 → 2 → 4 → 5 → 6 → 8 → 15 → 16 — *tidak layak dieksekusi (infeasible)*
+
+Rank vektor-edge 8 jalur = 8 = V(G); 7 jalur layak ber-rank 7 dan melalui semua 22 edge.
+
+**5. Kasus uji per jalur** (`backend/test/whitebox-cache.test.js`; AI, kuota, dan riwayat dipalsukan)
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| K1 | cache mati, AI berhasil | AI dipanggil setiap kali, `cache:false` | AI 1× lalu 2× untuk gambar yang sama | Lulus | B:whitebox-cache "K1: cache mati (node 2 salah)…" |
+| K2 | cache mati, AI `AI_BUSY` | kuota dikembalikan, galat diteruskan | AI_BUSY, release 1× | Lulus | B:whitebox-cache "K2: cache mati, AI gagal…" |
+| K3 | cache berisi gambar yang sama | AI **tidak** dipanggil, `cache:true`, riwayat tetap disimpan | AI 0×, cache true, riwayat 1× | Lulus | B:whitebox-cache "K3: cache hit (node 8 salah)…" |
+| K4 | cache kosong, Gemini berhasil | hasil disimpan ke cache | cache.entri = 1 | Lulus | B:whitebox-cache "K4: miss, AI berhasil tanpa cadangan…" |
+| K5 | cache kosong, cadangan OpenRouter | disimpan ke cache | cache.entri = 1 | Lulus | B:whitebox-cache "K5: miss, cadangan OpenRouter…" |
+| K6 | cache kosong, cadangan BLIP | **tidak** disimpan (mutu lebih rendah) | cache.entri = 0 | Lulus | B:whitebox-cache "K6: miss, cadangan BLIP…" |
+| K7 | cache kosong, AI `AI_TIMEOUT` | kuota dikembalikan, galat tidak di-cache | AI_TIMEOUT, release 1×, cache.entri = 0 | Lulus | B:whitebox-cache "K7: miss, AI gagal…" |
+| K8 | – (tidak ada masukan yang bisa) | – | Tidak layak dieksekusi: cache mati (node 2 salah) membuat key = null sehingga node 5 tidak bisa bernilai "ya" | Tidak layak (infeasible) | – (semua edge-nya sudah dilalui jalur lain) |
+
 ## 5. Code coverage
+
+### 5.0a Pembaruan 1 Desember 2026 (tahan kuota habis & cache)
+
+Diukur ulang 1 Desember 2026 setelah commit `9a49f50` (F6 revisi, F11). Log: `LAMPIRAN/backend-test-coverage.log`,
+`LAMPIRAN/coverage-backend.txt`, `LAMPIRAN/extension-unit.log`, `LAMPIRAN/coverage-extension-unit.txt`,
+`LAMPIRAN/ai-service-pytest.log`, `LAMPIRAN/ai-service-coverage-trace.txt`.
+
+| Suite | Tes | Statement % | Branch % | Function % |
+|---|---|---|---|---|
+| Backend (`backend/test`) | 262/262 lulus | **94.47** | **91.26** | **94.53** |
+| Logika extension (`e2e/unit`) | 100/100 lulus | **94.53** | **90.74** | **91.26** |
+| ai-service (`trace`, baris saja) | 148/148 + 22 subtes lulus | `service.py` 97, `kuota.py` 97, `gemini.py` 92, `cloud.py` 85, `config.py` 98 | tidak tersedia | tidak tersedia |
+
+Modul yang berubah 1 Desember 2026:
+
+| Modul | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `backend/src/lib/descriptionCache.js` (baru) | 100.00 | 100.00 | 100.00 | – |
+| `backend/src/services/descriptionService.js` | 100.00 | 98.25 | 100.00 | – |
+| `backend/src/app.js` | 90.00 | 78.57 | 55.56 | 74, 79-86 (Dashboard Admin statis, diuji E2E) |
+| `backend/src/config.js` | 97.93 | 98.00 | 100.00 | 146-147, 149-150 |
+| `backend/src/container.js` | 100.00 | 40.00 | 100.00 | – (cabang `?? 0` / `?? 1440` hanya dipakai bila config dibuat tanpa `loadConfig`) |
+| `backend/src/http/routes.js` | 100.00 | 97.78 | 97.22 | – |
+| `ai-service/app/kuota.py` (baru) | 97 (baris) | – | – | 30-31 (tanpa basis data zona waktu `tzdata`) |
+| `ai-service/app/service.py` | 97 (baris) | – | – | kelas BLIP asli |
+
+`extension/background.js` & `content/content.js` (pesan "Layanan AI sedang penuh…") tidak diukur coverage karena
+berjalan di service worker / content script; perubahan itu diuji E2E (BB-KUO-12).
 
 ### 5.0 Pembaruan 30 November 2026 (pasca perbaikan bug & deploy)
 
@@ -2012,6 +2276,8 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 | T-09 | Jalur F8-J6/J7 (`redirected` tanpa url / url tidak sah) dan F9-J8/J10 (base64 non-PEM, berkas CA kosong) belum dicakup tes deploy. | Celah tes | Ditambah `e2e/unit/whitebox-server.test.mjs` dan `backend/test/whitebox-deploy.test.js`; semua lulus tanpa mengubah kode. |
 | T-10 | (30 Nov 2026, saat pindah ke Render) F8 versi lama (V(G) = 7) tidak punya jalur untuk **jawaban 200 bukan-JSON dari penyedia hosting**. Halaman HTML "loading" Render saat server bangun jatuh ke B-03 ("…bukan server NaraVisi"), tanpa menunggu atau mengulang. Selain itu, permintaan berat ke server tidur bisa berakhir `TIMEOUT`, yang sengaja tidak diulang. | **Celah desain** (interaksi dengan perbaikan B-03) | Diperbaiki (commit `f962bcb`): node 5–6 baru di F8 (khusus `*.onrender.com`/`*.hf.space`), F10 dengan jeda bertahap ±90 dtk, dan `/health` lebih dulu sebelum `POST /descriptions` bila kontak terakhir > 10 menit. B-03 tetap untuk domain lain (F8-J10). |
 
+| T-11 | (1 Des 2026) Analisis F6 lama tidak punya jalur untuk **kuota habis berulang**: setiap permintaan tetap memanggil Gemini dulu walau Gemini baru saja menjawab 429, sehingga satu kuota per menit habis untuk galat dan pengguna menunggu dua kali. Selain itu, Gemini 504 diulang sekali dulu (waktu tunggu ganda), dan bila Gemini 504 lalu OpenRouter 429, kode lama melempar galat pertama (MODEL_TIMEOUT) sehingga extension tidak tahu bahwa penyebabnya kuota penuh. | Celah desain (bukan bug fungsional) | Diperbaiki di `9a49f50`: node 7–8 (lewati provider yang istirahat), 13–14 (istirahatkan sesuai `retryDelay`/kuota harian/60 dtk), 18–19 (utamakan `MODEL_BUSY`); 504 → `MODEL_TIMEOUT` tanpa ulang. Tes F6 revisi J8–J10 + BB-KUO-01..07. |
+
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
 jalur utama pindah ke Render.
@@ -2025,22 +2291,27 @@ jalur utama pindah ke Render.
 | F3 `increment (dipanggil reserve)` | 5 | 5 | 5 | 0 |
 | F4 `handleNotification` | 9 | 9 | 9 | 0 |
 | F5 `deleteUser + assertNotLastAdmin` | 7 | 7 | 7 | 0 |
-| F6 `CaptionRouter.describe` | 9 | 10 | 8 | 2 |
+| F6 `CaptionRouter.describe` (revisi 1 Des) | 12 | 12 | 10 | 2 |
 | F7 `urutkanBaris` | 4 | 4 | 4 | 0 |
 | F8 `tandaServerTidur` | 10 | 10 | 10 | 0 |
 | F9 `mysqlSslFrom` | 10 | 10 | 10 | 0 |
 | F10 `tungguServerBangun` | 5 | 5 | 5 | 0 |
-| **Total** | **80** | **81** | **78** | **3** |
+| F11 cache `descriptionService.describe` | 8 | 8 | 7 | 1 |
+| **Total** | **91** | **91** | **87** | **4** |
 
-1. Kesepuluh fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
+1. Kesebelas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.
-2. Dari 81 jalur dasar, **78 layak dieksekusi dan semuanya lulus**; 3 jalur infeasible dengan alasan
-   tertulis (T-01, T-02). Tidak ada jalur layak yang tanpa tes.
-3. Coverage 30 November 2026 (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
+2. Dari 91 jalur dasar, **87 layak dieksekusi dan semuanya lulus**; 4 jalur infeasible dengan alasan
+   tertulis (T-01, T-02 untuk F6 J11/J12, F11 K8). Tidak ada jalur layak yang tanpa tes. Rank vektor-edge setiap
+   himpunan jalur F6 dan F11 diperiksa dengan eliminasi Gauss (= V(G)).
+3. Coverage 1 Desember 2026: backend 94.47% statement / 91.26% branch / 94.53% function, logika extension
+   94.53% / 90.74% / 91.26%, ai-service `service.py` & `kuota.py` 97% baris (5.0a). Sebelumnya, 30 November 2026
+   (setelah perubahan Render): backend 94.32% statement / 91.10% branch / 94.36% function,
    logika extension 94.47% / 90.66% / 91.18% (`config.js` ikut diukur, lihat 5.0), ai-service ≈ 90% baris (branch tidak
    terukur karena pytest-cov tidak terpasang).
-4. Semua suite lulus pada 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
+4. Semua suite lulus pada 1 Desember 2026: backend 262/262, ai-service 148/148 (+22 subtes), unit extension 100/100,
+   E2E 138/138. Sebelumnya, 30 November 2026 setelah perubahan Render: backend 242/242, ai-service 124/124 (+22 subtes),
    unit extension 95/95, E2E 137/137 (sebelum Render: 236, 124, 75, 135; 29 November 2026: 192, 121, 52, 131).
 5. Tiga bug (T-06..T-08) ditemukan saat menyiapkan deploy online dan diperbaiki; satu celah desain (T-10) ditemukan saat
    pindah ke Render dan diperbaiki. F8, F9, dan F10 menguji logika deploy baru.

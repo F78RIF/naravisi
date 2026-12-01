@@ -186,6 +186,7 @@ Deteksi objek lokal (PF-05)
   ✔ PF-05: AI menjawab < 1 detik → deskripsi kilat dilewati
   ✔ PF-05: AI gagal → "Deskripsi sederhana (tanpa AI)"; kuota & riwayat tidak berubah; Enter lagi mencoba AI
   ✔ PF-05: server mati → cadangan dibacakan bersama alasannya, kuota tidak berkurang
+  ✔ PF-13: AI cloud penuh (AI_BUSY) → "Layanan AI sedang penuh…" lalu hasil di perangkat; kuota & riwayat tetap
   ✔ PF-05: Pengaturan "Deskripsi kilat tanpa AI" (bawaan aktif) dimatikan → tanpa kilat, tanpa cadangan, detektor tidak dipanggil
   ✔ PF-05: Baca berurutan melewati gambar hampir polos tanpa objek (tanpa AI, tanpa kuota); pilihan manual tetap ke AI
 
@@ -220,5 +221,5 @@ Kondisi gagal (RNF-06, RNF-12)
   ✔ PF-06: teks di gambar dibaca lokal (Tesseract ind+eng, tanpa CDN): satu baris, beberapa baris, tanpa teks
   ✔ tidak ada error JavaScript di semua halaman
 
-137/137 skenario lulus
+138/138 skenario lulus
 Audit axe-core 4.14.0: 16 kali dijalankan, 39 aturan WCAG 2.x A/AA diperiksa

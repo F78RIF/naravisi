@@ -79,6 +79,13 @@ class TestLamaIstirahat(unittest.TestCase):
         self.assertAlmostEqual(retry_after_from_headers({"X-RateLimit-Reset": reset_ms}, now), 42.0, delta=0.01)
         self.assertEqual(retry_after_from_headers({}), DEFAULT_COOLDOWN)
 
+    def test_header_tidak_lazim(self):
+        # Retry-After berupa tanggal HTTP (bukan detik) → coba X-RateLimit-Reset; nilai bukan angka → 60 dtk.
+        self.assertEqual(retry_after_from_headers({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}), DEFAULT_COOLDOWN)
+        self.assertEqual(retry_after_from_headers({"X-RateLimit-Reset": "besok"}), DEFAULT_COOLDOWN)
+        self.assertEqual(retry_after_from_headers({"X-RateLimit-Reset": "30"}), 30.0)  # detik relatif
+        self.assertEqual(retry_after_from_headers({"Retry-After": "0"}), 1.0)  # batas bawah 1 dtk
+
     def test_openrouter_429_membawa_retry_after(self):
         def handler(_req):
             return httpx.Response(429, headers={"Retry-After": "9"}, json={"error": "rate limit"})
