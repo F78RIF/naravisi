@@ -50,6 +50,8 @@ export function fakeMidtransHttp(serverKey) {
     if (url.endsWith('/snap/v1/transactions')) {
       const body = JSON.parse(init.body);
       state.created.push({ body, auth: init.headers.authorization });
+      // Tes boleh memaksa Snap gagal, mis. 401 karena server key Production dipakai di Sandbox (temuan uji manual).
+      if (state.snapGagal) return state.snapGagal();
       return json(201, { token: 'tok-123', redirect_url: `https://app.sandbox.midtrans.com/snap/v4/redirection/tok-123` });
     }
     const m = /\/v2\/([^/]+)\/status$/.exec(url);
