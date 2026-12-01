@@ -30,6 +30,10 @@ export function createApp(services) {
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
+    // [RNF-07] HTTPS/TLS — HSTS hanya bila permintaan datang lewat HTTPS (langsung, atau proxy Back4app/Render yang
+    // mengirim X-Forwarded-Proto: https). Lewat http://localhost tidak dikirim agar pengembangan lokal tidak terkunci.
+    const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+    if (req.secure || proto === 'https') res.set('Strict-Transport-Security', 'max-age=15552000');
     if (req.path.startsWith('/api/')) {
       // Hanya origin dari ALLOWED_ORIGINS (bukan '*'); lihat http/cors.js.
       res.set(corsHeaders(req.get('origin'), config.allowedOrigins));

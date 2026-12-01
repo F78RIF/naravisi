@@ -1,0 +1,22 @@
+Uji asap server NaraVisi — 2026-12-01T00:33:04.848Z (1 Desember 2026 pukul 08.33.04 WITA)
+Server: http://localhost:3999
+CATATAN Respons pertama: status 200 dalam 123 ms
+CATATAN Server siap (health 200 + ai.ok) setelah 123 ms sejak permintaan pertama
+LULUS  GET /health → 200, status=ok, ai.ok=true, provider=mock
+CATATAN Waktu /health berikutnya (server sudah bangun): 8, 9, 4 ms (median 8 ms)
+CATATAN Penyedia AI: mock=ready
+LULUS  /health tanpa rahasia/versi sensitif
+LULUS  Header X-Powered-By tidak ada
+CATATAN Header Server: tidak ada
+CATATAN Alamat bukan https:// (uji lokal) — cek HTTPS & HSTS dilewati
+LULUS  X-Content-Type-Options: nosniff
+LULUS  Referrer-Policy: no-referrer
+LULUS  CORS GET dari https://situs-asing.example → Access-Control-Allow-Origin tidak dikirim (ditolak)
+LULUS  CORS preflight OPTIONS dari origin asing → 204, Allow-Origin tidak dikirim (ditolak)
+LULUS  POST /auth/register akun sementara → 201 (112 ms)
+LULUS  POST /auth/login → 200 (67 ms)
+LULUS  POST /descriptions → 201, provider=mock, cadangan=false, cache=false, 52 karakter (44 ms)
+        cuplikan: "Gambar melebar yang sebagian besar berwarna abu-abu."
+LULUS  Rate limit login gagal → 429 TOO_MANY_ATTEMPTS
+LULUS  DELETE /me (hapus akun sementara) → 200
+Semua langkah lulus
