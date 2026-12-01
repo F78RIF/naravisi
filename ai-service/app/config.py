@@ -64,8 +64,8 @@ def production_problems() -> list[str]:
         problems.append(f"CAPTION_PROVIDER harus 'gemini' (didapat '{provider or 'kosong'}').")
     if not os.getenv("GEMINI_API_KEY", "").strip():
         problems.append("GEMINI_API_KEY kosong — buat kunci gratis di https://aistudio.google.com/apikey")
-    if not os.getenv("GEMINI_MODEL", "").strip():
-        problems.append("GEMINI_MODEL kosong — pilih model Flash/Flash-Lite gratis di Google AI Studio.")
+    if not os.getenv("GEMINI_MODEL", "").strip() and not parse_models(os.getenv("GEMINI_MODELS", "")):
+        problems.append("GEMINI_MODELS dan GEMINI_MODEL kosong — pilih model Flash/Flash-Lite gratis di Google AI Studio.")
     chain = parse_chain(os.getenv("CAPTION_CHAIN", ""))
     if chain:
         if chain[0] != "gemini":
@@ -104,6 +104,18 @@ def parse_chain(raw: str) -> tuple[str, ...]:
     return tuple(out)
 
 
+# [PF-13] Cadangan AI cloud gratis — "gemini-3.5-flash-lite, models/gemma-4-31b-it" → urutan model Gemini (kuota per model)
+def parse_models(raw: str) -> tuple[str, ...]:
+    out: list[str] = []
+    for item in (raw or "").split(","):
+        name = item.strip()
+        if name.startswith("models/"):
+            name = name[len("models/"):]
+        if name and name not in out:
+            out.append(name)
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class Settings:
     provider: str
@@ -113,6 +125,8 @@ class Settings:
     # repr=False: kunci tidak pernah ikut tercetak bila objek Settings di-log.
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = ""
+    # [PF-13] Cadangan AI cloud gratis — GEMINI_MODELS (urutan prioritas); kosong = hanya GEMINI_MODEL (perilaku lama)
+    gemini_models: tuple[str, ...] = ()
     gemini_timeout_seconds: float = 15.0
     gemini_max_output_tokens: int = 4096
     gemini_thinking_budget: int | None = None
@@ -134,6 +148,12 @@ class Settings:
         if self.chain:
             return self.chain
         return (self.provider,) + ((self.fallback_provider,) if self.fallback_provider != "none" else ())
+
+    @property
+    def gemini_model_list(self) -> tuple[str, ...]:
+        if self.gemini_models:
+            return self.gemini_models
+        return (self.gemini_model,) if self.gemini_model else ()
 
     @property
     def secrets(self) -> list[str]:
@@ -170,10 +190,11 @@ def load_settings() -> Settings:
 
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model = os.getenv("GEMINI_MODEL", "").strip()
+    gemini_models = parse_models(os.getenv("GEMINI_MODELS", ""))
     if provider == "gemini" and not chain:
         if not gemini_api_key:
             raise ValueError("GEMINI_API_KEY wajib diisi di .env bila CAPTION_PROVIDER='gemini'")
-        if not gemini_model:
+        if not gemini_model and not gemini_models:
             raise ValueError(
                 "GEMINI_MODEL wajib diisi di .env bila CAPTION_PROVIDER='gemini' "
                 "(pilih model Flash/Flash-Lite gratis dari Google AI Studio)"
@@ -190,7 +211,8 @@ def load_settings() -> Settings:
         translation_model=os.getenv("TRANSLATION_MODEL", "Helsinki-NLP/opus-mt-en-id"),
         max_image_side=int(os.getenv("MAX_IMAGE_SIDE", "768")),
         gemini_api_key=gemini_api_key,
-        gemini_model=gemini_model,
+        gemini_model=gemini_models[0] if gemini_models else gemini_model,
+        gemini_models=gemini_models,
         gemini_timeout_seconds=float(os.getenv("GEMINI_TIMEOUT_SECONDS", "15")),
         gemini_max_output_tokens=int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "4096")),
         gemini_thinking_budget=_int_or_none("GEMINI_THINKING_BUDGET"),

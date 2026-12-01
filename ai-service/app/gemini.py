@@ -53,6 +53,19 @@ MSG_BAD_OUTPUT = "Jawaban Gemini tidak sesuai format."
 MSG_UNAVAILABLE = "Gemini tidak dapat dihubungi."
 MSG_TIMEOUT = "Gemini terlalu lama menjawab."
 
+# Pesan 400 Gemini API untuk model yang tidak mendukung JSON mode / system instruction (mis. Gemma).
+_TEXT_ONLY_HINTS = ("json mode is not enabled", "developer instruction is not enabled",
+                    "system instruction is not", "response_schema", "response schema")
+
+
+class _TextModeNeeded(Exception):
+    """Model menolak JSON mode/system instruction → ulangi sekali dalam mode teks."""
+
+
+def json_mode_default(model_name: str) -> bool:
+    """Gemma lewat Gemini API tidak mendukung JSON mode & system instruction → langsung mode teks."""
+    return not model_name.strip().lower().startswith("gemma")
+
 
 def redact(text: str, secret: str | None) -> str:
     """Hapus kunci API dari teks apa pun sebelum dicatat atau dikirim balik."""
@@ -141,6 +154,8 @@ class GeminiCaptioner:
         self._retries = retries
         self.system_instruction = build_system_instruction(fewshot)
         self.fewshot_count = len(fewshot or [])
+        # [PF-13] Cadangan AI cloud gratis — False = mode teks (Gemma): instruksi di prompt, jawaban JSON diurai & divalidasi
+        self.json_mode = json_mode_default(model_name)
         if client is not None:
             self._client = client
         else:
@@ -151,6 +166,12 @@ class GeminiCaptioner:
     def _config(self):
         from google.genai import types
 
+        if not self.json_mode:
+            return types.GenerateContentConfig(
+                temperature=0.2,
+                max_output_tokens=self._max_output_tokens,
+                http_options=types.HttpOptions(timeout=self._timeout_ms),
+            )
         extra = {}
         if self._thinking_budget is not None:
             extra["thinking_config"] = types.ThinkingConfig(thinking_budget=self._thinking_budget)
@@ -181,6 +202,8 @@ class GeminiCaptioner:
                     raise ProviderError("MODEL_BUSY", MSG_BUSY, retry_after=retry_after_from_gemini(exc)) from exc
                 if _is_auth_error(exc):
                     raise ProviderError("MODEL_AUTH", MSG_AUTH) from exc
+                if status == 400 and self.json_mode and any(h in str(exc).lower() for h in _TEXT_ONLY_HINTS):
+                    raise _TextModeNeeded() from exc
                 if status == 504:
                     # [PF-13] Cadangan AI cloud gratis — 504 DEADLINE_EXCEEDED = Google lambat, BUKAN kuota: tanpa istirahat,
                     # tanpa diulang (mengulang hanya menggandakan waktu tunggu pengguna).
@@ -209,16 +232,20 @@ class GeminiCaptioner:
 
         buf = io.BytesIO()
         image.convert("RGB").save(buf, format="JPEG", quality=85)
-        contents = [
-            types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"),
-            build_user_prompt(context, lang),
-        ]
-        response = self._call(contents, self._config())
+        image_part = types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+        try:
+            response = self._call(self._contents(image_part, context, lang), self._config())
+        except _TextModeNeeded:
+            log.warning("Model %s menolak JSON mode/system instruction; beralih ke mode teks.", self.name)
+            self.json_mode = False
+            response = self._call(self._contents(image_part, context, lang), self._config())
 
         if _blocked(response):
             raise ProviderError("MODEL_SAFETY", MSG_SAFETY)
 
         raw = (getattr(response, "text", None) or "").strip()
+        if not self.json_mode:
+            return self._parse_text(raw)
         try:
             parsed = GeminiCaption.model_validate_json(raw)
         except (ValidationError, ValueError) as exc:
@@ -229,6 +256,36 @@ class GeminiCaptioner:
                 log.warning("Jawaban Gemini tidak valid (%d karakter): %s", len(raw), exc.__class__.__name__)
             raise ProviderError("MODEL_BAD_OUTPUT", MSG_BAD_OUTPUT) from exc
 
+        out = parsed.model_dump()
+        out["ringkasan"] = _LEADING_FILLER.sub("", out["ringkasan"].strip()).strip()
+        if not out["ringkasan"]:
+            raise ProviderError("MODEL_BAD_OUTPUT", MSG_BAD_OUTPUT)
+        return out
+
+    def _contents(self, image_part, context, lang):
+        prompt = build_user_prompt(context, lang)
+        if not self.json_mode:
+            from .cloud import JSON_NOTE
+
+            # Tanpa system instruction: aturan + format JSON ikut di prompt pengguna (data halaman tetap dikutip sebagai data).
+            prompt = f"{self.system_instruction}\n{JSON_NOTE}\n\n{prompt}"
+        return [image_part, prompt]
+
+    # [PF-13] Cadangan AI cloud gratis — jawaban teks (Gemma) → format NaraVisi, divalidasi skema yang sama
+    def _parse_text(self, raw: str) -> dict:
+        from .cloud import parse_structured
+
+        data = parse_structured(raw)  # JSON di dalam teks → dict; bukan JSON → ringkasan teks, keyakinan "rendah"
+        try:
+            parsed = GeminiCaption.model_validate({
+                **data,
+                "ringkasan": data["ringkasan"][:400],
+                "detail": data["detail"][:800],
+                "teks_dalam_gambar": data["teks_dalam_gambar"][:2000],
+            })
+        except ValidationError as exc:
+            log.warning("Jawaban teks %s tidak valid: %s", self.name, exc.__class__.__name__)
+            raise ProviderError("MODEL_BAD_OUTPUT", MSG_BAD_OUTPUT) from exc
         out = parsed.model_dump()
         out["ringkasan"] = _LEADING_FILLER.sub("", out["ringkasan"].strip()).strip()
         if not out["ringkasan"]:

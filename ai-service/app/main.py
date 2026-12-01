@@ -79,25 +79,28 @@ def build_service(settings: Settings, clients: dict | None = None) -> CaptionRou
     skipped: list[str] = []
     for index, name in enumerate(settings.effective_chain):
         if name == "gemini":
-            if not (settings.gemini_api_key and settings.gemini_model) and "gemini" not in clients:
+            models = settings.gemini_model_list
+            if not (settings.gemini_api_key and models) and "gemini" not in clients:
                 skipped.append(name)
                 continue
             from .gemini import GeminiCaptioner
 
             fewshot = load_fewshot(settings.fewshot_path)
-            log.info("Provider: Gemini %s (%d contoh few-shot).", settings.gemini_model, len(fewshot))
-            links.append(CaptionService(
-                GeminiCaptioner(
-                    api_key=settings.gemini_api_key,
-                    model_name=settings.gemini_model,
-                    client=clients.get("gemini"),
-                    timeout_seconds=settings.gemini_timeout_seconds,
-                    max_output_tokens=settings.gemini_max_output_tokens,
-                    thinking_budget=settings.gemini_thinking_budget,
-                    fewshot=fewshot,
-                ),
-                None,
-            ))
+            # [PF-13] Cadangan AI cloud gratis — satu mata rantai per model Gemini (kuota gratis dihitung per model)
+            for model in models:
+                log.info("Provider: Gemini %s (%d contoh few-shot).", model, len(fewshot))
+                links.append(CaptionService(
+                    GeminiCaptioner(
+                        api_key=settings.gemini_api_key,
+                        model_name=model,
+                        client=clients.get("gemini"),
+                        timeout_seconds=settings.gemini_timeout_seconds,
+                        max_output_tokens=settings.gemini_max_output_tokens,
+                        thinking_budget=settings.gemini_thinking_budget,
+                        fewshot=fewshot,
+                    ),
+                    None,
+                ))
         elif name in ("openrouter", "hf"):
             key, model = ((settings.openrouter_api_key, settings.openrouter_model) if name == "openrouter"
                           else (settings.hf_token, settings.hf_model))

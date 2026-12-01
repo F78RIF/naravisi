@@ -271,6 +271,12 @@ class CaptionRouter:
     def _name(link) -> str:
         return link.name if isinstance(link, FallbackSlot) else link.provider
 
+    # [PF-13] Cadangan AI cloud gratis — kunci istirahat per MODEL ("gemini:gemini-3.5-flash-lite"): kuota dihitung per model
+    @staticmethod
+    def rest_key(svc) -> str:
+        model = getattr(svc, "model_name", "") or ""
+        return svc.provider if not model or model == svc.provider else f"{svc.provider}:{model}"
+
     @property
     def primary(self) -> CaptionService | None:
         return next((link for link in self.links if isinstance(link, CaptionService)), None)
@@ -296,7 +302,7 @@ class CaptionRouter:
                 model = link.service.model_name if link.service else None
                 out.append({"name": link.name, "state": link.state, "model": model, "error": link.error})
             else:
-                rest = self.resting_seconds(link.provider)
+                rest = self.resting_seconds(self.rest_key(link))
                 item = {"name": link.provider, "state": "istirahat" if rest else "ready", "model": link.model_name,
                         "error": "MODEL_BUSY" if rest else None}
                 if rest:
@@ -318,9 +324,9 @@ class CaptionRouter:
                 link.retry_if_failed()
                 continue
             # [PF-13] Cadangan AI cloud gratis — provider yang sedang istirahat tidak dipanggil (hemat kuota & waktu)
-            rest = self.resting_seconds(svc.provider)
+            rest = self.resting_seconds(self.rest_key(svc))
             if rest:
-                log.info("Provider %s istirahat %d dtk lagi; langsung ke berikutnya.", svc.provider, rest)
+                log.info("Provider %s istirahat %d dtk lagi; langsung ke berikutnya.", self.rest_key(svc), rest)
                 errors.append(ProviderError("MODEL_BUSY", f"Kuota {svc.provider} sedang habis.", retry_after=rest))
                 continue
             try:
@@ -330,7 +336,7 @@ class CaptionRouter:
                 if err.code not in FALLBACK_CODES:
                     raise
                 if err.code == "MODEL_BUSY" and err.retry_after:
-                    self.rest(svc.provider, err.retry_after)
+                    self.rest(self.rest_key(svc), err.retry_after)
                 log.warning("Provider %s gagal (%s); mencoba cadangan berikutnya.", svc.provider, err.code)
                 errors.append(err)
         if result is None:

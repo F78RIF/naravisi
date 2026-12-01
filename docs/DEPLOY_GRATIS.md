@@ -109,7 +109,7 @@ berikutnya (pakai cadangan bagian 12/15).
 | `ADMIN_EMAIL` | email Admin |
 | `ADMIN_PASSWORD` | sandi Admin ≥ 12 karakter |
 | `GEMINI_API_KEY` | kunci AI Studio |
-| `GEMINI_MODEL` | nama model |
+| `GEMINI_MODELS` | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` (disarankan, lihat 3.5 A). `GEMINI_MODEL` lama tetap didukung bila `GEMINI_MODELS` kosong |
 | `MIDTRANS_SERVER_KEY` | Server Key **Sandbox** |
 | `ALLOWED_ORIGINS` | `chrome-extension://<ID ZIP>` (ID dicetak saat build, bagian 6). ID Edge ditambahkan nanti, dipisah koma |
 | `AI_TIMEOUT_MS` | `45000` (disarankan: CPU 0.25 membuat jawaban Gemini lebih lama; bawaan 25000) |
@@ -180,23 +180,43 @@ Perilaku server sejak v1.2.1:
 
 | Keadaan | Yang terjadi |
 |---|---|
-| Gemini menjawab 429 / `RESOURCE_EXHAUSTED` | Gemini **diistirahatkan** selama `retryDelay` dari Google, atau ±60 dtk untuk batas per menit, atau sampai tengah malam waktu Pasifik (±15.00/16.00 WITA) bila kuota **harian** yang habis. Permintaan itu langsung diteruskan ke penyedia berikutnya. Selama istirahat, Gemini tidak dipanggil sama sekali. |
+| Gemini menjawab 429 / `RESOURCE_EXHAUSTED` | **Model itu saja** yang diistirahatkan (kuota gratis dihitung per model); model berikutnya di `GEMINI_MODELS` langsung dicoba, baru OpenRouter. Model itu diistirahatkan selama `retryDelay` dari Google, atau ±60 dtk untuk batas per menit, atau sampai tengah malam waktu Pasifik (±15.00/16.00 WITA) bila kuota **harian** yang habis. Permintaan itu langsung diteruskan ke penyedia berikutnya. Selama istirahat, Gemini tidak dipanggil sama sekali. |
 | Gemini 504 / *timeout* | Dianggap "Google lambat", **bukan** kuota habis: tidak diistirahatkan dan tidak diulang. Permintaan langsung diteruskan ke penyedia berikutnya. |
 | OpenRouter 429/402 | Diistirahatkan sesuai header `Retry-After` / `X-RateLimit-Reset` (bawaan 60 dtk). |
 | Semua penyedia cloud gagal/penuh | `AI_BUSY` (503). Kuota harian pengguna **dikembalikan**, lalu extension membacakan hasil pengenalan di perangkat. |
 | Gambar yang sama dikirim lagi (hash SHA-256 + bahasa) | Dijawab dari **cache** di memori tanpa memanggil AI (bawaan 300 gambar selama 24 jam). Yang disimpan hanya hash dan teks; byte gambar tidak disimpan. Kuota harian pengguna tetap dihitung. Cache hilang saat kontainer restart. |
 
-Status tiap penyedia terlihat di `https://NAMA.b4a.run/api/v1/health` → `ai.providers`, misalnya
-`{"name":"gemini","state":"istirahat","istirahat_detik":41}`. Nilai kunci tidak pernah ditampilkan.
+Status tiap penyedia **dan tiap model Gemini** terlihat di `https://NAMA.b4a.run/api/v1/health` → `ai.providers`, misalnya
+`{"name":"gemini","model":"gemini-3.5-flash-lite","state":"istirahat","istirahat_detik":41}`. Nilai kunci tidak pernah ditampilkan.
 
-**A. Pilih `GEMINI_MODEL` dengan kuota harian (RPD) terbesar**
+**A. Pilih `GEMINI_MODELS` (beberapa model, urutan prioritas)**
+
+Kuota Gemini gratis dihitung **per model**, jadi beberapa model berurutan melipatgandakan jatah harian. Data AI Studio
+pemilik proyek (1 Desember 2026) dan uji nyata 1 permintaan per model (`docs/testing/LAMPIRAN/uji-online/uji-model-gemini-2026-12-01.txt`):
+
+| Model (ID API) | RPM | RPD | Uji nyata (gambar infografis) | Dipakai? |
+|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | 15 | 500 | LULUS, JSON mode, 4,2 dtk | **ya, urutan 1** |
+| `gemini-3.1-flash-lite` | 15 | 500 | LULUS, JSON mode, 7,2 dtk | **ya, urutan 2** |
+| `gemma-4-31b-it` | 30 | 14.400 | GAGAL: tidak menjawab dalam 60 dtk (`MODEL_TIMEOUT`); dukungan gambar **belum terbukti** | tidak (opsional, paling akhir) |
+| `gemini-3.6-flash` | 5 | 20 | tidak diuji (RPD terlalu kecil) | tidak |
+
+**Nilai yang disarankan:** `GEMINI_MODELS=gemini-3.5-flash-lite,gemini-3.1-flash-lite` (±1.000 deskripsi/hari dari
+Gemini sebelum pindah ke OpenRouter). Gemma 4 boleh ditambahkan paling akhir
+(`…,gemma-4-31b-it`) bila nanti terbukti cukup cepat. NaraVisi otomatis memakai **mode teks** untuk model `gemma-…`
+(Gemini API tidak menyediakan JSON mode & system instruction untuk Gemma): aturan dikirim di prompt, jawaban JSON
+diurai lalu divalidasi ke format NaraVisi; jawaban bukan JSON tetap dipakai dengan keyakinan "rendah". Karena satu
+percobaan Gemma butuh > 60 dtk, naikkan `AI_TIMEOUT_MS` bila Gemma dipakai, atau jangan pakai Gemma sama sekali.
+Model mana pun yang menolak JSON mode (galat 400) otomatis dicoba ulang sekali dalam mode teks.
+
+Cara memeriksa sendiri:
 
 1. Buka <https://aistudio.google.com>, login, lalu buka halaman batas pemakaian (menu **Dashboard** →
    **Usage & limits** / **Rate limit**; nama menu bisa berubah). Cari tabel yang punya kolom **RPM**, **TPM**, **RPD**.
 2. Pastikan proyek yang dipilih adalah proyek kunci API Anda dan tingkatnya **Free tier**.
 3. Dari model yang menerima **gambar** (keluarga *Flash* / *Flash-Lite*), pilih yang **RPD**-nya paling besar.
    Biasanya Flash-Lite punya RPD lebih besar daripada Flash. Hindari model *Pro* atau *preview*, yang RPD gratisnya kecil.
-4. Salin nama model persis seperti tertulis di AI Studio ke `GEMINI_MODEL` di Back4app.
+4. Salin ID model persis (tanpa awalan `models/`) ke `GEMINI_MODELS` di Back4app, dipisah koma tanpa spasi, yang RPD-nya terbesar paling depan.
 5. Coba sekali di AI Studio (Chat, lampirkan gambar) untuk memastikan model itu menerima gambar.
 
 **B. Buat API key OpenRouter gratis**

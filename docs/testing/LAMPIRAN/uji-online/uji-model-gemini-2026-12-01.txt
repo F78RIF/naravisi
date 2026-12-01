@@ -1,0 +1,9 @@
+Uji nyata 1 permintaan per model — 1 Desember 2026 (dijalankan sekitar 08.53 WITA; baris jam asli terpotong filter terminal)
+Perintah: python scratchpad/uji_model_nyata.py gemini-3.5-flash-lite gemini-3.1-flash-lite gemma-4-31b-it
+Gambar: ai-service/eval/data/images/img-0001.jpg. Batas waktu 60 dtk, tanpa ulang. Kunci API tidak dicetak.
+
+LULUS  gemini-3.5-flash-lite | JSON mode (response_schema) | 4193 ms | jenis=infografis keyakinan=tinggi
+       "Infografis: Sebuah infografis bertema Sumpah Pemuda dengan latar merah dan putih memuat sejarah serta tokoh penting. Infografis ini menyajikan informasi mengenai rangkaian rapat Kongres Pemuda Kedua, teks ikrar Sumpah Pe"
+LULUS  gemini-3.1-flash-lite | JSON mode (response_schema) | 7207 ms | jenis=infografis keyakinan=tinggi
+       "Infografis: Sejarah Sumpah Pemuda yang menjelaskan latar belakang, rangkaian rapat, isi ikrar, dan tokoh-tokoh penting kongres. Desain menggunakan latar belakang berwarna merah dengan ilustrasi siluet orang yang sedang m"
+GAGAL  gemma-4-31b-it | mode teks (instruksi di prompt, JSON diurai) | 59682 ms | MODEL_TIMEOUT: Gemini terlalu lama menjawab.
