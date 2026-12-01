@@ -97,7 +97,7 @@ export const Errors = {
   aiFailed: (msg) =>
     new AppError(502, 'AI_FAILED', msg || 'Layanan AI gagal memproses gambar ini.'),
   aiBusy: () =>
-    new AppError(503, 'AI_BUSY', 'Layanan AI sedang sibuk atau kuotanya habis. Coba lagi beberapa saat lagi.'),
+    new AppError(503, 'AI_BUSY', 'Layanan AI sedang penuh atau kuotanya habis. Kuota Anda tidak terpakai. Coba lagi beberapa saat lagi.'),
   aiBlocked: () =>
     new AppError(
       422,

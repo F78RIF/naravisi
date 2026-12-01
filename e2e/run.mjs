@@ -1938,6 +1938,26 @@ try {
     assert.equal(await sisaKuota(), sisa);
   });
 
+  // [PF-13] Cadangan AI cloud gratis — diuji (tahan kuota habis): semua AI cloud penuh (AI_BUSY) → pesan jelas + hasil lapis lokal, kuota kembali
+  await step('PF-13: AI cloud penuh (AI_BUSY) → "Layanan AI sedang penuh…" lalu hasil di perangkat; kuota & riwayat tetap', async () => {
+    const sisa = await sisaKuota();
+    const riwayat = await jumlahRiwayat();
+    const calls = backend.ai.calls;
+    backend.ai.fail = Errors.aiBusy();
+    try {
+      await pilih(4); // gambar 4 hanya punya cadangan (belum di-cache) → AI dicoba lagi
+      await pfText.filter({ hasText: SEDERHANA }).waitFor({ timeout: 10000 });
+      await pfStatus.filter({ hasText: 'Layanan AI sedang penuh. Saya bacakan hasil pengenalan di perangkat Anda.' }).waitFor({ timeout: 5000 });
+    } finally {
+      backend.ai.fail = null;
+    }
+    assert.equal(backend.ai.calls, calls + 1);
+    const spoken = await pfHost.getAttribute('data-last-spoken');
+    assert.equal(spoken, `Layanan AI sedang penuh. Saya bacakan hasil pengenalan di perangkat Anda. ${SEDERHANA} Kuota Anda tidak terpakai.`);
+    assert.equal(await sisaKuota(), sisa, 'kuota dikembalikan saat AI penuh');
+    assert.equal(await jumlahRiwayat(), riwayat);
+  });
+
   await step('PF-05: Pengaturan "Deskripsi kilat tanpa AI" (bawaan aktif) dimatikan → tanpa kilat, tanpa cadangan, detektor tidak dipanggil', async () => {
     const set = await context.newPage();
     await set.goto(extPage('pages/pengaturan.html'));

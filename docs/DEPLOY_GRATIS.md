@@ -121,8 +121,8 @@ berikutnya (pakai cadangan bagian 12/15).
    langkah 5, isi `PUBLIC_URL` sementara dengan `https://contoh.b4a.run`, lalu setelah alamat muncul ganti dengan alamat
    sebenarnya di **Settings → Environment Variables** dan **Redeploy**.
 
-Opsional: `CAPTION_CHAIN` + `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` (cadangan AI cloud bila kuota Gemini habis, mis.
-`gemini,openrouter`), `DB_SSL_CA` (hanya Aiven).
+Sangat disarankan (kuota Gemini gratis kecil): `CAPTION_CHAIN=gemini,openrouter` + `OPENROUTER_API_KEY` +
+`OPENROUTER_MODEL`. Cara memilihnya ada di **3.5**. Opsional: `DB_SSL_CA` (hanya Aiven), `DESCRIPTION_CACHE_SIZE`.
 
 Yang **tidak perlu** diisi: `APP_ENV`, `DB_DRIVER`, `DB_SSL`, `TRUST_PROXY`, `CAPTION_PROVIDER`, `NODE_OPTIONS`,
 `MALLOC_ARENA_MAX` (sudah diatur di image).
@@ -134,8 +134,9 @@ Yang **tidak perlu** diisi: `APP_ENV`, `DB_DRIVER`, `DB_SSL`, `TRUST_PROXY`, `CA
 3. Dasbor aplikasi → **Metrics** (memori): idle dan saat dipakai harus di bawah 256 MB (target < 230 MB).
    Pengukuran lokal dengan pengaturan image: idle 154 MB, puncak 167 MB
    (`docs/testing/LAMPIRAN/pemeriksaan-back4app/`).
-4. (Laptop) `node scripts/uji-asap-server.mjs --url https://NAMA.b4a.run` → daftar, login, 1 deskripsi Gemini, hapus
-   akun uji. Semua harus LULUS.
+4. (Laptop) `node scripts/uji-asap-server.mjs --url https://NAMA.b4a.run --out docs/testing/LAMPIRAN/uji-online/uji-asap.txt`
+   → waktu bangun, HTTPS, header keamanan, CORS, `/health` tanpa rahasia, daftar, login, 1 deskripsi (1 kuota Gemini),
+   batas login gagal, hapus akun uji. Semua harus LULUS. Tambahkan `--tanpa-deskripsi` untuk menghemat kuota Gemini.
 
 ### 3.3 Hemat memori (256 MB)
 
@@ -149,9 +150,12 @@ Sudah diatur di image, tidak perlu diisi:
 | `ENABLE_BLIP_FALLBACK=false` | torch/BLIP tidak dipasang (BLIP butuh ±2 GB RAM) |
 | impor malas `google-genai` | pustaka Gemini baru dimuat saat deskripsi pertama |
 
-Bila Gemini gagal (mis. kuota gratis habis, 429), **tidak ada cadangan BLIP di server**. Server menjawab dengan galat AI
-yang jelas, dan extension membacakan "Deskripsi sederhana (tanpa AI)" dari pengenalan lokal di perangkat pengguna,
-**tanpa** memotong kuota dan tanpa masuk riwayat. Untuk cadangan di server, isi `CAPTION_CHAIN` dengan penyedia cloud.
+Bila Gemini gagal (mis. kuota gratis habis, 429), **tidak ada cadangan BLIP di server**. Server melompat ke penyedia
+cloud berikutnya di `CAPTION_CHAIN` (bagian 3.5). Bila semua penyedia cloud penuh, server menjawab `AI_BUSY` dan
+**mengembalikan kuota pengguna**. Extension lalu membacakan "Layanan AI sedang penuh. Saya bacakan hasil pengenalan di
+perangkat Anda.", diikuti "Deskripsi sederhana (tanpa AI)" dari pengenalan lokal (benda, warna, teks OCR, kode QR).
+Hasil lokal ini tidak masuk riwayat. (Bila pengguna mematikan "Deskripsi kilat tanpa AI" di Pengaturan, pengenalan
+lokal tidak dijalankan dan yang dibacakan hanya pesan galatnya.)
 
 ### 3.4 Server tidur & bangun
 
@@ -168,6 +172,67 @@ yang bisa tidur ada di **satu daftar** `DOMAIN_SERVER_TIDUR` di `extension/share
   extension memanggil `/api/v1/health` dulu supaya server sudah bangun sebelum gambar dikirim.
 - Alamat lain (domain sendiri, Wi-Fi kampus dengan halaman login) yang menjawab HTML tetap mendapat pesan
   "…menjawab, tetapi bukan server NaraVisi" (B-03).
+
+### 3.5 Tahan kuota Gemini habis (429)
+
+Kuota Gemini gratis kecil (mis. ±5 permintaan/menit dan ±20/hari per model; angka pastinya tergantung model dan akun).
+Perilaku server sejak v1.2.1:
+
+| Keadaan | Yang terjadi |
+|---|---|
+| Gemini menjawab 429 / `RESOURCE_EXHAUSTED` | Gemini **diistirahatkan** selama `retryDelay` dari Google, atau ±60 dtk untuk batas per menit, atau sampai tengah malam waktu Pasifik (±15.00/16.00 WITA) bila kuota **harian** yang habis. Permintaan itu langsung diteruskan ke penyedia berikutnya. Selama istirahat, Gemini tidak dipanggil sama sekali. |
+| Gemini 504 / *timeout* | Dianggap "Google lambat", **bukan** kuota habis: tidak diistirahatkan dan tidak diulang. Permintaan langsung diteruskan ke penyedia berikutnya. |
+| OpenRouter 429/402 | Diistirahatkan sesuai header `Retry-After` / `X-RateLimit-Reset` (bawaan 60 dtk). |
+| Semua penyedia cloud gagal/penuh | `AI_BUSY` (503). Kuota harian pengguna **dikembalikan**, lalu extension membacakan hasil pengenalan di perangkat. |
+| Gambar yang sama dikirim lagi (hash SHA-256 + bahasa) | Dijawab dari **cache** di memori tanpa memanggil AI (bawaan 300 gambar selama 24 jam). Yang disimpan hanya hash dan teks; byte gambar tidak disimpan. Kuota harian pengguna tetap dihitung. Cache hilang saat kontainer restart. |
+
+Status tiap penyedia terlihat di `https://NAMA.b4a.run/api/v1/health` → `ai.providers`, misalnya
+`{"name":"gemini","state":"istirahat","istirahat_detik":41}`. Nilai kunci tidak pernah ditampilkan.
+
+**A. Pilih `GEMINI_MODEL` dengan kuota harian (RPD) terbesar**
+
+1. Buka <https://aistudio.google.com>, login, lalu buka halaman batas pemakaian (menu **Dashboard** →
+   **Usage & limits** / **Rate limit**; nama menu bisa berubah). Cari tabel yang punya kolom **RPM**, **TPM**, **RPD**.
+2. Pastikan proyek yang dipilih adalah proyek kunci API Anda dan tingkatnya **Free tier**.
+3. Dari model yang menerima **gambar** (keluarga *Flash* / *Flash-Lite*), pilih yang **RPD**-nya paling besar.
+   Biasanya Flash-Lite punya RPD lebih besar daripada Flash. Hindari model *Pro* atau *preview*, yang RPD gratisnya kecil.
+4. Salin nama model persis seperti tertulis di AI Studio ke `GEMINI_MODEL` di Back4app.
+5. Coba sekali di AI Studio (Chat, lampirkan gambar) untuk memastikan model itu menerima gambar.
+
+**B. Buat API key OpenRouter gratis**
+
+1. Daftar di <https://openrouter.ai> (Google/GitHub/email, tanpa kartu).
+2. Klik avatar → **Keys** → **Create Key**, beri nama `naravisi-back4app`, biarkan *credit limit* kosong → **Create**.
+   Salin kunci (`sk-or-v1-…`) saat itu juga ke pengelola sandi. Jangan ditempel di chat atau di-commit.
+3. Batas model gratis OpenRouter (periksa lagi di <https://openrouter.ai/docs/api-reference/limits>): sekitar
+   20 permintaan/menit dan 50 permintaan/hari bila belum pernah membeli kredit.
+
+**C. Pilih model `:free` yang menerima gambar**
+
+1. Buka <https://openrouter.ai/models>.
+2. Filter **Input Modalities → Image** dan **Prices → FREE**, atau ketik `:free` di kotak pencarian.
+3. Pilih model yang ID-nya berakhiran `:free` **dan** kolom *input*-nya memuat `image`. Contoh pola nama:
+   `google/gemma-…-it:free`, `meta-llama/llama-…-vision…:free`, `qwen/qwen…-vl…:free`. Daftar model gratis sering
+   berubah, jadi pakai yang tersedia saat itu.
+4. Salin ID model persis (termasuk `:free`) ke `OPENROUTER_MODEL`.
+
+**D. Isi di Back4app** (**Settings → Environment Variables**, lalu **Redeploy**)
+
+| Variabel | Nilai |
+|---|---|
+| `CAPTION_CHAIN` | `gemini,openrouter` (huruf kecil, dipisah koma, diawali `gemini`; jangan masukkan `blip` karena image Back4app tanpa BLIP, dan jangan `mock`) |
+| `OPENROUTER_API_KEY` | `sk-or-v1-…` dari langkah B |
+| `OPENROUTER_MODEL` | ID model `…:free` dari langkah C |
+| `DESCRIPTION_CACHE_SIZE` | opsional; bawaan `300`, `0` = cache mati |
+| `DESCRIPTION_CACHE_TTL_MINUTES` | opsional; bawaan `1440` (24 jam) |
+
+Format `CAPTION_CHAIN`: urutan = urutan dicoba. Nama yang dikenal: `gemini`, `openrouter`, `hf`, `blip`, `mock`.
+Penyedia yang kunci/modelnya kosong otomatis dilewati dan tampil sebagai `tanpa_kunci` di `/health`. Contoh:
+`gemini,openrouter` (Back4app), `gemini,openrouter,hf` (bila `HF_TOKEN` + `HF_MODEL` juga diisi),
+`gemini,openrouter,blip` (laptop dengan BLIP). Nama yang salah ketik (mis. `open-router`) membuat server menolak start
+dan menulis pesan jelas di log.
+
+Cek setelah redeploy: `/api/v1/health` → `ai.providers` memuat `gemini` dan `openrouter` dengan `state` `ready`.
 
 ## 4. Opsi: ping selama masa uji pengguna
 
@@ -323,6 +388,8 @@ git push space main
 | Kontainer restart berulang, Metrics memori menyentuh 256 MB (OOM) | BLIP diaktifkan, atau beban tidak wajar | pastikan `ENABLE_BLIP_FALLBACK=false`; jangan menaikkan `NODE_OPTIONS` |
 | `/health` → `"ai":{"ok":false}` | kunci/model Gemini salah atau ai-service mati | Logs: cari `ai-service berhenti` / galat Gemini; perbaiki variabel |
 | Deskripsi sering "terlalu lama menjawab" (`AI_TIMEOUT`) | Gemini lambat, CPU 0.25 | naikkan `AI_TIMEOUT_MS` (mis. 45000–60000) → Redeploy |
+| Extension: "Layanan AI sedang penuh…" lalu deskripsi sederhana | kuota Gemini (dan OpenRouter) habis; `/health` → `state: istirahat` | tunggu `istirahat_detik`; isi OpenRouter (3.5); kuota harian pulih ±15.00/16.00 WITA |
+| `/health` → `openrouter` `tanpa_kunci` | `OPENROUTER_API_KEY` atau `OPENROUTER_MODEL` kosong | isi keduanya (3.5) → Redeploy |
 | Kontainer berhenti berulang, log `backend berhenti (kode 1)` | backend gagal start (konfigurasi/DB), pengawas mematikan semua | baca baris galat tepat di atasnya |
 | Extension: "Server sedang dinyalakan…" lalu "belum menyala setelah 90 detik" | build ulang / start lama / kontainer diblokir (jatah habis) | tunggu 1–2 menit lalu tekan Enter lagi; cek dasbor Back4app |
 | Extension: "…menjawab, tetapi bukan server NaraVisi" | alamat API salah (bukan `b4a.run`), atau halaman login Wi-Fi | periksa alamat di Pengaturan |
@@ -353,4 +420,5 @@ git push space main
 | ngrok Free | 1 domain statis gratis; halaman peringatan untuk browser (dilewati dengan header); laptop harus menyala | [ngrok — free plan limits](https://ngrok.com/docs/pricing-limits/free-plan-limits.md) |
 | Microsoft Edge Add-ons | pendaftaran developer gratis; Kebijakan Privasi wajib bila mengumpulkan data pribadi; review beberapa hari | [learn.microsoft.com — publish](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/publish/publish-extension) |
 | Google AI Studio (Gemini) gratis | batas permintaan per menit/hari; data tingkat gratis dapat dipakai Google untuk meningkatkan produk | <https://ai.google.dev/gemini-api/docs/rate-limits> |
+| OpenRouter model `:free` | batas per menit & per hari kecil; daftar model gratis sering berubah | <https://openrouter.ai/docs/api-reference/limits> |
 | Midtrans Sandbox | hanya simulasi; tidak ada uang sungguhan | <https://docs.midtrans.com> |

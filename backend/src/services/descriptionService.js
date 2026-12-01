@@ -4,6 +4,7 @@
 // Terkait  : lib/image.js, quotaService.js, aiClient.js, historyService.js
 
 import { Errors } from '../lib/errors.js';
+import { cacheKey } from '../lib/descriptionCache.js';
 import { decodeImagePayload } from '../lib/image.js';
 
 export const SUPPORTED_LANGS = ['id', 'en'];
@@ -30,8 +31,10 @@ function pageContext(raw) {
  * Urutan: validasi gambar → cek & pesan kuota → AI → simpan riwayat.
  * Bila AI gagal, kuota dikembalikan.
  * File gambar TIDAK disimpan (RNF-13 / ADR-14).
+ * Gambar yang sama (hash SHA-256 + bahasa) dijawab dari cache tanpa memanggil AI (PF-13); kuota harian pengguna
+ * tetap dihitung agar aturan kuota sama untuk semua permintaan.
  */
-export function createDescriptionService({ aiClient, maxImageBytes, quota, history, subscriptions }) {
+export function createDescriptionService({ aiClient, maxImageBytes, quota, history, subscriptions, cache = null }) {
   // [RF-09] Mengirim gambar ke AI — validasi → pesan kuota → panggil AI
   // [RF-10] Menerima & menyimpan deskripsi — simpan riwayat & kembalikan deskripsi
   // [RNF-13] File gambar tidak disimpan — hanya URL & teks yang disimpan, byte gambar tidak
@@ -56,13 +59,20 @@ export function createDescriptionService({ aiClient, maxImageBytes, quota, histo
     const reservation = user ? await quota.reserve(user.id, unlimited) : null;
 
     const started = performance.now();
-    let result;
-    try {
-      // [RF-09] Mengirim gambar ke AI — memanggil layanan AI; gagal → kuota dikembalikan
-      result = await aiClient.caption({ imageBase64: image.base64, lang, context });
-    } catch (err) {
-      await reservation?.release();
-      throw err;
+    const key = cache ? cacheKey(image.buffer, lang) : null;
+    // [PF-13] Cadangan AI cloud gratis — gambar yang sama → dari cache, provider AI tidak dipanggil
+    let result = key ? cache.get(key) : null;
+    const fromCache = Boolean(result);
+    if (!result) {
+      try {
+        // [RF-09] Mengirim gambar ke AI — memanggil layanan AI; gagal → kuota dikembalikan
+        result = await aiClient.caption({ imageBase64: image.base64, lang, context });
+      } catch (err) {
+        await reservation?.release();
+        throw err;
+      }
+      // Hasil BLIP cadangan (mutu lebih rendah) tidak di-cache agar lain kali dicoba lagi ke AI cloud.
+      if (key && !(result.fallback && result.provider === 'blip')) cache.set(key, result);
     }
 
     const jenis = JENIS_GAMBAR.includes(result.jenis) ? result.jenis : null;
@@ -85,6 +95,7 @@ export function createDescriptionService({ aiClient, maxImageBytes, quota, histo
       keyakinan: result.keyakinan ?? null,
       provider,
       fallback: Boolean(result.fallback),
+      cache: fromCache,
       image_mime: image.mime,
       image_bytes: image.buffer.length,
       page_url: pageUrl,
@@ -94,5 +105,5 @@ export function createDescriptionService({ aiClient, maxImageBytes, quota, histo
     };
   }
 
-  return { describe };
+  return { describe, cacheInfo: cache ? () => cache.info() : null };
 }

@@ -763,6 +763,7 @@
       e.spoken = res?.spoken;
       e.sisa = res?.sisa;
       e.sederhana = res?.sederhana; // PF-05: deskripsi sederhana tanpa AI (bila server/AI gagal)
+      e.pembuka = res?.pembuka; // PF-13: "Layanan AI sedang penuh. …" dibacakan sebelum hasil di perangkat
       throw e;
     }
     state.lang = res.data.lang || state.lang;
@@ -841,7 +842,11 @@
         // [PF-05] Deteksi objek lokal — cadangan: tidak di-cache, tidak masuk alt/riwayat; Enter lagi mencoba AI lagi
         state.current = { text: err.sederhana, riwayatId: null, jenis: null, lokal: true };
         showResult(err.sederhana, null);
-        state.antrean = speak(`${err.sederhana} ${message}`);
+        if (typeof err.pembuka === 'string' && err.pembuka) {
+          // [PF-13] Cadangan AI cloud gratis — AI cloud penuh: pesan jelas dulu, lalu hasil pengenalan di perangkat
+          setStatus(`${err.pembuka} Kuota Anda tidak terpakai.`, 'error');
+          state.antrean = speak(`${err.pembuka} ${err.sederhana} Kuota Anda tidak terpakai.`);
+        } else state.antrean = speak(`${err.sederhana} ${message}`);
       } else if (!err.spoken) speak(message); // sudah dibacakan service worker → jangan dobel
     } finally {
       state.pending = null;

@@ -30,7 +30,7 @@ export function buildRoutes(s) {
 
   return [
     // --- Sistem -----------------------------------------------------------
-    { method: 'GET', path: '/api/v1/health', handler: async () => ok({ status: 'ok', ai: await s.aiClient.health() }) },
+    { method: 'GET', path: '/api/v1/health', handler: async () => ok({ status: 'ok', ai: await s.aiClient.health(), ...(s.descriptions.cacheInfo ? { cache: s.descriptions.cacheInfo() } : {}) }) },
 
     // --- Akun (RF-01..05) -------------------------------------------------
     // [RF-01] Registrasi akun — POST /auth/register → accounts.register

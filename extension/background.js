@@ -18,12 +18,13 @@ const MAX_SIDE = 1280; // gambar lebih besar diperkecil sebelum dikirim
 const REENCODE_ABOVE_BYTES = 1.5 * 1024 * 1024;
 
 class NvError extends Error {
-  constructor(code, message, { spoken = false, sisa, sederhana } = {}) {
+  constructor(code, message, { spoken = false, sisa, sederhana, pembuka } = {}) {
     super(message);
     this.code = code;
     this.spoken = spoken; // sudah dibacakan oleh chrome.tts → panel tidak perlu membacakan ulang
     if (sisa !== undefined) this.sisa = sisa; // sisa kuota saat mode baca berurutan berhenti
     if (sederhana) this.sederhana = sederhana; // PF-05: deskripsi sederhana tanpa AI sebagai cadangan
+    if (pembuka) this.pembuka = pembuka; // PF-13: kalimat pembuka sebelum hasil di perangkat (mis. AI penuh)
   }
 }
 
@@ -602,6 +603,9 @@ async function qrLink({ token, aksi }, sender) {
   return { ok: true, data: { domain: entri.domain } };
 }
 
+// [PF-13] Cadangan AI cloud gratis — semua penyedia AI cloud penuh (AI_BUSY): pesan jelas sebelum hasil di perangkat
+export const PEMBUKA_AI_PENUH = 'Layanan AI sedang penuh. Saya bacakan hasil pengenalan di perangkat Anda.';
+
 const LOCAL_TIMEOUT_MS = 8000; // detektor macet (mis. perangkat sangat lambat) → anggap tidak ada hasil
 // Galat yang boleh diganti deskripsi sederhana: server/AI gagal, kuota habis, offline. Bukan: belum masuk, gambar
 // ditolak, atau AI_BLOCKED (filter keamanan; gambar sengaja tidak dideskripsikan).
@@ -759,7 +763,8 @@ async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId 
       if (perangkat) sederhana = [`${perangkat.sumber}: ${perangkat.teks}`, opsi?.bacaQr !== false ? lokal?.kode?.kalimat : null].filter(Boolean).join(' ');
       else if (lokal) sederhana = kalimatSederhanaLengkap(lokal, opsi);
     }
-    throw new NvError(code, err.message, { sederhana });
+    const pembuka = sederhana && code === 'AI_BUSY' ? PEMBUKA_AI_PENUH : null;
+    throw new NvError(code, err.message, { sederhana, pembuka });
   }
   if (auto) await countAutoUse();
 
@@ -922,6 +927,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         spoken: Boolean(err.spoken),
         sisa: err.sisa,
         sederhana: err.sederhana,
+        pembuka: err.pembuka,
       }),
     );
   return true; // respons asinkron

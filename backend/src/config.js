@@ -16,6 +16,17 @@ function intFromEnv(env, name, fallback) {
   return value;
 }
 
+/** Seperti intFromEnv, tetapi 0 diperbolehkan (0 = fitur mati). */
+function intOrZeroFromEnv(env, name, fallback) {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number.parseInt(raw, 10);
+  if (Number.isNaN(value) || value < 0) {
+    throw new Error(`Variabel lingkungan ${name} harus bilangan bulat >= 0, didapat "${raw}"`);
+  }
+  return value;
+}
+
 const DEV_JWT_SECRET = 'naravisi-dev-secret-ganti-di-produksi';
 const DEV_ENVS = new Set(['development', 'test']);
 export const APP_ENVS = ['development', 'production'];
@@ -149,6 +160,9 @@ export function loadConfig(env = process.env) {
     aiServiceUrl: (env.AI_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
     aiTimeoutMs: intFromEnv(env, 'AI_TIMEOUT_MS', 25000),
     maxImageBytes: intFromEnv(env, 'MAX_IMAGE_BYTES', 5 * 1024 * 1024),
+    // [PF-13] Cadangan AI cloud gratis — cache deskripsi per hash gambar (0 = mati); hanya teks, tanpa byte gambar
+    descriptionCacheSize: intOrZeroFromEnv(env, 'DESCRIPTION_CACHE_SIZE', 300),
+    descriptionCacheTtlMinutes: intFromEnv(env, 'DESCRIPTION_CACHE_TTL_MINUTES', 1440),
 
     jwtSecret,
     jwtExpiresDays: intFromEnv(env, 'JWT_EXPIRES_DAYS', 7),

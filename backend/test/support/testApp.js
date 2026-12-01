@@ -81,7 +81,8 @@ export function fakeMidtransHttp(serverKey) {
 }
 
 export async function startTestApp({ midtransKey = '', env = {} } = {}) {
-  const config = loadConfig({ JWT_SECRET: 'rahasia-uji', PUBLIC_URL: 'http://naravisi.test', ...env });
+  // Cache deskripsi (PF-13) mati secara bawaan di tes: banyak tes mengirim gambar yang sama lalu mengganti perilaku AI.
+  const config = loadConfig({ JWT_SECRET: 'rahasia-uji', PUBLIC_URL: 'http://naravisi.test', DESCRIPTION_CACHE_SIZE: '0', ...env });
   config.midtrans.serverKey = midtransKey;
   const db = await createSqliteDb(':memory:');
   await seedPlans(db);

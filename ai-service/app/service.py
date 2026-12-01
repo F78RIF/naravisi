@@ -1,5 +1,5 @@
 # NaraVisi · ai-service/app/service.py
-# Fungsi   : Logika deskripsi & CaptionRouter (Gemini → cadangan BLIP).
+# Fungsi   : Logika deskripsi & CaptionRouter (Gemini → cadangan berikutnya; 429 → provider istirahat).
 # Kebutuhan: RF-10, PF-04
 # Terkait  : main.py, gemini.py, providers.py
 """Logika deskripsi gambar.
@@ -239,11 +239,33 @@ class CaptionRouter:
     ke berikutnya; MODEL_SAFETY tidak (gambarnya yang ditahan). Provider tanpa kunci tidak masuk rantai (`skipped`)."""
 
     def __init__(self, primary: CaptionService | None = None, fallback: FallbackSlot | None = None, *,
-                 links: list | None = None, skipped: list[str] | None = None):
+                 links: list | None = None, skipped: list[str] | None = None,
+                 clock: Callable[[], float] = time.monotonic):
         if links is None:
             links = [link for link in (primary, fallback) if link is not None]
         self.links = links
         self.skipped = list(skipped or [])  # nama provider yang dilewati karena kunci/model kosong
+        # [PF-13] Cadangan AI cloud gratis — nama provider → waktu (clock) kuotanya diperkirakan pulih
+        self._clock = clock
+        self._rest_until: dict[str, float] = {}
+        self._rest_lock = threading.Lock()
+
+    # [PF-13] Cadangan AI cloud gratis — sisa detik istirahat provider (0 = siap)
+    def resting_seconds(self, name: str) -> int:
+        with self._rest_lock:
+            until = self._rest_until.get(name)
+            if until is None:
+                return 0
+            left = until - self._clock()
+            if left <= 0:
+                del self._rest_until[name]
+                return 0
+            return max(1, round(left))
+
+    def rest(self, name: str, seconds: float) -> None:
+        with self._rest_lock:
+            self._rest_until[name] = max(self._rest_until.get(name, 0.0), self._clock() + float(seconds))
+        log.warning("Provider %s diistirahatkan %d dtk (kuota habis).", name, round(seconds))
 
     @staticmethod
     def _name(link) -> str:
@@ -274,7 +296,12 @@ class CaptionRouter:
                 model = link.service.model_name if link.service else None
                 out.append({"name": link.name, "state": link.state, "model": model, "error": link.error})
             else:
-                out.append({"name": link.provider, "state": "ready", "model": link.model_name, "error": None})
+                rest = self.resting_seconds(link.provider)
+                item = {"name": link.provider, "state": "istirahat" if rest else "ready", "model": link.model_name,
+                        "error": "MODEL_BUSY" if rest else None}
+                if rest:
+                    item["istirahat_detik"] = rest
+                out.append(item)
         out += [{"name": n, "state": "tanpa_kunci", "model": None, "error": None} for n in self.skipped]
         return out
 
@@ -290,17 +317,28 @@ class CaptionRouter:
                                 errors[0].code, link.name, link.state)
                 link.retry_if_failed()
                 continue
+            # [PF-13] Cadangan AI cloud gratis — provider yang sedang istirahat tidak dipanggil (hemat kuota & waktu)
+            rest = self.resting_seconds(svc.provider)
+            if rest:
+                log.info("Provider %s istirahat %d dtk lagi; langsung ke berikutnya.", svc.provider, rest)
+                errors.append(ProviderError("MODEL_BUSY", f"Kuota {svc.provider} sedang habis.", retry_after=rest))
+                continue
             try:
                 result = svc.describe(image, lang, context)
                 break
             except ProviderError as err:
                 if err.code not in FALLBACK_CODES:
                     raise
+                if err.code == "MODEL_BUSY" and err.retry_after:
+                    self.rest(svc.provider, err.retry_after)
                 log.warning("Provider %s gagal (%s); mencoba cadangan berikutnya.", svc.provider, err.code)
                 errors.append(err)
         if result is None:
             if errors:
-                raise errors[0]  # galat provider pertama → main.py memetakannya ke 429/502/503/504 (bukan 500)
+                # [PF-13] Cadangan AI cloud gratis — ada yang kuotanya habis → MODEL_BUSY (429) agar backend mengembalikan
+                # kuota pengguna & extension memakai hasil pengenalan di perangkat; selain itu galat provider pertama.
+                busy = next((e for e in errors if e.code == "MODEL_BUSY"), None)
+                raise busy or errors[0]  # main.py memetakannya ke 429/502/503/504 (bukan 500)
             raise ProviderError("MODEL_UNAVAILABLE", "Belum ada layanan AI yang siap. Coba lagi sebentar lagi.")
         if errors:
             result.fallback = True

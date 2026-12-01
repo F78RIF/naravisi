@@ -16,6 +16,7 @@ from typing import Any
 
 from PIL import Image
 
+from .kuota import retry_after_from_headers
 from .prompts import JENIS, KEYAKINAN, SYSTEM_INSTRUCTION, build_user_prompt
 from .providers import ProviderError
 
@@ -107,7 +108,10 @@ class OpenAICompatCaptioner:
             raise ProviderError("MODEL_UNAVAILABLE", f"{LABEL[self.provider]} tidak dapat dihubungi.") from exc
         status = res.status_code
         if status in (402, 429):
-            raise ProviderError("MODEL_BUSY", f"Kuota gratis {LABEL[self.provider]} sedang habis.")
+            # [PF-13] Cadangan AI cloud gratis — penyedia diistirahatkan sesuai Retry-After / X-RateLimit-Reset (bawaan 60 dtk)
+            headers = getattr(res, "headers", None)
+            raise ProviderError("MODEL_BUSY", f"Kuota gratis {LABEL[self.provider]} sedang habis.",
+                                retry_after=retry_after_from_headers(dict(headers) if headers else None))
         if status in (401, 403):
             raise ProviderError("MODEL_AUTH", f"Kunci {LABEL[self.provider]} ditolak.")
         if status >= 500:

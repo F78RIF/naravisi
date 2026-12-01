@@ -19,6 +19,7 @@ from typing import Any, Literal
 from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 
+from .kuota import retry_after_from_gemini
 from .prompts import build_system_instruction, build_user_prompt
 from .providers import ProviderError
 
@@ -175,9 +176,15 @@ class GeminiCaptioner:
             except errors.APIError as exc:
                 status = _status(exc)
                 if status == 429:
-                    raise ProviderError("MODEL_BUSY", MSG_BUSY) from exc
+                    # [PF-13] Cadangan AI cloud gratis — 429/RESOURCE_EXHAUSTED: tidak diulang; lama istirahat dari RetryInfo
+                    # atau kuota harian (…PerDay…) → CaptionRouter langsung melompat ke penyedia berikutnya.
+                    raise ProviderError("MODEL_BUSY", MSG_BUSY, retry_after=retry_after_from_gemini(exc)) from exc
                 if _is_auth_error(exc):
                     raise ProviderError("MODEL_AUTH", MSG_AUTH) from exc
+                if status == 504:
+                    # [PF-13] Cadangan AI cloud gratis — 504 DEADLINE_EXCEEDED = Google lambat, BUKAN kuota: tanpa istirahat,
+                    # tanpa diulang (mengulang hanya menggandakan waktu tunggu pengguna).
+                    raise ProviderError("MODEL_TIMEOUT", MSG_TIMEOUT) from exc
                 if status is not None and status >= 500 and attempt < self._retries:
                     attempt += 1
                     log.warning("Gemini galat server %s; mengulang (%d/%d).", status, attempt, self._retries)

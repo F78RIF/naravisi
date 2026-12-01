@@ -3,6 +3,7 @@
 // Kebutuhan: semua RF
 // Terkait  : services/*.js, test/support/testApp.js
 
+import { createDescriptionCache } from './lib/descriptionCache.js';
 import { systemClock } from './lib/time.js';
 import { createAccountService } from './services/accountService.js';
 import { createAdminService } from './services/adminService.js';
@@ -32,6 +33,10 @@ export function createServices({ db, config, aiClient, clock = systemClock(), mi
     quota,
     history,
     subscriptions,
+    cache: createDescriptionCache({
+      maxEntries: config.descriptionCacheSize ?? 0,
+      ttlMs: (config.descriptionCacheTtlMinutes ?? 1440) * 60000,
+    }),
   });
 
   return { db, config, aiClient, subscriptions, quota, history, accounts, settings, reports, payments, admin, descriptions };

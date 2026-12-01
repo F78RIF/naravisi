@@ -19,10 +19,13 @@ from PIL import Image
 class ProviderError(RuntimeError):
     """Galat dari penyedia model AI (kuota, autentikasi, filter keamanan)."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, retry_after: float | None = None):
         super().__init__(message)
         self.code = code
         self.message = message
+        # Detik sampai kuota penyedia pulih (429/RESOURCE_EXHAUSTED). Diisi → CaptionRouter mengistirahatkan penyedia
+        # itu dan langsung melompat ke penyedia berikutnya pada permintaan selanjutnya (tanpa memanggilnya lagi).
+        self.retry_after = retry_after
 
 
 class Captioner(Protocol):
