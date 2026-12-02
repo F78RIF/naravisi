@@ -312,6 +312,7 @@ di laptop (bukan tes otomatis; dicatat apa adanya).
 | BB-PKT-01 | Rilis | Paket Edge Add-ons | `--api https://nama-naravisi.hf.space/ --toko` | `paket_extension.py` | ZIP `…-edge.zip` tanpa `key`, API `…/api/v1`, versi = manifest, tanpa tes/dokumen internal/rahasia | Sesuai. U:paket "paket Edge Add-ons (--toko): tanpa "key", API HF tertanam…" | Lulus |
 | BB-PKT-02 | Rilis | Masukan paket tidak sah | `--api http://…`; `--toko --key` | `paket_extension.py` | keduanya ditolak dengan pesan jelas | Sesuai. U:paket "alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak" | Lulus |
 | BB-PKT-03 | Rilis | Akun penguji reviewer | email huruf besar, sandi 25 karakter; ulang; sandi 6 karakter | `npm run db:penguji` | dibuat sebagai pengguna biasa, sandi tidak tercetak, idempoten; sandi < 12 ditolak | Sesuai. B:penguji "membuat pengguna biasa…", "email tidak valid / sandi < 12 karakter…", "seedTester langsung: idempoten" | Lulus |
+| BB-PKT-04 | Rilis | Email penguji berhuruf "s" & titik dari `backend/.env` (temuan TB-05) | `naravisi.reviewer@gmail.com` (bentuk sama), nilai berkutip/CR; `.env` ber-BOM & CRLF; email berspasi; email kosong | `npm run db:penguji` / `node --env-file=… scripts/seed-penguji.js` | email sah diterima dan dinormalkan; `.env` ber-BOM/CRLF terbaca; email tidak sah ditolak dengan menampilkan nilai yang terbaca (sandi tidak pernah) | Sesuai. B:penguji "TB-05: email berhuruf "s" & titik…", "TB-05: nilai dibaca dari backend/.env lewat --env-file…" (3 Des 2026) | Lulus |
 
 ### 5.5 Render sebagai jalur utama: server yang sedang bangun
 
@@ -470,6 +471,8 @@ MySQL lokal, Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam 
 | BB-MID-01 | RF-24 | Snap Midtrans Sandbox terbuka — percobaan pertama | Chrome + ngrok; `MIDTRANS_IS_PRODUCTION=false`, server key **Production** | Premium → Beli Premium Bulanan | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: **tidak terbuka** karena server key Production dipakai terhadap Sandbox (temuan TB-03). Perilaku server yang diharapkan pada kondisi ini (502, transaksi `gagal`, tetap Gratis) kini diuji otomatis BB-25-13 | **Gagal** |
 | BB-MID-02 | RF-24 | Snap Midtrans Sandbox terbuka — uji ulang | idem, server key diganti **Sandbox** | idem | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: Snap Sandbox terbuka, Rp15.000 | Lulus |
 | BB-MID-03 | RF-25, RF-26 | Simulasi bayar → status Premium | Snap Sandbox, simulator VA BCA | bayar di simulator Sandbox → Cek status | status Premium, "Berlaku hingga" +30 hari | [BELUM DIUJI] (hasil belum dilaporkan) | [BELUM DIUJI] |
+| BB-PEN-01 | Rilis (Edge Add-ons) | Buat akun penguji reviewer — percobaan pertama | laptop, PowerShell; `PENGUJI_EMAIL`/`PENGUJI_PASSWORD` di `backend/.env` dan lewat `$env:` | `cd backend; npm run db:penguji` | akun penguji dibuat | 3 Des 2026: selalu "GAGAL: isi PENGUJI_EMAIL dengan email yang valid" walau email benar (temuan TB-05) | **Gagal** |
+| BB-PEN-02 | Rilis (Edge Add-ons) | Buat akun penguji reviewer — uji ulang setelah perbaikan TB-05 | `backend/.env` asli pemilik proyek; DB dialihkan ke SQLite sementara (`DB_DRIVER=sqlite`) agar DB nyata tidak tersentuh | `npm run db:penguji` | "✔ Akun penguji … dibuat" | 3 Des 2026 (agen): akun dibuat dari nilai `.env` asli. Pembuatan di DB nyata tetap dijalankan pemilik proyek | Lulus |
 | BB-WEB-01 | Situs informasi | GitHub Pages online | browser | buka situs GitHub Pages + `privasi.html` | kedua halaman tampil | 1 Des 2026: online | Lulus |
 
 ### 6.2 Temuan uji nyata & status perbaikan
@@ -480,6 +483,7 @@ MySQL lokal, Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam 
 | TB-02 | Login salah tidak pernah 429 di Back4app | DP-20 | di balik proxy berlapis, IP klien berganti tiap permintaan sehingga kunci pembatas tidak pernah sama | `TRUST_PROXY` (bawaan production 1 hop) + batas kedua per akun dengan kunci hash (commit `8a121ce`, WHITEBOX F1 revisi) | Diperbaiki; uji ulang online **Lulus** (DP-22, 429 ke-11) |
 | TB-03 | Snap Midtrans tidak terbuka | BB-MID-01 | server key **Production** dipakai, padahal server memakai endpoint Sandbox (`MIDTRANS_IS_PRODUCTION=false`); Midtrans menolak kunci | konfigurasi: server key diganti kunci **Sandbox** (`SB-Mid-server-…`). Tes otomatis jalur kegagalan Snap ditambahkan (BB-25-13, WHITEBOX F14). Kode tidak diubah | Diperbaiki (konfigurasi); uji ulang **Lulus** (BB-MID-02) |
 | TB-04 | Pilihan jenis suara tidak berlaku bila tidak klik **Simpan** | BB-KOM-04 | sesuai rancangan: pengaturan akun baru dikirim ke server saat Simpan | belum diubah. **Rekomendasi:** simpan otomatis saat jenis suara dipilih, lalu bacakan "Pengaturan disimpan" | Rekomendasi (tidak dikerjakan) |
+| TB-05 | `npm run db:penguji` selalu menolak email penguji yang benar | BB-PEN-01 | regex validasi di `scripts/seed-penguji.js` tertulis `/^[^s@]+@[^s@]+.[^s@]+$/`: backslash hilang sehingga `[^s@]` melarang **huruf s** (bukan spasi). Setiap email berhuruf "s" (mis. `naravisi.reviewer@…`) ditolak. Tes lama memakai `penguji@uji.id` (tanpa "s") sehingga lolos. Nama variabel, `--env-file`, CRLF dan BOM `backend/.env` sudah diperiksa: bukan penyebab | skrip memakai `EMAIL_RE` dari `src/lib/validate.js` (sama dengan registrasi); nilai dibersihkan dari BOM/CR/spasi/kutip; kunci baris pertama `.env` ber-BOM tetap terbaca; pesan galat menampilkan email yang terbaca. Tes BB-PKT-04 | Diperbaiki; uji ulang **Lulus** (BB-PEN-02) |
 
 ## 7. Ringkasan
 
@@ -489,19 +493,19 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 120 | 115 | 0 | 5 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 84 | 83 | 1 | 0 | 0 |
-| **Total** | **235** | **224** | **1** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 85 | 84 | 1 | 0 | 0 |
+| **Total** | **236** | **225** | **1** | **9** | **1** |
 
 Bagian 6 (uji nyata di server online, browser, dan layanan luar):
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [BELUM DIUJI] (termasuk "sebagian") |
 |---|---|---|---|---|
 | DP-01..DP-23 | 23 | 6 (DP-01, DP-04, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 14 (3 di antaranya sebagian: DP-05, DP-07, DP-09) |
-| 6.1 kompatibilitas & uji manual | 9 | 7 | 1 (BB-MID-01, sudah diperbaiki) | 1 (BB-MID-03) |
-| **Total bagian 6** | **32** | **13** | **4** | **15** |
+| 6.1 kompatibilitas & uji manual | 11 | 8 | 2 (BB-MID-01, BB-PEN-01, sudah diperbaiki) | 1 (BB-MID-03) |
+| **Total bagian 6** | **34** | **14** | **5** | **15** |
 
-**Seluruh dokumen (bagian 3–6): 267 kasus — 237 Lulus, 5 Gagal, 25 belum diuji** (9 [UJI MANUAL], 1 fitur belum ada,
-15 di bagian 6). Keempat kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji ulang
+**Seluruh dokumen (bagian 3–6): 270 kasus — 239 Lulus, 6 Gagal, 25 belum diuji** (9 [UJI MANUAL], 1 fitur belum ada,
+15 di bagian 6). Kelima kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji ulang
 (bagian 6.2); kegagalan BB-KUO-22 adalah batas layanan luar (Gemma).
 
 - **Uji server online nyata:** Back4app (1 Des 2026 09.35 WITA) menemukan 2 kegagalan (DP-19 HSTS, DP-20 batas login).
@@ -510,6 +514,8 @@ Bagian 6 (uji nyata di server online, browser, dan layanan luar):
 - **Uji manual 1 Des 2026:** Chrome & Edge memasang ZIP 1.2.1 yang sama (ID `lmiclm…hme`) dan fungsi utama jalan;
   Snap Midtrans Sandbox terbuka setelah server key Production diganti kunci Sandbox (TB-03); jenis suara baru dipakai
   setelah klik Simpan (TB-04, rekomendasi simpan otomatis). Simulasi bayar → Premium belum dilaporkan.
+- **3 Des 2026:** `npm run db:penguji` menolak email penguji yang benar (BB-PEN-01, temuan TB-05: regex tanpa backslash
+  melarang huruf "s"). Diperbaiki, tes BB-PKT-04 ditambahkan, uji ulang dengan `.env` asli **lulus** (BB-PEN-02).
 - **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
   kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
   29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 274/274, ai-service 170/170 + 22 subtes,

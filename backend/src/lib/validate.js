@@ -5,7 +5,7 @@
 
 import { Errors } from './errors.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function str(body, field, { label, min = 1, max = 255, optional = false } = {}) {
   const raw = body?.[field];

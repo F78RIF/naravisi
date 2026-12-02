@@ -1,7 +1,7 @@
 // Akun penguji untuk reviewer Microsoft Edge Add-ons: dibuat dari env, sandi tidak dicetak, idempoten, bisa login.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +50,29 @@ describe('Akun penguji (scripts/seed-penguji.js)', () => {
     const r = jalan({ PENGUJI_EMAIL: 'a@uji.id', PENGUJI_PASSWORD: 'pendek' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /minimal 12 karakter/);
+  });
+
+  it('TB-05: email berhuruf "s" & titik (mis. naravisi.reviewer@gmail.com) diterima; spasi/kutip/CR dibuang', async () => {
+    const r = jalan({ PENGUJI_EMAIL: ' "Naravisi.Reviewer@gmail.com"\r ', PENGUJI_PASSWORD: SANDI });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Akun penguji naravisi\.reviewer@gmail\.com dibuat/);
+    const salah = jalan({ PENGUJI_EMAIL: 'naravisi reviewer@gmail.com', PENGUJI_PASSWORD: SANDI });
+    assert.equal(salah.status, 1);
+    assert.match(salah.stderr, /terbaca: "naravisi reviewer@gmail\.com"/);
+    assert.match(jalan({ PENGUJI_PASSWORD: SANDI }).stderr, /terbaca: kosong/);
+  });
+
+  it('TB-05: nilai dibaca dari backend/.env lewat --env-file (seperti npm run db:penguji), juga bila .env ber-BOM & CRLF', () => {
+    const envFile = path.join(dir, 'penguji.env');
+    writeFileSync(envFile, `${String.fromCharCode(0xfeff)}PENGUJI_EMAIL=sasa.reviewer@gmail.com\r\nPENGUJI_PASSWORD=${SANDI}\r\n`);
+    const r = spawnSync(process.execPath, [`--env-file=${envFile}`, 'scripts/seed-penguji.js'], {
+      cwd: backendDir,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'test', DB_DRIVER: 'sqlite', SQLITE_PATH: path.join(dir, 'uji.sqlite') },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /sasa\.reviewer@gmail\.com dibuat/);
+    assert.doesNotMatch(r.stdout + r.stderr, new RegExp(SANDI));
   });
 
   it('seedTester langsung: idempoten', async () => {

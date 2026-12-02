@@ -171,6 +171,32 @@ $env:PENGUJI_EMAIL='penguji@contoh.id'; $env:PENGUJI_PASSWORD='<sandi kuat minim
 npm run db:penguji
 ```
 
+Cara lain: isi di `backend/.env` (file ini tidak masuk git), lalu jalankan dari folder `backend`:
+
+```dotenv
+PENGUJI_EMAIL=naravisi.reviewer@gmail.com
+PENGUJI_PASSWORD=<sandi kuat minimal 12 karakter>
+# PENGUJI_NAMA=Penguji NaraVisi   (opsional)
+```
+
+```powershell
+cd backend
+npm run db:penguji
+```
+
+Catatan pemakaian:
+
+- Perintah harus dijalankan dari folder `backend`, karena `npm run db:penguji` membaca `backend/.env` (`--env-file-if-exists=.env`).
+- Variabel `$env:` di PowerShell **menimpa** nilai di `.env`. Bila hasilnya aneh, hapus dulu dengan
+  `Remove-Item Env:PENGUJI_EMAIL, Env:PENGUJI_PASSWORD`.
+- Spasi di ujung, tanda kutip pembungkus, akhir baris CRLF, dan BOM (dari Notepad/`Set-Content`) dibersihkan otomatis
+  untuk email. Sandi hanya dibersihkan dari BOM/CR; spasi di dalam sandi dianggap bagian sandi.
+- Pesan "GAGAL: isi PENGUJI_EMAIL dengan email yang valid (terbaca: …)" menampilkan email yang benar-benar terbaca,
+  sehingga salah ketik atau salah file `.env` langsung terlihat. Sandi tidak pernah dicetak.
+- Akun yang sudah ada **tidak diubah** (termasuk sandinya). Untuk mengganti sandi, pakai fitur ubah sandi di extension.
+- Sebelum 3 Desember 2026 skrip ini menolak setiap email berhuruf "s" (temuan TB-05 di
+  `docs/testing/BLACKBOX_NaraVisi.md`); sudah diperbaiki.
+
 Atau tanpa terminal: daftar biasa lewat popup extension dengan email penguji.
 
 ## 8. Gambar yang harus Anda siapkan
