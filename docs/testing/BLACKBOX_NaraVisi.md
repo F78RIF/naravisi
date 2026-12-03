@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2` |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7–5.8: tahan kuota habis, uji asap, proxy; bagian 6: hasil uji online Back4app & ngrok serta uji manual Chrome/Edge/Midtrans Sandbox/GitHub Pages) |
+| Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2`; **1.2.2** (3 Des 2026: simpan otomatis jenis suara, commit `17dead4`; peringatan kunci ganda `.env`, commit `189c6a4`; `db:penguji --reset-sandi`, commit `b6a54cb`) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7–5.8: tahan kuota habis, uji asap, proxy; bagian 6: hasil uji online Back4app & ngrok serta uji manual Chrome/Edge/Midtrans Sandbox/GitHub Pages) dan **3 Desember 2026** (bagian 6.1: pembayaran Sandbox end-to-end, riwayat, Chrome Web Store, akun penguji; temuan TB-05..TB-07) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -17,8 +17,8 @@
 |---|---|
 | Sistem operasi | Windows 11 Home Single Language 10.0.26200, Intel i5-11400H, RAM 8 GB |
 | Peramban (uji otomatis) | Chromium 156.0.8078.4 lewat Playwright 1.64.1 (extension asli dimuat, `e2e/run.mjs`) |
-| Peramban (uji manual) | Google Chrome & Microsoft Edge versi stabil di laptop pemilik proyek (1 Des 2026; nomor versi belum dicatat) |
-| Server uji online | (a) Back4app Containers Free, alamat sementara ±60 menit (1 Des 2026 09.35 WITA); (b) laptop pemilik proyek + tunnel ngrok `https://lapped-observant-quirk.ngrok-free.dev`, MySQL lokal (1 Des 2026 mulai 10.33 WITA) |
+| Peramban (uji manual) | Google Chrome & Microsoft Edge versi stabil di laptop pemilik proyek (1 & 3 Des 2026; nomor versi belum dicatat) |
+| Server uji online | (a) Back4app Containers Free, alamat sementara ±60 menit (1 Des 2026 09.35 WITA); (b) laptop pemilik proyek + tunnel ngrok `https://lapped-observant-quirk.ngrok-free.dev`, MySQL lokal (1 Des 2026 mulai 10.33 WITA; 3 Des 2026 dinyalakan dengan `scripts\start-online-ngrok.ps1`: MySQL Laragon, ai-service, backend `APP_ENV=production` + `TRUST_PROXY=1`, ngrok) |
 | Node.js | v26.13.0 (backend mensyaratkan ≥ 22.9) |
 | Python | 3.12.10 (venv `ai-service/.venv`, pytest 9.1.1) |
 | Basis data | Uji otomatis: SQLite di memori dengan skema yang sama seperti MySQL. Uji manual: MySQL 8.x (Laragon) |
@@ -187,7 +187,7 @@ model AI asli) ditandai **[UJI MANUAL]**; kolom Hasil Aktual-nya **sengaja dikos
 | BB-25-08 | RF-25 | Notifikasi expire | `transaction_status: expire` | POST notifikasi | transaksi `kedaluwarsa`, tetap Gratis | Sesuai. B:premiumAdmin "notifikasi expire → kedaluwarsa" | Lulus |
 | BB-25-09 | RF-25 | Webhook saat mode simulasi | tanpa server key | POST notifikasi | ditolak (403) | Sesuai. B:premiumAdmin "webhook Midtrans ditolak saat mode simulasi" | Lulus |
 | BB-25-10 | RF-25 | Server key tidak bocor | semua respons API | periksa body | server key tidak pernah muncul | Sesuai. B:premiumAdmin "server key Midtrans tidak pernah ikut dalam respons API" | Lulus |
-| BB-25-11 | RF-25 | Pembayaran nyata di Midtrans **Sandbox** (QRIS simulator) | akun Sandbox, Rp15.000 | M-04 langkah 1–4 | Snap Sandbox terbuka dengan Rp15.000; setelah bayar di simulator QRIS → Premium; `order_id` & nominal sama di dashboard Sandbox | 1 Des 2026 (ngrok + laptop, Chrome): langkah 1 Snap Sandbox terbuka Rp15.000 — LULUS setelah server key diganti ke kunci Sandbox (percobaan pertama GAGAL karena server key Production; BB-MID-01/02, temuan TB-03). Langkah bayar di simulator → Premium **[BELUM DIUJI]** (BB-MID-03) | [UJI MANUAL] (sebagian) |
+| BB-25-11 | RF-25 | Pembayaran nyata di Midtrans **Sandbox** (QRIS simulator) | akun Sandbox, Rp15.000 | M-04 langkah 1–4 | Snap Sandbox terbuka dengan Rp15.000; setelah bayar di simulator QRIS → Premium; `order_id` & nominal sama di dashboard Sandbox | Ngrok + laptop, Chrome. Snap Sandbox terbuka Rp15.000 setelah server key diganti kunci Sandbox (percobaan pertama GAGAL karena server key Production; BB-MID-01/02, TB-03). Simulasi bayar berhasil → status "Premium, berlaku hingga 2026-12-30" (dilaporkan pemilik proyek 3 Des 2026). Basis data: transaksi `berhasil` pada 1 Des 2026 10.56 & 11.09 WITA (dua akun), langganan 2026-12-01 s.d. 2026-12-30 = 30 hari (`LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt`). Jenis simulator & pencocokan `order_id` di dashboard Sandbox tidak dilaporkan. BB-MID-03/04 | Lulus |
 | BB-25-12 | RF-25 | Transaksi Sandbox kedaluwarsa / dibatalkan | transaksi dibiarkan expire | M-04 langkah 5 | tetap Gratis / masa aktif tidak bertambah | | [UJI MANUAL] |
 | BB-25-13 | RF-25 | Server key Midtrans salah lingkungan (Production dipakai ke Sandbox) | Snap menjawab 401 "Access denied…" | POST `/payments` | 502 `PAYMENT_GATEWAY_ERROR` "Gagal menghubungi layanan pembayaran…"; transaksi `gagal`; tetap Gratis; server key tidak bocor | Sesuai. B:whitebox-midtrans "M4: Sandbox, Snap 401 (server key Production di Sandbox)…" (tes ditambahkan 1 Des 2026 dari temuan TB-03) | Lulus |
 | BB-26-01 | RF-26 / UC-PRM-04 | Status & masa aktif | Premium aktif | halaman Premium | status Premium + "Berlaku hingga" | Sesuai. E "UC-PRM-04: status & masa aktif langganan tampil" | Lulus |
@@ -313,6 +313,9 @@ di laptop (bukan tes otomatis; dicatat apa adanya).
 | BB-PKT-02 | Rilis | Masukan paket tidak sah | `--api http://…`; `--toko --key` | `paket_extension.py` | keduanya ditolak dengan pesan jelas | Sesuai. U:paket "alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak" | Lulus |
 | BB-PKT-03 | Rilis | Akun penguji reviewer | email huruf besar, sandi 25 karakter; ulang; sandi 6 karakter | `npm run db:penguji` | dibuat sebagai pengguna biasa, sandi tidak tercetak, idempoten; sandi < 12 ditolak | Sesuai. B:penguji "membuat pengguna biasa…", "email tidak valid / sandi < 12 karakter…", "seedTester langsung: idempoten" | Lulus |
 | BB-PKT-04 | Rilis | Email penguji berhuruf "s" & titik dari `backend/.env` (temuan TB-05) | `naravisi.reviewer@gmail.com` (bentuk sama), nilai berkutip/CR; `.env` ber-BOM & CRLF; email berspasi; email kosong | `npm run db:penguji` / `node --env-file=… scripts/seed-penguji.js` | email sah diterima dan dinormalkan; `.env` ber-BOM/CRLF terbaca; email tidak sah ditolak dengan menampilkan nilai yang terbaca (sandi tidak pernah) | Sesuai. B:penguji "TB-05: email berhuruf "s" & titik…", "TB-05: nilai dibaca dari backend/.env lewat --env-file…" (3 Des 2026) | Lulus |
+| BB-PKT-05 | Rilis | Mengganti sandi akun penguji yang sudah ada (temuan TB-06) | akun ada + sandi baru; tanpa opsi; `--reset-sandi`; opsi asing `--hapus`; email Admin + `--reset-sandi` | `npm run db:penguji [-- --reset-sandi]` | tanpa opsi: tidak diubah + petunjuk opsi; dengan opsi: hanya sandi diganti (nama/peran/status tetap), sandi tidak tercetak; opsi asing ditolak; Admin ditolak (kode 1) | Sesuai. B:penguji "--reset-sandi: tanpa opsi akun lama tidak diubah…", "resetTesterPassword: akun tidak ada…Admin tidak bisa ditimpa…" (3 Des 2026) | Lulus |
+| BB-SUA-01 | RF-19 | Jenis suara tersimpan otomatis saat dipilih (temuan TB-04) | akun Premium; pilih "Suara Uji", lalu "Suara default perangkat"; tanpa klik Simpan | Pengaturan → Jenis suara | PUT `/settings` hanya `{jenis_suara}` → 200; pesan "Pengaturan disimpan. Jenis suara: …"; dibacakan "Pengaturan disimpan."; suara baru langsung dipakai (`nvTts`), nada tidak berubah; tombol Simpan tetap ada | Sesuai. E "TB-04: jenis suara tersimpan otomatis saat dipilih…" (3 Des 2026, e2e 139/139) | Lulus |
+| BB-ENV-01 | RNF-07 | Kunci ganda di `backend/.env` (temuan TB-07) | dua baris `ALLOWED_ORIGINS` (CRLF, BOM, `export`, komentar) | start server / `peringatanKunciGanda` | kunci ganda dilaporkan dengan nomor baris; baris terakhir yang dipakai (sama dengan `node --env-file`); nilai tidak dicetak; origin CORS yang dipakai tampil saat start | Sesuai. B:envFile "dua baris ALLOWED_ORIGINS → dilaporkan…", "cocok dengan perilaku node --env-file…" (3 Des 2026) | Lulus |
 
 ### 5.5 Render sebagai jalur utama: server yang sedang bangun
 
@@ -427,6 +430,11 @@ Screenshot disimpan di `docs/testing/LAMPIRAN/manual/deploy/` (daftar: `docs/tes
 4. Uji manual pemilik proyek di Chrome & Edge, Midtrans Sandbox, dan GitHub Pages: bagian 6.1. Jam uji manual tidak
    dicatat.
 
+**Status 3 Desember 2026:** server ngrok dinyalakan dengan `scripts\start-online-ngrok.ps1` (semua komponen siap).
+Pemilik proyek melaporkan pembayaran Sandbox → Premium, riwayat dengan URL halaman, pengaturan suara, Chrome & Edge,
+akun penguji di DB asli, dan pengiriman ke Chrome Web Store (bagian 6.1). Jam uji tidak dicatat, kecuali yang terbaca
+dari basis data/log. Pemeriksaan CORS oleh agen ±08.26 WITA menemukan TB-07 (`LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt`).
+
 Status "(sebagian)" = sebagian langkah sudah terbukti, sisanya belum; dihitung sebagai [BELUM DIUJI] di ringkasan.
 
 | ID Uji | Skenario | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
@@ -437,12 +445,12 @@ Status "(sebagian)" = sebagian langkah sudah terbukti, sisanya belum; dihitung s
 | DP-04 | Daftar & login | pasang dari Edge Add-ons/ZIP, daftar akun baru, keluar, masuk | berhasil; baris baru di tabel `users` TiDB | 1 Des 2026, ngrok + laptop, Chrome (ZIP 1.2.1): daftar & login LULUS (BB-KOM-02); skrip uji asap: register 201, login 200. Basis data kini MySQL lokal (bukan TiDB); baris tabel `users` tidak diperiksa terpisah | Lulus |
 | DP-05 | Deskripsi dengan AI asli | 3 gambar dari situs berita | deskripsi Gemini dibacakan; waktu dicatat | 1 Des 2026, ngrok: 1 gambar di Wikipedia dibacakan (BB-KOM-03, waktu tidak dicatat) + 1 deskripsi Gemini lewat skrip (gambar uji infografis, 201 dalam 5.739 ms). 3 gambar situs berita **[BELUM DIUJI]** | [BELUM DIUJI] (sebagian) |
 | DP-06 | Data tetap setelah server dinyalakan ulang | Back4app → aplikasi `naravisi` → **Redeploy** | akun & riwayat masih ada (data di MySQL online, bukan disk server) | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | 1 Des 2026, ngrok: Snap Sandbox terbuka Rp15.000 setelah server key diganti ke Sandbox (BB-MID-01 Gagal → BB-MID-02 Lulus). Bayar di simulator → Premium dan webhook **[BELUM DIUJI]** (BB-MID-03) | [BELUM DIUJI] (sebagian) |
+| DP-07 | Pembayaran Midtrans Sandbox + webhook | Premium → Beli → simulator QRIS → Cek status; dashboard Sandbox → Notification URL `https://<server>/api/v1/payments/notification` | status Premium; notifikasi diterima (HTTP 200) | Ngrok: Snap Sandbox Rp15.000 (BB-MID-02), simulasi bayar → **Premium, berlaku hingga 2026-12-30** (BB-MID-03/04; transaksi berhasil 1 Des 2026 10.56 & 11.09 WITA menurut DB, `LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt`). Notifikasi webhook (HTTP 200 di dashboard Sandbox) **[BELUM DIUJI]** — tidak diketahui apakah status berubah lewat webhook atau tombol Cek status | [BELUM DIUJI] (sebagian) |
 | DP-08 | Dashboard Admin & ringkasan | `https://<server>/admin/` → masuk Admin | kartu Ringkasan pemakaian sesuai jumlah pengguna/deskripsi uji | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | 1 Des 2026 10.33 WITA, ngrok: origin asing ditolak (GET & preflight tanpa ACAO) lewat skrip. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt`. Header ACAO untuk origin extension di DevTools **[BELUM DIUJI]** | [BELUM DIUJI] (sebagian) |
+| DP-09 | CORS | DevTools → Network pada panggilan extension; dari situs lain jalankan `fetch('https://<server>/api/v1/plans')` di Console | extension: `Access-Control-Allow-Origin` = origin extension; situs lain: diblokir CORS | 1 Des 2026 10.33 WITA, ngrok: origin asing ditolak (GET & preflight tanpa ACAO) lewat skrip. 3 Des 2026 ±08.26 WITA (agen, `curl` dengan header `Origin`, bukan DevTools): origin ZIP `chrome-extension://lmiclm…hme` → `Access-Control-Allow-Origin` sama; origin asing → tanpa ACAO. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt`, `LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt`. Origin Chrome Web Store: BB-CWS-03 | Lulus |
 | DP-10 | ID Edge ditambahkan | setelah listing disetujui, tambah ID Edge ke `ALLOWED_ORIGINS`, ulangi DP-09 dengan versi toko | header ACAO muncul untuk ID Edge | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-11 | Dari HP dengan data seluler | matikan Wi-Fi HP, buka DP-01 | `"status":"ok"` | [BELUM DIUJI] | [BELUM DIUJI] |
-| DP-12 | Server ngrok end-to-end | server di laptop + ngrok (`scripts\start-online-ngrok.ps1`), extension memakai alamat ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | 1 Des 2026, Chrome: Alt+Shift+K di Wikipedia → deskripsi dibacakan lewat server ngrok (BB-KOM-03); tidak ada halaman peringatan yang menghalangi. Cara server dinyalakan (skrip/manual) tidak dicatat | Lulus |
+| DP-12 | Server ngrok end-to-end | server di laptop + ngrok (`scripts\start-online-ngrok.ps1`), extension memakai alamat ngrok, Enter pada gambar | deskripsi berhasil, tanpa halaman peringatan ngrok | 1 Des 2026, Chrome: Alt+Shift+K di Wikipedia → deskripsi dibacakan lewat server ngrok (BB-KOM-03); tidak ada halaman peringatan yang menghalangi. 3 Des 2026: server dinyalakan dengan `start-online-ngrok.ps1` (BB-SRV-01), deskripsi & riwayat berhasil (BB-RWY-01) | Lulus |
 | DP-13 | Uji pengguna | jalankan `docs/testing/UJI_PENGGUNA.md` dengan ≥ 5 penguji | tabel rekap terisi | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-14 | RAM di Back4app (256 MB) | dasbor Back4app → **Metrics** (memori) saat idle dan setelah 3 deskripsi | keduanya < 230 MB; kontainer tidak restart karena kehabisan memori | [BELUM DIUJI] | [BELUM DIUJI] |
 | DP-15 | Ping menjaga server bangun (opsional, masa uji) | pasang ping `https://<server>/api/v1/health` tiap 10 menit; setelah ≥ 1 jam, Alt+Shift+K → Enter; lihat pemakaian di dasbor Back4app | deskripsi tanpa "Server sedang dinyalakan"; kontainer tidak diblokir karena jatah | [BELUM DIUJI] | [BELUM DIUJI] |
@@ -455,25 +463,33 @@ Status "(sebagian)" = sebagian langkah sudah terbukti, sisanya belum; dihitung s
 | DP-23 | Uji asap lengkap server tetap ngrok | `node scripts/uji-asap-server.mjs --url https://lapped-observant-quirk.ngrok-free.dev --out …` (1 kuota Gemini) | semua LULUS (sama dengan DP-17) | 1 Des 2026 10.33 WITA: **semua lulus** (14 baris LULUS, 0 GAGAL): health 200 (pertama 372 ms, median 115 ms), HTTPS valid, HSTS, nosniff, `no-referrer`, tanpa `X-Powered-By`, CORS GET & preflight menolak origin asing, register 201 (234 ms), login 200 (192 ms), deskripsi Gemini 201 (5.739 ms, 1.822 karakter, bukan cadangan, bukan cache), 429 ke-11, hapus akun 200. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
 | DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
 
-### 6.1 Kompatibilitas browser & uji manual (1 Desember 2026, dilaporkan pemilik proyek)
+### 6.1 Kompatibilitas browser & uji manual (1 & 3 Desember 2026, dilaporkan pemilik proyek)
 
 Lingkungan: laptop pemilik proyek (Windows 11), server ngrok + laptop (`lapped-observant-quirk.ngrok-free.dev`),
-MySQL lokal, Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam tidak dicatat. Screenshot belum ada
-(`BUKTI_DEPLOY.md`).
+MySQL lokal (Laragon), Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam tidak dicatat kecuali yang
+terbaca dari basis data/log agen. Screenshot belum ada (`BUKTI_DEPLOY.md`).
 
 | ID Uji | Kebutuhan | Skenario | Lingkungan | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
 |---|---|---|---|---|---|---|---|
-| BB-KOM-01 | Kompatibilitas (Chrome) | Pasang ZIP rilis 1.2.1 | Google Chrome | `chrome://extensions` → Developer mode → Load unpacked (isi ZIP) | terpasang tanpa galat; ID `lmiclmfijkhmammedbldehbpbbfmhhme` (sama dengan kunci rilis) | 1 Des 2026: terpasang, ID `lmiclmfijkhmammedbldehbpbbfmhhme` | Lulus |
+| BB-KOM-01 | Kompatibilitas (Chrome) | Pasang ZIP rilis 1.2.1 | Google Chrome | `chrome://extensions` → Developer mode → Load unpacked (isi ZIP) | terpasang tanpa galat; ID `lmiclmfijkhmammedbldehbpbbfmhhme` (sama dengan kunci rilis) | 1 Des 2026: terpasang, ID `lmiclmfijkhmammedbldehbpbbfmhhme`. 3 Des 2026: diuji ulang, LULUS | Lulus |
 | BB-KOM-02 | RF-01, RF-02 (Chrome) | Daftar & login lewat server ngrok | Chrome + ngrok | Daftar akun baru → Masuk | akun dibuat, masuk berhasil, tanpa halaman peringatan ngrok | 1 Des 2026: daftar & login berhasil | Lulus |
 | BB-KOM-03 | RF-08..RF-12 (Chrome) | Alt+Shift+K di Wikipedia → deskripsi dibacakan | Chrome + ngrok + Gemini | buka artikel Wikipedia → Alt+Shift+K → pilih gambar → Enter | deskripsi AI tampil & dibacakan suara | 1 Des 2026: deskripsi dibacakan suara | Lulus |
-| BB-KOM-04 | RF-19 (Chrome) | Jenis suara "Google Bahasa Indonesia" dipakai saat membacakan | Chrome, akun dengan jenis suara terbuka | Pengaturan → Jenis suara → "Google Bahasa Indonesia" → **Simpan** → Alt+Shift+K → Enter | deskripsi dibacakan dengan suara yang dipilih | 1 Des 2026: suara pilihan dipakai. **Catatan:** tanpa klik Simpan, suara tetap default (temuan TB-04, kegunaan) | Lulus |
-| BB-KOM-05 | Kompatibilitas (Edge) | Pasang ZIP yang sama di Microsoft Edge | Microsoft Edge + ngrok | `edge://extensions` → Developer mode → Load unpacked → fungsi utama | terpasang; fungsi utama berjalan seperti di Chrome | 1 Des 2026: terpasang, fungsi utama jalan (rincian langkah tidak dicatat) | Lulus |
+| BB-KOM-04 | RF-19 (Chrome) | Jenis suara "Google Bahasa Indonesia" dipakai saat membacakan | Chrome, akun dengan jenis suara terbuka | Pengaturan → Jenis suara → "Google Bahasa Indonesia" → **Simpan** → Alt+Shift+K → Enter | deskripsi dibacakan dengan suara yang dipilih | 1 Des 2026: suara pilihan dipakai. **Catatan:** tanpa klik Simpan, suara tetap default (temuan TB-04, kegunaan). 3 Des 2026 (1.2.1): pilih + Simpan → dipakai saat Alt+Shift+K, LULUS. Simpan otomatis 1.2.2: BB-SUA-01 (otomatis); uji manual 1.2.2 **[BELUM DIUJI]** | Lulus |
+| BB-KOM-05 | Kompatibilitas (Edge) | Pasang ZIP yang sama di Microsoft Edge | Microsoft Edge + ngrok | `edge://extensions` → Developer mode → Load unpacked → fungsi utama | terpasang; fungsi utama berjalan seperti di Chrome | 1 Des 2026: terpasang, fungsi utama jalan (rincian langkah tidak dicatat). 3 Des 2026: ZIP 1.2.1 (ID `lmiclmfijkhmammedbldehbpbbfmhhme`) diuji ulang di Chrome & Edge, LULUS | Lulus |
+| BB-SRV-01 | Deploy | Menyalakan server tetap dengan skrip | laptop, `scripts\start-online-ngrok.ps1` | jalankan skrip | MySQL Laragon, ai-service, backend (`APP_ENV=production`, `TRUST_PROXY=1`), ngrok siap; alamat `https://lapped-observant-quirk.ngrok-free.dev` | 3 Des 2026: semua komponen siap (dilaporkan pemilik proyek; jam tidak dicatat) | Lulus |
+| BB-RWY-01 | RF-13, RF-14 | Riwayat menyimpan deskripsi + URL halaman di server online | Chrome + ngrok | Alt+Shift+K di `id.wikipedia.org/wiki/Kucing` → Enter → popup → Riwayat | deskripsi tersimpan beserta alamat halaman | 3 Des 2026: riwayat berisi deskripsi + URL halaman (mis. `id.wikipedia.org/wiki/Kucing`) | Lulus |
 | BB-MID-01 | RF-24 | Snap Midtrans Sandbox terbuka — percobaan pertama | Chrome + ngrok; `MIDTRANS_IS_PRODUCTION=false`, server key **Production** | Premium → Beli Premium Bulanan | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: **tidak terbuka** karena server key Production dipakai terhadap Sandbox (temuan TB-03). Perilaku server yang diharapkan pada kondisi ini (502, transaksi `gagal`, tetap Gratis) kini diuji otomatis BB-25-13 | **Gagal** |
 | BB-MID-02 | RF-24 | Snap Midtrans Sandbox terbuka — uji ulang | idem, server key diganti **Sandbox** | idem | Snap Sandbox terbuka Rp15.000 | 1 Des 2026: Snap Sandbox terbuka, Rp15.000 | Lulus |
-| BB-MID-03 | RF-25, RF-26 | Simulasi bayar → status Premium | Snap Sandbox, simulator VA BCA | bayar di simulator Sandbox → Cek status | status Premium, "Berlaku hingga" +30 hari | [BELUM DIUJI] (hasil belum dilaporkan) | [BELUM DIUJI] |
+| BB-MID-03 | RF-25, RF-26 | Simulasi bayar → status Premium | Snap Sandbox, simulator Sandbox (jenis tidak dicatat) | bayar di simulator Sandbox → Cek status | status Premium, "Berlaku hingga" +30 hari | Dilaporkan 3 Des 2026: simulasi bayar berhasil, status akun "Premium, berlaku hingga 2026-12-30". DB: transaksi berhasil 1 Des 2026 10.56 WITA & 11.09 WITA (dua akun berbeda), langganan 2026-12-01 s.d. 2026-12-30 (30 hari, inklusif). Bukti: `LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt` | Lulus |
+| BB-MID-04 | RF-24, RF-25, RF-26 | **Pembayaran Sandbox end-to-end** | Chrome + ZIP 1.2.1 + server ngrok production; server key **Sandbox** | masuk → Premium → Beli Premium Bulanan → Snap (Rp15.000) → simulator Sandbox → kembali → Cek status → Profil/Premium | Snap Sandbox Rp15.000; transaksi `berhasil`; Premium aktif 30 hari | Dilaporkan 3 Des 2026: Snap terbuka Rp15.000, simulasi bayar berhasil, "Premium, berlaku hingga 2026-12-30". Sebelumnya GAGAL (BB-MID-01, server key Production → TB-03). Transaksi & langganan di DB sesuai (`LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt`). Kuota tanpa batas sesudah Premium tidak dilaporkan terpisah | Lulus |
 | BB-PEN-01 | Rilis (Edge Add-ons) | Buat akun penguji reviewer — percobaan pertama | laptop, PowerShell; `PENGUJI_EMAIL`/`PENGUJI_PASSWORD` di `backend/.env` dan lewat `$env:` | `cd backend; npm run db:penguji` | akun penguji dibuat | 3 Des 2026: selalu "GAGAL: isi PENGUJI_EMAIL dengan email yang valid" walau email benar (temuan TB-05) | **Gagal** |
 | BB-PEN-02 | Rilis (Edge Add-ons) | Buat akun penguji reviewer — uji ulang setelah perbaikan TB-05 | `backend/.env` asli pemilik proyek; DB dialihkan ke SQLite sementara (`DB_DRIVER=sqlite`) agar DB nyata tidak tersentuh | `npm run db:penguji` | "✔ Akun penguji … dibuat" | 3 Des 2026 (agen): akun dibuat dari nilai `.env` asli. Pembuatan di DB nyata tetap dijalankan pemilik proyek | Lulus |
-| BB-WEB-01 | Situs informasi | GitHub Pages online | browser | buka situs GitHub Pages + `privasi.html` | kedua halaman tampil | 1 Des 2026: online | Lulus |
+| BB-PEN-03 | Rilis (Chrome Web Store / Edge Add-ons) | Buat akun penguji reviewer di **DB asli** | laptop, MySQL Laragon, setelah perbaikan `a24c558` | `cd backend; npm run db:penguji` | "✔ Akun penguji … dibuat" | 3 Des 2026: akun penguji `naravisi.reviewer@gmail.com` berhasil dibuat di DB asli (dilaporkan pemilik proyek) | Lulus |
+| BB-PEN-04 | Rilis | `db:penguji` saat akun penguji **sudah ada** & `PENGUJI_PASSWORD` diganti | akun ada; sandi baru di `.env` | `npm run db:penguji` | sesuai rancangan: "sudah ada — tidak diubah"; sandi lama tetap | 3 Des 2026: akun tidak diubah, sandi baru di `.env` tidak berlaku (sesuai rancangan, tetapi membingungkan → temuan TB-06). Jalan keluar saat itu: akun dihapus lalu dibuat ulang. Sejak `b6a54cb`: `npm run db:penguji -- --reset-sandi` (BB-PKT-05) | Lulus |
+| BB-WEB-01 | Situs informasi | GitHub Pages online | browser | buka <https://f78rif.github.io/naravisi/> + `privasi.html` | kedua halaman tampil | 1 Des 2026: online. 3 Des 2026: <https://f78rif.github.io/naravisi/> & <https://f78rif.github.io/naravisi/privasi.html> online | Lulus |
+| BB-CWS-01 | Distribusi (Chrome Web Store) | Mengirim NaraVisi 1.2.1 ke Chrome Web Store | Chrome Web Store Developer Dashboard; ZIP `--toko` (tanpa `key`) | unggah paket → isi listing, privasi, distribusi, petunjuk pengujian (akun penguji) → kirim untuk ditinjau | item dibuat & berstatus menunggu peninjauan | 3 Des 2026: item ID `hnkmbjadckjfebebneacogbgeldiffkn` berstatus **"Menunggu peninjauan"**. Syarat yang ditemui: Verifikasi 2 Langkah akun Google, screenshot tepat 1280×800, gambar promo 440×280, "URL Resmi" butuh verifikasi Search Console (dikosongkan) | Lulus |
+| BB-CWS-02 | Distribusi (Chrome Web Store) | Item terbit & dipasang dari toko | Chrome, tautan toko | Tambahkan ke Chrome → daftar/masuk → Alt+Shift+K → Enter | terpasang dengan ID `hnkm…ffkn`; fungsi utama jalan | [BELUM DIUJI] (menunggu hasil peninjauan) | [BELUM DIUJI] |
+| BB-CWS-03 | RNF-07 (CORS) | Server online mengizinkan origin Chrome Web Store | server ngrok yang sedang berjalan | `curl` GET `/api/v1/plans` dengan `Origin: chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn` | `Access-Control-Allow-Origin` = origin itu | 3 Des 2026 ±08.26 WITA (agen): **tidak ada** `Access-Control-Allow-Origin` (origin ZIP mendapatkannya). Penyebab: `ALLOWED_ORIGINS` ditulis dua kali di `backend/.env`, baris terakhir hanya berisi ID ZIP (temuan TB-07). Bukti: `LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt` | **Gagal** |
 
 ### 6.2 Temuan uji nyata & status perbaikan
 
@@ -482,8 +498,10 @@ MySQL lokal, Midtrans **SANDBOX**. Hasil diisi dari laporan pemilik proyek; jam 
 | TB-01 | HSTS tidak dikirim di Back4app | DP-19 | proxy dalam Back4app meneruskan `X-Forwarded-Proto: http` | production + `PUBLIC_URL` https selalu mengirim HSTS (commit `8a121ce`, WHITEBOX F13) | Diperbaiki; uji ulang online **Lulus** (DP-21) |
 | TB-02 | Login salah tidak pernah 429 di Back4app | DP-20 | di balik proxy berlapis, IP klien berganti tiap permintaan sehingga kunci pembatas tidak pernah sama | `TRUST_PROXY` (bawaan production 1 hop) + batas kedua per akun dengan kunci hash (commit `8a121ce`, WHITEBOX F1 revisi) | Diperbaiki; uji ulang online **Lulus** (DP-22, 429 ke-11) |
 | TB-03 | Snap Midtrans tidak terbuka | BB-MID-01 | server key **Production** dipakai, padahal server memakai endpoint Sandbox (`MIDTRANS_IS_PRODUCTION=false`); Midtrans menolak kunci | konfigurasi: server key diganti kunci **Sandbox** (`SB-Mid-server-…`). Tes otomatis jalur kegagalan Snap ditambahkan (BB-25-13, WHITEBOX F14). Kode tidak diubah | Diperbaiki (konfigurasi); uji ulang **Lulus** (BB-MID-02) |
-| TB-04 | Pilihan jenis suara tidak berlaku bila tidak klik **Simpan** | BB-KOM-04 | sesuai rancangan: pengaturan akun baru dikirim ke server saat Simpan | belum diubah. **Rekomendasi:** simpan otomatis saat jenis suara dipilih, lalu bacakan "Pengaturan disimpan" | Rekomendasi (tidak dikerjakan) |
+| TB-04 | Pilihan jenis suara tidak berlaku bila tidak klik **Simpan** | BB-KOM-04 | sesuai rancangan: pengaturan akun baru dikirim ke server saat Simpan | 1.2.2 (commit `17dead4`): jenis suara tersimpan otomatis saat dipilih (PUT sebagian, jeda 300 ms) dan dibacakan "Pengaturan disimpan."; tombol Simpan tetap ada. Tes e2e BB-SUA-01 | Diperbaiki (otomatis **Lulus**); uji manual 1.2.2 [BELUM DIUJI] |
 | TB-05 | `npm run db:penguji` selalu menolak email penguji yang benar | BB-PEN-01 | regex validasi di `scripts/seed-penguji.js` tertulis `/^[^s@]+@[^s@]+.[^s@]+$/`: backslash hilang sehingga `[^s@]` melarang **huruf s** (bukan spasi). Setiap email berhuruf "s" (mis. `naravisi.reviewer@…`) ditolak. Tes lama memakai `penguji@uji.id` (tanpa "s") sehingga lolos. Nama variabel, `--env-file`, CRLF dan BOM `backend/.env` sudah diperiksa: bukan penyebab | skrip memakai `EMAIL_RE` dari `src/lib/validate.js` (sama dengan registrasi); nilai dibersihkan dari BOM/CR/spasi/kutip; kunci baris pertama `.env` ber-BOM tetap terbaca; pesan galat menampilkan email yang terbaca. Tes BB-PKT-04 | Diperbaiki; uji ulang **Lulus** (BB-PEN-02) |
+| TB-06 | Sandi baru di `.env` tidak berlaku untuk akun penguji yang sudah ada | BB-PEN-04 | `db:penguji` sengaja idempoten: akun yang ada tidak diubah, termasuk sandinya; tidak ada cara resmi mengganti sandi selain menghapus akun | opsi eksplisit `npm run db:penguji -- --reset-sandi` (commit `b6a54cb`): hanya sandi, hanya akun peran pengguna; tanpa opsi tetap tidak mengubah dan pesannya menyebut opsi itu. Tes BB-PKT-05, dokumentasi `docs/EDGE_ADDONS.md` | Diperbaiki (otomatis **Lulus**); pemakaian di DB asli [BELUM DIUJI] |
+| TB-07 | Server menolak CORS untuk ID Chrome Web Store walau ID itu sudah ditulis di `ALLOWED_ORIGINS` | BB-CWS-03 | `backend/.env` menulis `ALLOWED_ORIGINS` **dua kali** (baris 43: ID ZIP + ID toko; baris 47: ID ZIP saja). `node --env-file` memakai baris terakhir tanpa peringatan. `PUBLIC_URL` juga tertulis dua kali (baris 4 & 45) | kode (commit `189c6a4`): saat start server memperingatkan kunci ganda (nama & nomor baris saja) dan menampilkan origin CORS yang dipakai; tes BB-ENV-01. **Konfigurasi (pemilik proyek):** hapus baris `ALLOWED_ORIGINS` & `PUBLIC_URL` yang lama di `backend/.env`, pastikan satu baris memuat kedua ID, lalu nyalakan ulang server. `.env` tidak diubah agen | Kode diperbaiki; konfigurasi & uji ulang CORS **[BELUM DIUJI]** |
 
 ## 7. Ringkasan
 
@@ -491,42 +509,48 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [UJI MANUAL] (belum diuji) | Belum diuji (fitur belum ada) |
 |---|---|---|---|---|---|
-| RF-01..RF-30 | 120 | 115 | 0 | 5 | 0 |
+| RF-01..RF-30 | 120 | 116 | 0 | 4 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 85 | 84 | 1 | 0 | 0 |
-| **Total** | **236** | **225** | **1** | **9** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 88 | 87 | 1 | 0 | 0 |
+| **Total** | **239** | **229** | **1** | **8** | **1** |
 
 Bagian 6 (uji nyata di server online, browser, dan layanan luar):
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [BELUM DIUJI] (termasuk "sebagian") |
 |---|---|---|---|---|
-| DP-01..DP-23 | 23 | 6 (DP-01, DP-04, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 14 (3 di antaranya sebagian: DP-05, DP-07, DP-09) |
-| 6.1 kompatibilitas & uji manual | 11 | 8 | 2 (BB-MID-01, BB-PEN-01, sudah diperbaiki) | 1 (BB-MID-03) |
-| **Total bagian 6** | **34** | **14** | **5** | **15** |
+| DP-01..DP-23 | 23 | 7 (DP-01, DP-04, DP-09, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 13 (2 di antaranya sebagian: DP-05, DP-07) |
+| 6.1 kompatibilitas & uji manual | 19 | 15 | 3 (BB-MID-01, BB-PEN-01 — sudah diperbaiki; BB-CWS-03 — menunggu perbaikan konfigurasi) | 1 (BB-CWS-02) |
+| **Total bagian 6** | **42** | **22** | **6** | **14** |
 
-**Seluruh dokumen (bagian 3–6): 270 kasus — 239 Lulus, 6 Gagal, 25 belum diuji** (9 [UJI MANUAL], 1 fitur belum ada,
-15 di bagian 6). Kelima kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji ulang
-(bagian 6.2); kegagalan BB-KUO-22 adalah batas layanan luar (Gemma).
+**Seluruh dokumen (bagian 3–6): 281 kasus — 251 Lulus, 7 Gagal, 23 belum diuji** (8 [UJI MANUAL], 1 fitur belum ada,
+14 di bagian 6). Lima dari enam kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji
+ulang (bagian 6.2); BB-CWS-03 (TB-07) menunggu perbaikan `backend/.env` oleh pemilik proyek. Kegagalan BB-KUO-22
+adalah batas layanan luar (Gemma).
 
 - **Uji server online nyata:** Back4app (1 Des 2026 09.35 WITA) menemukan 2 kegagalan (DP-19 HSTS, DP-20 batas login).
   Keduanya diperbaiki, diuji lewat proxy tiruan (5.8), lalu **lulus** di server ngrok pukul 10.33 WITA (DP-21, DP-22,
   DP-23 semua lulus).
 - **Uji manual 1 Des 2026:** Chrome & Edge memasang ZIP 1.2.1 yang sama (ID `lmiclm…hme`) dan fungsi utama jalan;
   Snap Midtrans Sandbox terbuka setelah server key Production diganti kunci Sandbox (TB-03); jenis suara baru dipakai
-  setelah klik Simpan (TB-04, rekomendasi simpan otomatis). Simulasi bayar → Premium belum dilaporkan.
+  setelah klik Simpan (TB-04, kini disimpan otomatis di 1.2.2).
 - **3 Des 2026:** `npm run db:penguji` menolak email penguji yang benar (BB-PEN-01, temuan TB-05: regex tanpa backslash
-  melarang huruf "s"). Diperbaiki, tes BB-PKT-04 ditambahkan, uji ulang dengan `.env` asli **lulus** (BB-PEN-02).
+  melarang huruf "s"). Diperbaiki, tes BB-PKT-04 ditambahkan, uji ulang dengan `.env` asli **lulus** (BB-PEN-02), akun
+  penguji dibuat di DB asli (BB-PEN-03).
+- **3 Des 2026, uji manual:** pembayaran Sandbox end-to-end **lulus** (Premium berlaku hingga 2026-12-30; transaksi di DB
+  tercatat 1 Des 2026 10.56 & 11.09 WITA), riwayat dengan URL halaman, pengaturan suara, Chrome & Edge lulus; NaraVisi
+  1.2.1 dikirim ke Chrome Web Store (menunggu peninjauan). Temuan baru: TB-06 (sandi penguji tidak bisa diganti →
+  `--reset-sandi`) dan TB-07 (`ALLOWED_ORIGINS` ganda di `.env` → origin Chrome Web Store ditolak CORS).
 - **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
   kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
-  29 November 2026, 30 November 2026, maupun 1 Desember 2026 (backend 274/274, ai-service 170/170 + 22 subtes,
-  unit extension 100/100, e2e 138/138; angka terbaru di WHITEBOX bagian 5). Saat mengembangkan skenario e2e BB-KUO-12,
+  29 November 2026, 30 November 2026, 1 Desember 2026, maupun 3 Desember 2026 (backend 289/289, ai-service 170/170 +
+  22 subtes, unit extension 107/107, e2e 139/139). Saat mengembangkan skenario e2e BB-KUO-12,
   dua percobaan pertama gagal karena **tes**-nya (teks panel dari skenario sebelumnya membuat penantian langsung
   selesai); skenario dipindah ke setelah "server mati", lalu lulus. Kode aplikasi tidak diubah karena kegagalan itu.
 - 3 bug ditemukan & diperbaiki 30 November 2026 (B-01..B-03, bagian 5.1), masing-masing dengan tes yang mereproduksinya.
 - 5 kasus bagian 5 (BB-DEP-16, BB-NG-03, BB-RND-15, BB-B4A-07, BB-ASAP-02) dibuktikan dengan uji asap/ukur agen di laptop, bukan tes
   otomatis; bagian yang butuh kontainer Linux (`docker build`/`docker stats`) / ngrok sungguhan ditandai [BELUM DIUJI]
   di kolom Hasil Aktual.
-- 9 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, Midtrans Sandbox, model AI asli).
+- 8 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, transaksi Sandbox kedaluwarsa, model AI asli).
   Setelah dijalankan, isi kolom Hasil Aktual dan ubah Status menjadi Lulus/Gagal, lalu perbarui tabel ini.
 - 1 kasus (PF-12 perintah suara) tidak dapat diuji karena fiturnya belum dibuat.
 - Tes nilai batas yang sebelumnya belum ada (BVA-01..BVA-10) ditambahkan di `backend/test/batasNilai.test.js` tanpa

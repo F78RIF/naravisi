@@ -1,0 +1,34 @@
+Pemeriksaan agen, 3 Desember 2026 ±08.26 WITA (00.26 UTC). Keluaran disalin apa adanya; tanpa rahasia/email.
+
+== 1. CORS server ngrok (GET /api/v1/plans, header Origin berbeda) ==
+Perintah: curl -s -o /dev/null -D - -H "Origin: <origin>" -H "ngrok-skip-browser-warning: 1" \
+          https://lapped-observant-quirk.ngrok-free.dev/api/v1/plans
+
+== chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn      (ID Chrome Web Store)
+HTTP/1.1 200 OK
+Date: Thu, 03 Dec 2026 00:26:28 GMT
+   (tidak ada Access-Control-Allow-Origin)
+== chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme      (ID ZIP rilis)
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme
+Date: Thu, 03 Dec 2026 00:26:29 GMT
+== https://contoh-asing.example                              (origin asing)
+HTTP/1.1 200 OK
+Date: Thu, 03 Dec 2026 00:26:29 GMT
+   (tidak ada Access-Control-Allow-Origin — benar)
+
+Penyebab (temuan TB-07): backend/.env menulis ALLOWED_ORIGINS dua kali. Baris pertama berisi ID ZIP + ID toko,
+baris kedua hanya ID ZIP; `node --env-file` memakai baris terakhir. Pemeriksaan kunci ganda (src/lib/envFile.js,
+hanya nama kunci):
+  PERINGATAN: .env menulis PUBLIC_URL 2 kali (baris 4, 45). Yang dipakai hanya baris 45 (terakhir); ...
+  PERINGATAN: .env menulis ALLOWED_ORIGINS 2 kali (baris 43, 47). Yang dipakai hanya baris 47 (terakhir); ...
+Isi .env tidak ditampilkan dan tidak diubah agen.
+
+== 2. Langganan & transaksi di MySQL lokal (SELECT saja; tanpa email) ==
+langganan_id 3: tanggal_mulai 2026-12-01, tanggal_berakhir 2026-12-30, durasi paket 30 hari,
+                transaksi berhasil, waktu_bayar 2026-12-01 03:09:03 UTC (11.09 WITA)
+langganan_id 2: tanggal_mulai 2026-12-01, tanggal_berakhir 2026-12-30, durasi paket 30 hari,
+                transaksi berhasil, waktu_bayar 2026-12-01 02:56:00 UTC (10.56 WITA)
+Kedua langganan milik akun yang BERBEDA (jadi tidak saling menyambung; sesuai aturan W2).
+Paket: Bulanan, durasi_hari 30. "Berlaku hingga 2026-12-30" = 1 Des + 29 hari (30 hari, inklusif) — sesuai.
+Transaksi berhasil seluruhnya: 3 (yang pertama 2026-10-16, uji M-04 lama).
