@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { createSqliteDb } from '../src/db/index.js';
-import { seedTester } from '../src/db/seed.js';
+import { resetTesterPassword, seedAdmin, seedTester } from '../src/db/seed.js';
 import { verifyPassword } from '../src/lib/password.js';
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,8 +20,8 @@ describe('Akun penguji (scripts/seed-penguji.js)', () => {
   });
   after(() => rmSync(dir, { recursive: true, force: true }));
 
-  const jalan = (env) =>
-    spawnSync(process.execPath, ['scripts/seed-penguji.js'], {
+  const jalan = (env, opsi = []) =>
+    spawnSync(process.execPath, ['scripts/seed-penguji.js', ...opsi], {
       cwd: backendDir,
       encoding: 'utf8',
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'test', DB_DRIVER: 'sqlite', SQLITE_PATH: path.join(dir, 'uji.sqlite'), ...env },
@@ -73,6 +73,48 @@ describe('Akun penguji (scripts/seed-penguji.js)', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /sasa\.reviewer@gmail\.com dibuat/);
     assert.doesNotMatch(r.stdout + r.stderr, new RegExp(SANDI));
+  });
+
+  it('--reset-sandi: tanpa opsi akun lama tidak diubah; dengan opsi sandi diganti, data lain tetap; opsi asing ditolak', async () => {
+    const db0 = path.join(dir, 'reset.sqlite');
+    const jalanDb = (env, opsi) => jalan({ SQLITE_PATH: db0, ...env }, opsi);
+    assert.equal(jalanDb({ PENGUJI_EMAIL: 'reviewer@uji.id', PENGUJI_PASSWORD: SANDI }).status, 0);
+    const SANDI2 = 'sandi-baru-penguji-yang-panjang';
+    const tanpa = jalanDb({ PENGUJI_EMAIL: 'reviewer@uji.id', PENGUJI_PASSWORD: SANDI2 });
+    assert.equal(tanpa.status, 0);
+    assert.match(tanpa.stdout, /sudah ada — tidak diubah.*--reset-sandi/);
+    const dengan = jalanDb({ PENGUJI_EMAIL: 'reviewer@uji.id', PENGUJI_PASSWORD: SANDI2 }, ['--reset-sandi']);
+    assert.equal(dengan.status, 0, dengan.stderr);
+    assert.match(dengan.stdout, /Sandi akun penguji reviewer@uji\.id diganti/);
+    assert.doesNotMatch(dengan.stdout + dengan.stderr, new RegExp(SANDI2));
+    const asing = jalanDb({ PENGUJI_EMAIL: 'reviewer@uji.id', PENGUJI_PASSWORD: SANDI2 }, ['--hapus']);
+    assert.equal(asing.status, 1);
+    assert.match(asing.stderr, /opsi tidak dikenal: --hapus/);
+
+    const db = await createSqliteDb(db0);
+    const u = await db.get("SELECT nama, peran, status_akun, kata_sandi FROM users WHERE email = 'reviewer@uji.id'");
+    assert.equal(await verifyPassword(SANDI2, u.kata_sandi), true);
+    assert.equal(await verifyPassword(SANDI, u.kata_sandi), false);
+    assert.deepEqual([u.nama, u.peran, u.status_akun], ['Penguji NaraVisi', 'pengguna', 'aktif']);
+    await db.close();
+  });
+
+  it('resetTesterPassword: akun tidak ada → "tidak-ada"; Admin tidak bisa ditimpa ("bukan-pengguna"); skrip keluar 1', async () => {
+    const db = await createSqliteDb(':memory:');
+    assert.equal(await resetTesterPassword(db, { email: 'x@uji.id', password: SANDI }), 'tidak-ada');
+    await seedAdmin(db, { nama: 'A', email: 'admin@uji.id', password: 'sandi-admin-asli-panjang' });
+    assert.equal(await resetTesterPassword(db, { email: 'ADMIN@uji.id', password: SANDI }), 'bukan-pengguna');
+    const a = await db.get("SELECT kata_sandi FROM users WHERE email = 'admin@uji.id'");
+    assert.equal(await verifyPassword('sandi-admin-asli-panjang', a.kata_sandi), true);
+    await db.close();
+
+    const dbFile = path.join(dir, 'admin.sqlite');
+    const f = await createSqliteDb(dbFile);
+    await seedAdmin(f, { nama: 'A', email: 'admin@uji.id', password: 'sandi-admin-asli-panjang' });
+    await f.close();
+    const r = jalan({ SQLITE_PATH: dbFile, PENGUJI_EMAIL: 'admin@uji.id', PENGUJI_PASSWORD: SANDI }, ['--reset-sandi']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /bukan akun pengguna biasa/);
   });
 
   it('seedTester langsung: idempoten', async () => {

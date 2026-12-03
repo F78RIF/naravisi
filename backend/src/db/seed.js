@@ -61,3 +61,16 @@ export async function seedTester(db, { nama, email, password }) {
   await db.run('INSERT INTO pengaturan_aksesibilitas (user_id) VALUES (?)', [res.insertId]);
   return true;
 }
+
+/**
+ * Mengganti sandi akun penguji yang SUDAH ADA (dipanggil hanya dengan opsi eksplisit `--reset-sandi`).
+ * Demi keamanan hanya akun berperan "pengguna" yang boleh diubah: sandi Admin tidak bisa ditimpa lewat skrip ini.
+ * Hasil: 'diubah' | 'tidak-ada' | 'bukan-pengguna'.
+ */
+export async function resetTesterPassword(db, { email, password }) {
+  const user = await db.get('SELECT user_id, peran FROM users WHERE email = ?', [email.toLowerCase()]);
+  if (!user) return 'tidak-ada';
+  if (user.peran !== 'pengguna') return 'bukan-pengguna';
+  await db.run('UPDATE users SET kata_sandi = ? WHERE user_id = ?', [await hashPassword(password), user.user_id]);
+  return 'diubah';
+}

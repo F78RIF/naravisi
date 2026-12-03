@@ -193,7 +193,18 @@ Catatan pemakaian:
   untuk email. Sandi hanya dibersihkan dari BOM/CR; spasi di dalam sandi dianggap bagian sandi.
 - Pesan "GAGAL: isi PENGUJI_EMAIL dengan email yang valid (terbaca: …)" menampilkan email yang benar-benar terbaca,
   sehingga salah ketik atau salah file `.env` langsung terlihat. Sandi tidak pernah dicetak.
-- Akun yang sudah ada **tidak diubah** (termasuk sandinya). Untuk mengganti sandi, pakai fitur ubah sandi di extension.
+- Akun yang sudah ada **tidak diubah** (termasuk sandinya): sandi baru di `.env` tidak berlaku begitu saja. Untuk
+  mengganti sandi akun penguji yang sudah ada, ubah `PENGUJI_PASSWORD` lalu jalankan dengan opsi eksplisit:
+
+  ```powershell
+  cd backend
+  npm run db:penguji -- --reset-sandi
+  ```
+
+  Hasilnya "✔ Sandi akun penguji … diganti". Hanya sandi yang diganti (nama, riwayat, langganan tetap) dan hanya
+  untuk akun berperan pengguna; email Admin ditolak. Tanda `--` wajib agar npm meneruskan opsi ke skrip. Setelah
+  itu perbarui sandi di catatan untuk reviewer (Chrome Web Store / Edge Add-ons). Cara lain: fitur ubah sandi di
+  extension.
 - Sebelum 3 Desember 2026 skrip ini menolak setiap email berhuruf "s" (temuan TB-05 di
   `docs/testing/BLACKBOX_NaraVisi.md`); sudah diperbaiki.
 
