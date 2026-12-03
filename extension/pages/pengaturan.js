@@ -9,6 +9,9 @@ import { ukuranPaketMb } from '../shared/paket-model.js';
 
 shell('pengaturan', 'Pengaturan aksesibilitas');
 
+/** Jeda sebelum jenis suara yang dipilih disimpan otomatis (ms). */
+const AUTO_SIMPAN_MS = 300;
+
 const SAMPLE = {
   id: 'Ini contoh suara NaraVisi. Seekor kucing oranye sedang tidur di atas sofa.',
   en: 'This is a NaraVisi voice sample. An orange cat is sleeping on a sofa.',
@@ -456,6 +459,27 @@ async function render(settings) {
       say(err.message, 'error');
       if (err.details?.field === 'pintasan_keyboard' || err.code === 'SHORTCUT_CONFLICT') pintasan.focus();
     }
+  });
+
+  // [RF-19] Ubah kecepatan, nada & suara — jenis suara tersimpan otomatis saat dipilih (temuan TB-04)
+  // Dulu pilihan baru berlaku setelah klik "Simpan pengaturan"; banyak pengguna mengira sudah tersimpan.
+  // Sekarang hanya jenis_suara yang langsung dikirim (PUT sebagian); tombol Simpan tetap ada untuk kolom lain.
+  // Jeda singkat: panah atas/bawah pada <select> memicu "change" per langkah, jadi hanya pilihan terakhir yang dikirim.
+  let simpanSuaraTimer;
+  suara.addEventListener('change', () => {
+    if (!premium) return;
+    clearTimeout(simpanSuaraTimer);
+    simpanSuaraTimer = setTimeout(async () => {
+      try {
+        const saved = await apiFetch('/settings', { method: 'PUT', body: { jenis_suara: suara.value || null } });
+        await setTts(saved);
+        const pesan = saved.bahasa_deskripsi === 'en' ? 'Settings saved.' : 'Pengaturan disimpan.';
+        say(`Pengaturan disimpan. Jenis suara: ${suara.value ? suara.selectedOptions[0].textContent : 'suara default perangkat'}.`, 'ok');
+        speak(pesan, saved); // dibacakan dengan suara yang baru dipilih, sekaligus contoh suaranya
+      } catch (err) {
+        say(err.message, 'error');
+      }
+    }, AUTO_SIMPAN_MS);
   });
 
   bahasa.addEventListener('change', async () => {

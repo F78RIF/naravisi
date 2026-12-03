@@ -1633,6 +1633,26 @@ try {
     await set.getByRole('button', { name: 'Simpan pengaturan' }).click();
     await set.locator('#msg', { hasText: 'Pengaturan berhasil disimpan.' }).waitFor();
   });
+
+  await step('TB-04: jenis suara tersimpan otomatis saat dipilih (tanpa klik Simpan) dan dibacakan "Pengaturan disimpan."', async () => {
+    // Chromium headless tidak punya suara TTS: tambahkan satu pilihan suara tiruan ke daftar.
+    await set.locator('#suara').evaluate((s) => s.append(new Option('Suara Uji (id-ID)', 'Suara Uji')));
+    const nvTts = () => sw.evaluate(async () => (await chrome.storage.local.get('nvTts')).nvTts);
+    const putSuara = set.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'PUT');
+    await set.locator('#suara').selectOption('Suara Uji');
+    const res = await putSuara;
+    assert.equal(res.status(), 200);
+    assert.deepEqual(JSON.parse(res.request().postData()), { jenis_suara: 'Suara Uji' }, 'hanya jenis suara yang dikirim');
+    await set.locator('#msg', { hasText: 'Pengaturan disimpan. Jenis suara: Suara Uji (id-ID).' }).waitFor();
+    assert.equal(await set.locator('body').getAttribute('data-last-spoken'), 'Pengaturan disimpan.');
+    assert.equal((await nvTts()).jenis_suara, 'Suara Uji', 'suara baru langsung dipakai saat membacakan');
+    assert.equal((await nvTts()).nada_suara, 1.3, 'pengaturan lain tidak berubah');
+    // Kembali ke suara default juga tersimpan otomatis; tombol Simpan tetap ada.
+    await set.locator('#suara').selectOption('');
+    await set.locator('#msg', { hasText: 'Jenis suara: suara default perangkat.' }).waitFor();
+    assert.equal((await nvTts()).jenis_suara, null);
+    assert.equal(await set.getByRole('button', { name: 'Simpan pengaturan' }).count(), 1);
+  });
   await set.close();
   await prem.close();
 
