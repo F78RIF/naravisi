@@ -9,6 +9,7 @@ import { createServices } from './container.js';
 import { createDb } from './db/index.js';
 import { schemaVersion } from './db/migrate.js';
 import { seedAdmin, seedPlans } from './db/seed.js';
+import { peringatanKunciGanda } from './lib/envFile.js';
 import { createAiClient } from './services/aiClient.js';
 
 let config;
@@ -21,6 +22,8 @@ try {
   console.error('Perbaiki berkas backend/.env lalu jalankan ulang. Lihat backend/.env.example.\n');
   process.exit(1);
 }
+// TB-07: kunci ganda di .env (mis. dua baris ALLOWED_ORIGINS) — node memakai baris terakhir tanpa memberi tahu.
+for (const pesan of peringatanKunciGanda('.env')) console.warn(pesan);
 if (!process.env.JWT_SECRET) {
   console.warn(`PERINGATAN: JWT_SECRET kosong — memakai kunci pengembangan (NODE_ENV=${process.env.NODE_ENV}). Jangan dipakai orang lain.`);
 }
@@ -51,4 +54,6 @@ app.listen(config.port, () => {
   console.log(`Versi skema DB    : ${skema}`);
   console.log(`Layanan AI        : ${config.aiServiceUrl}`);
   console.log(`Pembayaran        : ${services.payments.mode}`);
+  // ID extension bukan rahasia; ditampilkan agar origin yang benar-benar dipakai CORS mudah diperiksa (TB-07).
+  console.log(`Origin diizinkan  : ${config.allowedOrigins.join(', ') || '(kosong)'}`);
 });
