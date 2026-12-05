@@ -11,8 +11,9 @@ import { AMBANG_POLOS, gabungkanObjek, kalimatObjek, SKOR_MIN, variansiWarna } f
 import { warnaDominan } from '../shared/warna.js';
 import { orientasi } from '../shared/orientasi.js';
 
-const VENDOR = '../vendor/mediapipe';
-const MODEL_URL = new URL('../vendor/models/efficientdet_lite0_int8.tflite', import.meta.url).href;
+// chrome-extension://<id>/vendor/... — bundel, wasm & model dari paket extension, tidak ada yang dari CDN (TB-08).
+const VENDOR = chrome.runtime.getURL('vendor/mediapipe');
+const MODEL_URL = chrome.runtime.getURL('vendor/models/efficientdet_lite0_int8.tflite');
 const MAKS_HASIL = 20; // kotak terbanyak yang diminta dari model per gambar
 const SISI_POLOS = 64; // gambar diperkecil ke 64×64 px sebelum keragaman warnanya diukur
 
@@ -25,11 +26,11 @@ function muatDetektor() {
     const t0 = performance.now();
     // Diimpor dinamis: ~10 MB wasm baru dibaca saat deteksi pertama, bukan saat dokumen offscreen dibuat.
     const { ObjectDetector } = await import(`${VENDOR}/vision_bundle.mjs`);
-    // Fileset ditulis langsung (bukan FilesetResolver) agar hanya varian SIMD yang perlu disertakan;
-    // Chrome ≥ 91 mendukung WebAssembly SIMD dan manifest mensyaratkan Chrome ≥ 116.
+    // Fileset ditulis langsung = hasil FilesetResolver.forVisionTasks(chrome.runtime.getURL('vendor/mediapipe/wasm'))
+    // pada browser ber-SIMD, tanpa perlu menyertakan varian nosimd (Chrome ≥ 91 mendukung SIMD; manifest ≥ 116).
     const fileset = {
-      wasmLoaderPath: new URL(`${VENDOR}/wasm/vision_wasm_internal.js`, import.meta.url).href,
-      wasmBinaryPath: new URL(`${VENDOR}/wasm/vision_wasm_internal.wasm`, import.meta.url).href,
+      wasmLoaderPath: `${VENDOR}/wasm/vision_wasm_internal.js`,
+      wasmBinaryPath: `${VENDOR}/wasm/vision_wasm_internal.wasm`,
     };
     const [detector, kamus] = await Promise.all([
       ObjectDetector.createFromOptions(fileset, {

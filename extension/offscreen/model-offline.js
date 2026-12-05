@@ -10,7 +10,8 @@ import { PAKET, ukuranPaketMb } from '../shared/paket-model.js';
 
 export { PAKET, ukuranPaketMb };
 
-const VENDOR = new URL('../vendor/transformers/', import.meta.url).href;
+// Selalu chrome-extension://<id>/vendor/transformers/ — kode (JS/WASM) TIDAK PERNAH dari CDN (kebijakan MV3, TB-08).
+const VENDOR = chrome.runtime.getURL('vendor/transformers/');
 export const NAMA_CACHE = 'transformers-cache';
 
 let pustaka = null;
@@ -29,10 +30,17 @@ globalThis.fetch = (input, init) => {
 // [PF-10] Florence-2 offline — memuat Transformers.js lokal; wasm ORT dari extension, bukan CDN
 export function muatTransformers() {
   pustaka ??= import(`${VENDOR}transformers.min.js`).then((T) => {
-    T.env.backends.onnx.wasm.wasmPaths = VENDOR; // ort-wasm-simd-threaded.asyncify.{mjs,wasm} lokal, bukan CDN
+    // ort-wasm-simd-threaded.asyncify.{mjs,wasm} lokal. Bawaan pustaka juga sudah ditambal ke /vendor/transformers/
+    // (scripts/tambal-vendor.mjs), jadi tanpa baris ini pun tidak ada wasm/mjs yang dimuat dari CDN.
+    T.env.backends.onnx.wasm.wasmPaths = {
+      mjs: `${VENDOR}ort-wasm-simd-threaded.asyncify.mjs`,
+      wasm: `${VENDOR}ort-wasm-simd-threaded.asyncify.wasm`,
+    };
     T.env.backends.onnx.wasm.proxy = false;
     T.env.allowLocalModels = false;
-    T.env.allowRemoteModels = true; // alamat huggingface.co; unduhan sungguhan tetap dijaga penjaga fetch di atas
+    // Hanya DATA (bobot .onnx, tokenizer, config .json) yang boleh diunduh dari huggingface.co, dan hanya setelah izin
+    // pengguna (penjaga fetch di atas). Kode tidak pernah: pustaka & wasm di atas berasal dari paket extension.
+    T.env.allowRemoteModels = true;
     T.env.useBrowserCache = true;
     T.env.remoteHost = 'https://huggingface.co/';
     return T;

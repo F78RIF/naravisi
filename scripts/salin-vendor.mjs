@@ -3,8 +3,10 @@
 //            jsQR (PF-07), Tesseract.js + inti wasm (PF-06), Transformers.js + wasm ONNX Runtime (PF-10). Pustaka hasil
 //            build pihak ketiga ini TIDAK masuk git (.gitignore); hanya data yang bukan dari npm (model EfficientDet,
 //            data bahasa tessdata) yang dilacak. Dijalankan otomatis oleh `npm run build:extension` dan sebelum tes e2e.
+//            Langkah terakhir: scripts/tambal-vendor.mjs mengganti alamat CDN cadangan di bundel pihak ketiga dengan
+//            jalur lokal (Chrome Web Store melarang kode jarak jauh di MV3; penolakan 1.2.1, TB-08).
 // Kebutuhan: PF-05, PF-06, PF-07, PF-10
-// Terkait  : scripts/salin-mediapipe.mjs, scripts/salin-lapis-lokal.mjs, package.json, e2e/package.json, .gitignore
+// Terkait  : scripts/salin-mediapipe.mjs, scripts/salin-lapis-lokal.mjs, scripts/tambal-vendor.mjs, package.json, e2e/package.json, .gitignore
 // Pemakaian: npm install && npm run vendor        (dari folder repo)
 
 import { spawnSync } from 'node:child_process';
@@ -19,8 +21,9 @@ if (!existsSync(path.join(ROOT, 'e2e/node_modules'))) {
   process.exit(1);
 }
 
-for (const skrip of ['salin-mediapipe.mjs', 'salin-lapis-lokal.mjs']) {
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', skrip), ...process.argv.slice(2)], { stdio: 'inherit', cwd: ROOT });
+for (const skrip of ['salin-mediapipe.mjs', 'salin-lapis-lokal.mjs', 'tambal-vendor.mjs']) {
+  const argumen = skrip === 'tambal-vendor.mjs' ? [] : process.argv.slice(2);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', skrip), ...argumen], { stdio: 'inherit', cwd: ROOT });
   if (r.status !== 0) {
     console.error(`Gagal: scripts/${skrip} (kode ${r.status ?? r.signal})`);
     process.exit(r.status || 1);

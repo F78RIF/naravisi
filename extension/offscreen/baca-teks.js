@@ -7,7 +7,8 @@
 
 import { barisDariTesseract, kalimatTulisan, rapikanTeks } from '../shared/ocr.js';
 
-const VENDOR = new URL('../vendor/', import.meta.url).href;
+// chrome-extension://<id>/vendor/ — worker, inti wasm & data bahasa semuanya dari paket extension (tanpa CDN, TB-08).
+const VENDOR = chrome.runtime.getURL('vendor/');
 export const BATAS_OCR_MS = 4000;
 const OEM_LSTM = 1; // data "fast" hanya berisi model LSTM
 
@@ -20,7 +21,9 @@ function muatOcr() {
     const { default: Tesseract } = await import(`${VENDOR}tesseract/tesseract.esm.min.js`);
     const worker = await Tesseract.createWorker(['ind', 'eng'], OEM_LSTM, {
       workerPath: `${VENDOR}tesseract/worker.min.js`,
-      corePath: `${VENDOR}tesseract/tesseract-core-simd-lstm.js`, // satu varian saja (SIMD; Chrome ≥ 116)
+      // corePath berakhiran .js → worker memuat berkas ini apa adanya dan TIDAK memilih varian lain (simd/lstm/biasa).
+      // Jadi satu-satunya varian yang mungkin dipakai adalah simd-lstm (Chrome ≥ 116 selalu mendukung SIMD).
+      corePath: `${VENDOR}tesseract/tesseract-core-simd-lstm.js`,
       langPath: `${VENDOR}tessdata`, // ind.traineddata.gz, eng.traineddata.gz (tessdata_fast 4.1.0)
       gzip: true,
       workerBlobURL: false, // worker dimuat langsung dari berkas extension (CSP MV3)

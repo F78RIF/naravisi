@@ -5,6 +5,8 @@ Hasil: dist/naravisi-extension-<versi>.zip  (+ dist/RILIS-<versi>.md berisi SHA-
 - Hanya berkas yang dipakai extension: sumber ikon SVG, berkas tes/contoh/dokumen internal tidak ikut.
   Lisensi pihak ketiga (vendor/**/LICENSE*, fonts/OFL.txt) tetap ikut.
 - Isi ZIP diperiksa: setiap berkas yang dirujuk manifest harus ada.
+- Setiap ZIP diaudit scripts/audit-remote-code.mjs (kebijakan MV3 Chrome Web Store: nol kode jarak jauh; penolakan
+  1.2.1 pada 5 Des 2026, TB-08). Audit gagal → ZIP dihapus dan build GAGAL.
 
 Opsi untuk server production:
   --api https://<domain>   alamat server; ditulis sebagai alamat API bawaan (…/api/v1) di shared/config.js.
@@ -27,6 +29,8 @@ Pemakaian (dari folder repo):
   npm run build:extension -- --api https://nama-naravisi.hf.space --key "E:\\kunci-naravisi\\naravisi-extension.pem"  # ZIP Releases
   npm run build:extension -- --api https://nama-naravisi.hf.space --toko                                         # Edge Add-ons
   npm run build:extension -- --api https://nama-anda.ngrok-free.app --key …                                   # cadangan ngrok
+  npm run build:extension -- --api https://<proyek>.vercel.app --toko                                       # Chrome Web Store (Vercel)
+  npm run build:extension -- --api https://<proyek>.vercel.app --key "E:\kunci-naravisi\naravisi-extension.pem"   # ZIP Releases (Vercel)
 """
 import argparse
 import hashlib
@@ -175,6 +179,15 @@ def main(argv=None):
             print('GAGAL: paket toko tidak boleh memuat field "key".')
             return 1
 
+    # Kebijakan MV3: nol kode jarak jauh (TB-08). Dijalankan untuk SEMUA paket, bukan hanya --toko.
+    audit = subprocess.run(["node", str(ROOT / "scripts" / "audit-remote-code.mjs"), str(out), *(["--toko"] if a.toko else [])],
+                           capture_output=True, text=True, encoding="utf-8", check=False)
+    if audit.returncode != 0:
+        print(audit.stdout + audit.stderr)
+        out.unlink(missing_ok=True)
+        print("GAGAL: audit kode jarak jauh tidak bersih; ZIP dihapus. Perbaiki lalu build ulang (lihat docs/CHROME_WEB_STORE.md).")
+        return 1
+
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     ukuran = out.stat().st_size / 1024 / 1024
     print(f"Paket   : {out.relative_to(ROOT).as_posix()}")
@@ -183,8 +196,9 @@ def main(argv=None):
     print(f"Berkas  : {len(names)}")
     print(f"Ukuran  : {ukuran:.1f} MB")
     print(f"SHA-256 : {digest}")
+    print("Audit   : kode jarak jauh BERSIH (scripts/audit-remote-code.mjs)")
     if a.toko:
-        print("ID      : diberikan Microsoft Edge Add-ons setelah dikirim (Partner Center > halaman extension).")
+        print("ID      : diberikan toko setelah dikirim (Chrome Web Store: hnkmbjadckjfebebneacogbgeldiffkn; Edge Add-ons: Partner Center).")
         print("          Tambahkan ke ALLOWED_ORIGINS server: chrome-extension://<ID Edge>, dipisah koma dengan ID ZIP.")
     elif info:
         print(f"ID      : {info['id']}")

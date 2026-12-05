@@ -10,6 +10,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 e2e/screenshots/
+# Uji tanpa CDN (e2e/tanpa-cdn.mjs): profil Chromium berisi cache bobot Florence-2 (±384 MB) & isi ZIP yang diuji
+e2e/.profil-tanpa-cdn/
+e2e/.paket-tanpa-cdn/
 *.zip
 e2e/demo/raw/
 

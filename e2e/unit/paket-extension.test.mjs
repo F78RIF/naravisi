@@ -30,6 +30,7 @@ test('paket Edge Add-ons (--toko): tanpa "key", API HF tertanam, tanpa tes/dokum
   const r = jalan(['--api', 'https://nama-naravisi.hf.space/', '--toko']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /ALLOWED_ORIGINS server: chrome-extension:\/\/<ID Edge>/);
+  assert.match(r.stdout, /Audit   : kode jarak jauh BERSIH/); // TB-08: build --toko selalu diaudit
   const info = JSON.parse(spawnSync(python, ['-I', '-c', PERIKSA, out], { encoding: 'utf8' }).stdout);
   assert.equal(info.key, false);
   assert.equal(info.version, versi);

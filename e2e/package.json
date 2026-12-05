@@ -8,7 +8,8 @@
     "test": "node run.mjs",
     "test:unit": "node --test unit/",
     "demo": "node demo.mjs",
-    "icons": "node build-icons.mjs"
+    "icons": "node build-icons.mjs",
+    "test:tanpa-cdn": "node tanpa-cdn.mjs"
   },
   "devDependencies": {
     "@huggingface/transformers": "4.3.2",
