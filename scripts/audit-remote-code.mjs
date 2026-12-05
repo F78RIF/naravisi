@@ -186,6 +186,10 @@ export function audit(berkas, { toko = false } = {}) {
     const modelOffline = [...berkas.keys()].filter((n) => n.startsWith('vendor/transformers/') || MODEL_OFFLINE.includes(n));
     const sebutHf = [...berkas.keys()].filter((n) => TEKS.test(n) && HF_RE.test(teks(n)));
     temuan.manifest.push({ cek: 'model offline (paket toko)', nilai: modelOffline.join(', ') || '-', ok: !modelOffline.length, catatan: modelOffline.length ? 'Transformers.js / pengunduh model masih ikut' : 'tanpa Transformers.js & pengunduh model' });
+    // Izin host luas wajib (host_permissions/content_scripts) → tinjauan mendalam; di paket toko harus opsional.
+    const luas = (pola) => pola === '<all_urls>' || /^(\*|https?):\/\/\*\//.test(pola);
+    const hostWajib = [...(m.host_permissions ?? []), ...(m.content_scripts ?? []).flatMap((c) => c.matches ?? [])].filter(luas);
+    temuan.manifest.push({ cek: 'izin host luas (paket toko)', nilai: hostWajib.join(', ') || '-', ok: !hostWajib.length, catatan: hostWajib.length ? 'masih wajib → pindahkan ke optional_host_permissions' : 'opsional (diminta saat pengguna setuju)' });
     temuan.manifest.push({ cek: 'huggingface.co (paket toko)', nilai: sebutHf.join(', ') || '-', ok: !sebutHf.length, catatan: sebutHf.length ? `masih disebut di ${sebutHf.join(', ')}` : 'tidak disebut' });
   }
   for (const sumber of [m.background?.service_worker, ...(m.content_scripts ?? []).flatMap((c) => c.js ?? [])].filter(Boolean)) {

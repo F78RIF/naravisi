@@ -6,6 +6,7 @@ import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUD
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
 import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
+import { izinSitusOpsional, mintaIzinSitus, punyaIzinSitus, TEKS_IZIN_DITOLAK } from '../shared/izin-situs.js';
 
 shell('pengaturan', 'Pengaturan aksesibilitas');
 
@@ -92,6 +93,30 @@ async function renderServer() {
 // Persetujuan data (Chrome Web Store): sakelar yang sama dengan pilihan di tab sambutan.
 async function privacyCard() {
   const izin = await bacaPersetujuan();
+  // Paket toko: akses gambar di semua situs diminta lewat dialog Chrome; tombol muncul bila belum diberikan.
+  const statusSitus = el('p', { id: 'status-izin-situs', role: 'status' });
+  const tombolSitus = el('button', { type: 'button', id: 'izin-situs' }, 'Izinkan akses gambar di semua situs');
+  const wadahSitus = el('div', { class: 'stack' }, statusSitus, tombolSitus);
+  wadahSitus.hidden = !izinSitusOpsional();
+  async function tampilkanIzinSitus() {
+    if (!izinSitusOpsional()) return;
+    const ada = await punyaIzinSitus();
+    statusSitus.textContent = ada
+      ? 'Akses gambar di semua situs: diizinkan.'
+      : 'Akses gambar di semua situs: belum diizinkan. Gambar dari situs lain dan fitur otomatis belum berjalan.';
+    tombolSitus.hidden = ada;
+  }
+  tombolSitus.addEventListener('click', async () => {
+    const ok = await mintaIzinSitus();
+    await tampilkanIzinSitus();
+    if (ok) {
+      statusSitus.focus?.();
+      return say('Akses gambar di semua situs diizinkan.', 'ok');
+    }
+    tombolSitus.focus();
+    return say('Akses tidak diizinkan.');
+  });
+  tampilkanIzinSitus();
   const sakelar = el('input', { type: 'checkbox', id: 'izin-kirim', 'aria-describedby': 'izin-kirim-hint' });
   sakelar.checked = izin?.status === 'setuju';
   sakelar.addEventListener('change', async () => {
@@ -102,8 +127,11 @@ async function privacyCard() {
         sakelar.focus();
         return say('Tidak diubah. Gambar tetap tidak dikirim.');
       }
+      const izinSitus = await mintaIzinSitus();
       await simpanPersetujuan(true);
       sakelar.focus();
+      tampilkanIzinSitus();
+      if (!izinSitus) return say(`Disetujui. ${TEKS_IZIN_DITOLAK}`);
       return say('Disetujui. Gambar yang Anda pilih akan dideskripsikan oleh AI di server.', 'ok');
     }
     await simpanPersetujuan(false);
@@ -115,6 +143,7 @@ async function privacyCard() {
     el('h2', { id: 'sec-privasi' }, 'Data dan privasi'),
     el('label', { for: 'izin-kirim', class: 'check' }, sakelar, 'Izinkan mengirim gambar yang saya pilih ke server NaraVisi dan Google Gemini'),
     el('p', { id: 'izin-kirim-hint', class: 'hint' }, 'Bila tidak dicentang, tidak ada gambar yang dikirim: NaraVisi hanya mengenali benda, tulisan, kode QR, dan warna di komputer Anda.'),
+    wadahSitus,
     el('p', {}, 'Gambar yang Anda pilih dikirim ke server NaraVisi, lalu ke Google Gemini untuk dideskripsikan. File gambar tidak disimpan; yang disimpan hanya teks deskripsi, alamat gambar, dan alamat halaman di riwayat Anda.'),
     el('p', {}, 'Pada layanan Gemini tingkat gratis, Google dapat memakai data yang dikirim untuk meningkatkan produknya. Jangan mendeskripsikan gambar yang berisi data pribadi atau rahasia.'),
     // [PF-13] Cadangan AI cloud gratis — pihak ketiga lain yang mungkin menerima gambar bila diatur pengelola server
@@ -235,6 +264,8 @@ async function autoSection() {
       const agreed = await askConsent();
       input.focus();
       if (!agreed) return say(`${name} tetap mati.`);
+      // Fitur otomatis butuh akses gambar di semua situs (paket toko: dialog Chrome, selagi klik masih berlaku).
+      if (!(await mintaIzinSitus())) return say(`${name} tetap mati. ${TEKS_IZIN_DITOLAK}`);
       input.checked = true;
       // Setuju mengirim gambar di sini = setuju pengiriman data (sakelar "Data dan privasi" ikut tercentang).
       await simpanPersetujuan(true);

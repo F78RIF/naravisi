@@ -13,6 +13,7 @@ import { imageCountText, spokenShortcut } from './shared/guide.js';
 import { tautanAman } from './shared/qr.js';
 import { kompresKeBatas } from './shared/kompres-gambar.js';
 import { bacaPersetujuan, teksDibacakan } from './shared/persetujuan.js';
+import { punyaIzinSitus } from './shared/izin-situs.js';
 
 const CONTENT_FILE = 'content/content.js';
 // Dikirim apa adanya bila kecil. GIF/BMP/AVIF/SVG selalu diubah ke JPEG (server Vercel/Gemini: JPEG, PNG, WebP).
@@ -347,6 +348,11 @@ async function fetchImageBlob(src) {
     // credentials: include → gambar yang hanya tampil setelah login tetap bisa diambil.
     response = await fetch(src, { credentials: 'include', signal: AbortSignal.timeout(15000) });
   } catch {
+    // Paket toko tanpa izin "<all_urls>": gambar dari domain lain diblokir CORS → arahkan ke Pengaturan.
+    if (!(await punyaIzinSitus())) {
+      throw new NvError('SITE_ACCESS_REQUIRED',
+        'Gambar ini berasal dari situs lain dan akses gambar di semua situs belum diizinkan. Buka Pengaturan, bagian Data dan privasi, lalu pilih Izinkan akses gambar di semua situs.');
+    }
     throw new NvError('IMAGE_FETCH_FAILED', 'Gambar tidak dapat diunduh dari halaman ini.');
   }
   if (!response.ok) {

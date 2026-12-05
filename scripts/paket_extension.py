@@ -20,8 +20,10 @@ Opsi untuk server production:
                            ID sendiri (berbeda dari ID ZIP). Nama berkas: naravisi-extension-<versi>-edge.zip.
                            Selalu --tanpa-florence: Chrome Web Store menolak 1.2.1–1.2.3 sebagai "kode yang dihosting
                            dari jarak jauh" (Blue Argon); pustaka ML + unduhan model dari huggingface.co tidak ikut.
+                           Juga: "<all_urls>" dipindah ke optional_host_permissions (diminta lewat dialog Chrome saat
+                           pengguna menekan Setuju, shared/izin-situs.js) agar tidak masuk tinjauan mendalam.
 
-Izin host tetap "<all_urls>": dibutuhkan untuk mengunduh byte gambar dari situs/CDN mana pun (RF-09) dan menyuntik
+Izin host "<all_urls>" (wajib di ZIP Releases, opsional di paket --toko): dibutuhkan untuk mengunduh byte gambar dari situs/CDN mana pun (RF-09) dan menyuntik
 pengumuman jumlah gambar & Baca berurutan saat halaman dibuka (PF-01, PF-02). Alamat API dan huggingface.co (unduhan
 bobot Florence-2 atas izin pengguna, PF-10) sudah tercakup.
 
@@ -145,6 +147,16 @@ def main(argv=None):
         print(f"GAGAL: pustaka vendor belum disalin ({', '.join(kurang)}). Jalankan: npm install && npm run vendor")
         return 1
 
+    if a.toko:
+        # Izin host luas → tinjauan mendalam Chrome Web Store. Di paket toko izin ini opsional dan diminta sekali.
+        host = manifest.get("host_permissions", [])
+        if "<all_urls>" in host:
+            sisa_host = [h for h in host if h != "<all_urls>"]
+            if sisa_host:
+                manifest["host_permissions"] = sisa_host
+            else:
+                manifest.pop("host_permissions")
+            manifest["optional_host_permissions"] = sorted(set(manifest.get("optional_host_permissions", [])) | {"<all_urls>"})
     info = kunci_info(a.key) if a.key else None
     if info:
         manifest["key"] = info["key"]
@@ -195,6 +207,9 @@ def main(argv=None):
         if a.toko and "key" in packed:
             print('GAGAL: paket toko tidak boleh memuat field "key".')
             return 1
+        if a.toko and ("<all_urls>" in packed.get("host_permissions", []) or "<all_urls>" not in packed.get("optional_host_permissions", [])):
+            print('GAGAL: paket toko harus memuat "<all_urls>" di optional_host_permissions, bukan host_permissions.')
+            return 1
         if a.tanpa_florence:
             sisa = sorted(n for n in names if n.startswith("vendor/transformers/") or n in BERKAS_MODEL)
             if sisa or "FITUR_MODEL_OFFLINE = false;" not in zf.read("shared/config.js").decode("utf-8"):
@@ -216,6 +231,8 @@ def main(argv=None):
     print(f"Versi   : {packed['version']}")
     print(f"API     : {packed_api}")
     print(f"Berkas  : {len(names)}")
+    if a.toko:
+        print(f"Izin    : <all_urls> OPSIONAL (diminta saat pengguna menekan Setuju); host_permissions: {packed.get('host_permissions', []) or '-'}")
     print(f"Model   : {'TANPA model offline (Florence-2/Whisper, Transformers.js)' if a.tanpa_florence else 'dengan model offline (Florence-2)'}")
     print(f"Ukuran  : {ukuran:.1f} MB")
     print(f"SHA-256 : {digest}")

@@ -51,6 +51,16 @@ test('paket toko: Transformers.js, pengunduh model, atau sebutan huggingface.co 
   assert.deepEqual(bersih.gagal, []);
 });
 
+test('paket toko: izin host luas wajib (host_permissions / content_scripts) → GAGAL; opsional → boleh', () => {
+  const cfg = { 'shared/config.js': "export const D = { apiBase: 'https://naravisi.vercel.app/api/v1', };" };
+  for (const m of [{ ...MANIFEST, host_permissions: ['<all_urls>'] }, { ...MANIFEST, host_permissions: ['*://*/*'] },
+    { ...MANIFEST, content_scripts: [{ matches: ['https://*/*'], js: ['background.js'] }] }]) {
+    assert.match(audit(paket(cfg, m), { toko: true }).gagal.join('\n'), /izin host luas \(paket toko\)/);
+  }
+  assert.deepEqual(audit(paket(cfg, { ...MANIFEST, optional_host_permissions: ['<all_urls>'] }), { toko: true }).gagal, []);
+  assert.deepEqual(audit(paket(cfg, { ...MANIFEST, host_permissions: ['<all_urls>'] }), { toko: false }).gagal, []); // ZIP Releases
+});
+
 test('CDN kode (jsDelivr/unpkg/esm.sh), URL .js/.wasm luar, dan nama host CDN tanpa skema → GAGAL', () => {
   for (const isi of [
     'w="https://cdn.jsdelivr.net/npm/tesseract.js@v7/dist/worker.min.js"',

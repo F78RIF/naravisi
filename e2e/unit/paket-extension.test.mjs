@@ -23,7 +23,7 @@ z = zipfile.ZipFile(sys.argv[1]); names = z.namelist(); m = json.loads(z.read("m
 cfg = z.read("shared/config.js").decode()
 api = re.search(r"apiBase: '([^']+)'", cfg).group(1)
 fitur = re.search(r"FITUR_MODEL_OFFLINE = (true|false);", cfg).group(1) == "true"
-print(json.dumps({"key": "key" in m, "version": m["version"], "api": api, "fitur": fitur, "names": names}))
+print(json.dumps({"key": "key" in m, "version": m["version"], "api": api, "fitur": fitur, "names": names, "host": m.get("host_permissions", []), "opsional": m.get("optional_host_permissions", [])}))
 `;
 
 test('paket Edge Add-ons (--toko): tanpa "key", API HF tertanam, tanpa tes/dokumen internal', { skip: !existsSync(VENDOR) && 'extension/vendor belum diisi' }, () => {
@@ -46,6 +46,10 @@ test('paket Edge Add-ons (--toko): tanpa "key", API HF tertanam, tanpa tes/dokum
   assert.deepEqual(info.names.filter((n) => n.startsWith('vendor/transformers/') ||
     ['offscreen/florence.js', 'offscreen/model-offline.js', 'shared/paket-model.js', 'pages/pengaturan-model.js'].includes(n)), []);
   assert.equal(info.fitur, false);
+  // Izin host luas → tinjauan mendalam: di paket toko "<all_urls>" opsional (diminta saat pengguna menekan Setuju).
+  assert.deepEqual(info.host, []);
+  assert.ok(info.opsional.includes('<all_urls>'));
+  assert.match(r.stdout, /Izin    : <all_urls> OPSIONAL/);
 });
 
 test('alamat http:// (bukan localhost) ditolak; --toko bersama --key ditolak', { skip: !existsSync(VENDOR) && 'extension/vendor belum diisi' }, () => {

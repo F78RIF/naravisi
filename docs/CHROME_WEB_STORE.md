@@ -1,4 +1,4 @@
-# Mengirim NaraVisi 1.2.4 ke Chrome Web Store
+# Mengirim NaraVisi 1.2.5 ke Chrome Web Store
 
 Panduan untuk **pemilik proyek**. Semua langkah di Chrome Web Store Developer Dashboard dikerjakan sendiri dengan akun
 Google Anda; tidak ada yang dikerjakan otomatis. Item toko: ID **`hnkmbjadckjfebebneacogbgeldiffkn`** (ID ZIP GitHub
@@ -33,27 +33,34 @@ npm install
 npm run build:extension -- --api https://<proyek>.vercel.app --toko
 ```
 
-Hasil: `dist/naravisi-extension-1.2.4-edge.zip` (satu paket `--toko` untuk Chrome Web Store dan Edge Add-ons; nama persis dicetak saat build). Build mencetak
+Hasil: `dist/naravisi-extension-1.2.5-edge.zip` (satu paket `--toko` untuk Chrome Web Store dan Edge Add-ons; nama persis dicetak saat build). Build mencetak
 `Audit   : kode jarak jauh BERSIH (scripts/audit-remote-code.mjs)`; bila tidak BERSIH, ZIP dihapus dan build gagal.
 Pemeriksaan ulang kapan saja: `npm run audit:remote-code -- --toko`.
 
 `--toko` tidak memasang field `key` (toko memberi ID sendiri). Paket: tanpa `.pem`/`.env`, tanpa berkas tes/dokumen
 internal; kode NaraVisi sendiri **tidak diobfuskasi** (bundel pihak ketiga tetap seperti diterbitkan pembuatnya, hanya
 alamat CDN-nya ditambal); CSP `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` (tanpa `unsafe-eval`, tanpa
-host luar); **tanpa model offline** (Florence-2/Whisper, Transformers.js — lihat penolakan 1.2.3); versi 1.2.4.
+host luar); **tanpa model offline** (Florence-2/Whisper, Transformers.js — lihat penolakan 1.2.3); `<all_urls>` opsional; versi 1.2.5.
 
 ## 3. Evaluasi izin minimal
 
 | Izin | Keputusan | Alasan |
 |---|---|---|
-| `<all_urls>` (host) | **Tetap di `host_permissions`** (dievaluasi pindah ke `optional_host_permissions`, ditolak) | Lihat di bawah. |
+| `<all_urls>` (host) | **1.2.5: paket toko → `optional_host_permissions`**, diminta sekali saat pengguna menekan Setuju (`shared/izin-situs.js`). ZIP Releases tetap `host_permissions`. | Izin host wajib yang luas = tinjauan mendalam (bisa berminggu-minggu). Lihat di bawah. |
 | `activeTab` | Tetap | Panel dibuka di tab aktif saat pengguna menekan Alt+Shift+K/ikon. |
 | `scripting` | Tetap | Menyuntik panel & pemindai gambar (content script tidak dipasang permanen di `content_scripts`). |
 | `storage` | Tetap | Sesi, pengaturan, pilihan persetujuan; tidak dapat dibaca situs web. |
 | `tts` | Tetap | Inti produk: semua keluaran dibacakan. |
 | `offscreen` | Tetap | Pemrosesan di perangkat (MediaPipe, Tesseract, jsQR, Florence-2) butuh dokumen DOM/WebGPU; service worker tidak punya. |
 
-**Mengapa `<all_urls>` tidak dibuat opsional.** `activeTab` hanya memberi akses ke *origin tab itu sendiri*,
+**Perubahan 1.2.5 (5 Des 2026).** Agar tidak masuk tinjauan mendalam, paket `--toko` memindahkan `<all_urls>` ke
+`optional_host_permissions`. Izin diminta **sekali untuk semua situs** (bukan per domain CDN) di klik **Setuju dan
+lanjutkan** (tab sambutan) atau saat mengaktifkan persetujuan / Baca berurutan / deskripsi saat fokus di Pengaturan.
+Ditolak → panel tetap terbuka lewat `activeTab`; gambar CDN tanpa CORS memberi pesan `SITE_ACCESS_REQUIRED` yang
+mengarahkan ke tombol **Izinkan akses gambar di semua situs** (Pengaturan → Data dan privasi). Audit `--toko` GAGAL
+bila masih ada izin host luas di `host_permissions`/`content_scripts`.
+
+**Alasan lama (≤ 1.2.4) `<all_urls>` dibuat wajib.** `activeTab` hanya memberi akses ke *origin tab itu sendiri*,
 sementara gambar di situs berita/marketplace hampir selalu dilayani dari domain lain (CDN). Service worker harus
 mengambil byte gambar yang dipilih pengguna dari domain itu; tanpa izin host permintaannya ditolak CORS, dan menyalin
 lewat kanvas di halaman juga gagal (kanvas "tainted"). Tiga fitur juga berjalan **tanpa klik ikon** (jadi tidak

@@ -7,6 +7,7 @@ import { mountAuthForms } from '../shared/auth-forms.js';
 import { getSession } from '../shared/config.js';
 import { currentShortcut, lokalText, openShortcutsPage, setujuText, speakGuide, spokenShortcut } from '../shared/guide.js';
 import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
+import { mintaIzinSitus, TEKS_IZIN_DITOLAK } from '../shared/izin-situs.js';
 import { $, say } from './common.js';
 
 const BAGIAN = ['persetujuan', 'lokal', 'guest', 'member'];
@@ -26,18 +27,22 @@ $('persetujuan-title').textContent = TEKS_PERSETUJUAN.judul;
 $('persetujuan-poin').replaceChildren(...TEKS_PERSETUJUAN.poin.map((p) => Object.assign(document.createElement('li'), { textContent: p })));
 
 async function setuju() {
+  // Paket toko: dialog izin Chrome (akses gambar di semua situs) — dipanggil pertama, selagi klik masih berlaku.
+  const izinSitus = await mintaIzinSitus();
   await simpanPersetujuan(true);
+  // Izin ditolak: peringatan digabung ke pesan berikutnya (pesan/suara baru menimpa yang lama, jadi jangan dipisah).
+  const catatan = izinSitus ? '' : ` ${TEKS_IZIN_DITOLAK}`;
   const session = await getSession();
   if (session?.token && session.user) {
-    showMember(`Persetujuan disimpan. Anda sudah masuk sebagai ${session.user.nama}.`);
-    speakGuide(`Persetujuan disimpan. Anda sudah masuk sebagai ${session.user.nama}.`);
+    showMember(`Persetujuan disimpan. Anda sudah masuk sebagai ${session.user.nama}.${catatan}`);
+    speakGuide(`Persetujuan disimpan. Anda sudah masuk sebagai ${session.user.nama}.${catatan}`);
     return;
   }
   tampilkan('guest');
-  say('Persetujuan disimpan. Silakan masuk atau daftar.', 'ok');
+  say(`Persetujuan disimpan. Silakan masuk atau daftar.${catatan}`, izinSitus ? 'ok' : 'info');
   $('guest-title').setAttribute('tabindex', '-1');
   $('guest-title').focus();
-  speakGuide(setujuText(await spokenShortcut()));
+  speakGuide(`${setujuText(await spokenShortcut())}${catatan}`);
 }
 
 async function tolak() {
