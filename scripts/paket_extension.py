@@ -202,7 +202,8 @@ def main(argv=None):
         print("          Tambahkan ke ALLOWED_ORIGINS server: chrome-extension://<ID Edge>, dipisah koma dengan ID ZIP.")
     elif info:
         print(f"ID      : {info['id']}")
-        print(f"Isi di server (Secrets Space / .env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}")
+        print(f"Isi di server (Vercel Environment Variables / .env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}"
+              ",chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn")
     else:
         print("ID      : (tanpa --key: ID berbeda di tiap komputer; untuk rilis production pakai --key)")
 

@@ -3,7 +3,7 @@
 // DUA instance fungsi yang memakai basis data yang sama; skema tidak dibuat saat cold start; batas body 4 MB.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -107,6 +107,27 @@ describe('api/index.js di peniru Vercel (VERCEL=1, SQLite berkas)', () => {
     assert.equal(r.status, 503);
     assert.equal(r.data.error.code, 'KONFIGURASI_BELUM_LENGKAP');
     assert.equal(/JWT_SECRET|pendek/.test(r.teks) || r.teks.includes(KUNCI_UJI), false);
+  });
+
+  it('galat lain saat cold start → 503 SERVER_BELUM_SIAP tanpa detail; permintaan berikutnya mencoba membangun ulang', async () => {
+    // Folder induk berkas SQLite adalah BERKAS biasa → mkdir gagal (galat umum, bukan skema/konfigurasi).
+    const penghalang = path.join(dir, 'penghalang');
+    writeFileSync(penghalang, 'bukan folder');
+    const s = await nyalakan(createHandler({ ...env(), SQLITE_PATH: path.join(penghalang, 'db.sqlite') }));
+    try {
+      const r1 = await panggil(s.base, 'GET', '/api/v1/health');
+      assert.equal(r1.status, 503);
+      assert.equal(r1.data.error.code, 'SERVER_BELUM_SIAP');
+      assert.equal(r1.teks.includes('penghalang'), false, 'path/pesan galat tidak dikirim ke klien');
+      assert.equal(r1.headers.get('cache-control'), 'no-store');
+      // Penyebab dihapus → instance yang sama membangun ulang (Promise gagal tidak disimpan): kini DB kosong.
+      rmSync(penghalang);
+      const r2 = await panggil(s.base, 'GET', '/api/v1/health');
+      assert.equal(r2.status, 503);
+      assert.equal(r2.data.error.code, 'DB_BELUM_DIMIGRASI');
+    } finally {
+      await new Promise((res) => s.server.close(res));
+    }
   });
 
   it('npm run db:migrate (sekali) → dua instance fungsi siap; /health mode direct + HSTS + CORS kedua ID', async () => {

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_IMAGE_BYTES } from '../../extension/shared/config.js';
-import { kompresKeBatas, SISI_MIN, ukuranAwal } from '../../extension/shared/kompres-gambar.js';
+import { kompresKeBatas, MUTU, SISI_MIN, ukuranAwal } from '../../extension/shared/kompres-gambar.js';
 
 // Encoder tiruan: ukuran JPEG sebanding piksel × mutu (cukup untuk menguji urutan langkah).
 function encoderTiruan(bytePerPikselPadaMutu1) {
@@ -51,6 +51,21 @@ test('tidak bisa muat sampai 320 px → hasil terkecil dikembalikan (pemanggil m
   assert.ok(hasil.size > MAX_IMAGE_BYTES);
   assert.equal(Math.min(...panggilan.map((p) => p[0])), hasil.w);
   assert.ok(hasil.w >= SISI_MIN);
+});
+
+test('ukuran JPEG tidak selalu mengecil saat mutu turun → tetap mengembalikan hasil TERKECIL (yang pertama bila sama)', async () => {
+  // JPEG nyata kadang membesar pada mutu lebih rendah (derau). Urutan ukuran per langkah: 0,9 / 0,8 / 0,7 / 0,6.
+  const ukuran = new Map([[0.9, 5_000_000], [0.8, 4_000_000], [0.7, 4_500_000], [0.6, 6_000_000]]);
+  const panggilan = [];
+  const encode = async (w, h, q) => {
+    panggilan.push([w, h, q]);
+    return { size: ukuran.get(q), w, h, q };
+  };
+  const hasil = await kompresKeBatas({ lebar: 1280, tinggi: 960, maksByte: MAX_IMAGE_BYTES, encode });
+  assert.deepEqual([hasil.w, hasil.q, hasil.size], [1280, 0.8, 4_000_000]);
+  assert.equal(panggilan.length % MUTU.length, 0);
+  assert.ok(panggilan.length > MUTU.length, 'ukuran juga diperkecil sebelum menyerah');
+  assert.ok(panggilan.every(([w, h]) => Math.max(w, h) >= SISI_MIN));
 });
 
 test('MAX_IMAGE_BYTES: base64 + JSON < 4 MiB (batas server) dan gambar ≤ 3 MB (batas gambar server)', () => {

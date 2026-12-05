@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra |
-| Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render); F13 & F1 revisi pada commit `8a121ce` (proxy); F14 (Midtrans Snap) 1 Des 2026 sore |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, F13, F1 revisi, F14, T-11..T-15, coverage 5.0a & 5.0b) |
+| Versi | 1.2.1; F6 dianalisis ulang (429 → istirahat) & F11 (cache) ditambahkan pada commit `9a49f50`; analisis F1–F7 pada 1.1.0 (commit `8904872`), F8–F9 & coverage baru pada commit `3b96eb6` + tes white box 30 Nov; F8 dianalisis ulang & F10 ditambahkan pada commit `f962bcb` (Render); F13 & F1 revisi pada commit `8a121ce` (proxy); F14 (Midtrans Snap) 1 Des 2026 sore; **1.2.2** (5 Des 2026): F15–F18 untuk Vercel (commit `e6698eb`) dan persetujuan data (commit `25f655c`) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (F8, F9, F10, T-06..T-10, coverage 5.0) dan 1 Desember 2026 (F6 revisi, F11, F12, F13, F1 revisi, F14, T-11..T-15, coverage 5.0a & 5.0b) dan **5 Desember 2026** (F15–F18, T-16..T-17, coverage 5.0c) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | White Box: basis path testing (McCabe) + code coverage |
@@ -64,6 +64,10 @@ dihitung oleh skrip, bukan diisi tangan. Skrip menolak dokumen bila (a) suatu ja
 | F12 | `GeminiCaptioner.describe_structured` | `ai-service/app/gemini.py:230` | JSON mode / mode teks Gemma, beralih otomatis (RF-10/PF-13) | 21 | 16 | 6 | **7** | 7 lulus | 0 |
 | F13 | middleware header keamanan (HSTS) | `backend/src/app.js:35` | HSTS di belakang proxy, CORS, preflight (RNF-07) | 13 | 10 | 4 | **5** | 5 lulus | 0 |
 | F14 | `create` (transaksi Premium) | `backend/src/services/paymentService.js:38` | Snap Midtrans Sandbox / simulasi; Snap ditolak → transaksi `gagal` (RF-24/25; temuan uji manual T-14) | 13 | 11 | 3 | **4** | 4 lulus | 0 |
+| F15 | `caption` (AI langsung, mode direct) | `backend/src/services/ai/directAiClient.js:106` | rantai Gemini → cadangan dari Node, istirahat di DB lintas instance, batas waktu total (PF-04/PF-13, Vercel) | 29 | 21 | 9 | **10** | 9 lulus | 1 |
+| F16 | gerbang persetujuan `requestDescription` + `hanyaPerangkat` | `extension/background.js:738`, `:810` | gambar tidak dikirim tanpa "Setuju" (RNF-13, Chrome Web Store) | 14 | 11 | 4 | **5** | 2 lulus, 3 [BELUM DIUJI] | 0 |
+| F17 | `kompresKeBatas` | `extension/shared/kompres-gambar.js:24` | gambar dikecilkan sampai muat batas body Vercel (RF-09) | 14 | 11 | 4 | **5** | 5 lulus | 0 |
+| F18 | `createHandler` → `handler` + `galatAwal` | `backend/api/index.js:32`, `:43` | cold start fungsi Vercel: 503 aman, bangun ulang (deploy, RNF-13) | 14 | 11 | 4 | **5** | 5 lulus | 0 |
 
 Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus, kode aplikasi tidak diubah):
 
@@ -74,6 +78,8 @@ Tes unit baru yang ditulis untuk jalur yang sebelumnya belum diuji (semua lulus,
 | `backend/test/whitebox-cache.test.js` (1 Des) | 7 | F11 K1–K7; K6 (hasil BLIP tidak di-cache) dan K2/K7 (kuota kembali) tidak punya padanan di tes lain |
 | `e2e/unit/whitebox-urutan.test.mjs` | 5 | F7 J1, J2, J4 dan nilai batas selisih tepat setengah tinggi |
 | `backend/test/whitebox-midtrans.test.js` (1 Des sore) | 9 | F14 M4 (Snap menolak → transaksi `gagal`, 502, tetap Gratis) **belum pernah diuji**; `createTransaction` gagal karena 401 / jaringan / 201 tanpa `redirect_url` / 500 (baris 28–29 `midtransClient.js` sebelumnya tidak tercakup) |
+| `backend/test/aiDirect.test.js`, `vercel.test.js`, `serverless.test.js` (5 Des) | 14 + 10 + 8 | F15 D1–D10; F18 V1–V4; V5 (`SERVER_BELUM_SIAP` + bangun ulang) ditambahkan saat analisis white box 5 Des 2026 |
+| `e2e/unit/kompres-gambar.test.mjs` (5 Des) | 6 | F17 K1–K4; K5 (ukuran JPEG tidak menurun, edge 6 → 2) ditambahkan saat analisis white box 5 Des 2026 |
 
 ## 4. Analisis per fungsi
 
@@ -2552,7 +2558,372 @@ Tes pelengkap di dalam node 6 (`midtransClient.createTransaction`): 401, jaringa
 "jaringan putus / timeout…", "201 tanpa redirect_url…", "500 dari Midtrans…", "Sandbox memakai app.sandbox.midtrans.com…").
 Kode aplikasi tidak diubah; semua tes lulus pada percobaan pertama.
 
+### F15 — Rantai AI langsung dari Node: Gemini → cadangan, istirahat di DB, batas waktu total (ditambahkan 5 Desember 2026)
+
+- **Fungsi:** `caption` di `createDirectAiClient` · **Lokasi:** `backend/src/services/ai/directAiClient.js:106` (baris 106–143) · **Kebutuhan:** RF-09, PF-04, PF-13, deploy Vercel
+- Di Vercel tidak ada layanan Python; rantai F6 dipindah ke Node. Bedanya dengan F6: status "istirahat" disimpan di
+  tabel `istirahat_provider` (dibagi semua instance fungsi), dan ada **batas waktu total** `AI_TIMEOUT_MS` agar
+  fungsi tidak melewati 60 detik Vercel Hobby.
+
+**1. Potongan kode** (nomor = nomor baris di berkas):
+
+```javascript
+106  async function caption({ imageBase64, mime = 'image/jpeg', lang, context }) {
+107    if (!DIRECT_MIMES.has(mime)) {
+108      throw new AppError(415, 'IMAGE_UNSUPPORTED', '…Perbarui extension NaraVisi ke versi 1.2.2…');
+110    }
+111    if (!links.length) throw Errors.aiUnavailable();
+112    const started = clock();
+113    const deadline = started + timeoutMs;
+114    const resting = await restStore.resting();
+115    const errors = [];
+116    let data = null;
+117    let used = null;
+118    for (const link of links) {
+119      const rest = resting.get(restKey(link));
+120      if (rest) {
+121        errors.push(new ProviderError('MODEL_BUSY', `Kuota ${link.provider} sedang habis.`, { retryAfter: rest }));
+122        continue;
+123      }
+124      const sisa = deadline - clock();
+125      if (sisa < SISA_MIN_MS) {
+126        errors.push(new ProviderError('MODEL_TIMEOUT', 'Batas waktu AI habis.'));
+127        break;
+128      }
+129      try {
+130        data = await link.describe({ base64: imageBase64, mime, lang, context, timeoutMs: sisa });
+131        used = link;
+132        break;
+133      } catch (err) {
+134        if (!(err instanceof ProviderError) || !FALLBACK_CODES.has(err.code)) throw toAppError(err);
+135        if (err.code === 'MODEL_BUSY' && err.retryAfter) await restStore.rest(restKey(link), err.retryAfter);
+136        console.warn(`Provider ${restKey(link)} gagal (${err.code}); mencoba berikutnya.`);
+137        errors.push(err);
+138      }
+139    }
+140    if (!data) {
+142      throw toAppError(errors.find((e) => e.code === 'MODEL_BUSY') ?? errors[0] ?? …);
+143    }
+144    return { text: composeText(data, lang), … };
+```
+
+**Pemetaan node → baris kode:**
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 107 | MIME jpeg/png/webp? | **keputusan** |
+| 2 | 108 | throw 415 `IMAGE_UNSUPPORTED` | proses |
+| 3 | 111 | rantai kosong (tanpa kunci)? | **keputusan** |
+| 4 | 111 | throw `AI_UNAVAILABLE` | proses |
+| 5 | 112–117 | tenggat = mulai + `AI_TIMEOUT_MS`; baca istirahat dari DB | proses |
+| 6 | 118 | masih ada link berikutnya? | **keputusan** |
+| 7 | 119–120 | link sedang istirahat (dari DB)? | **keputusan** |
+| 8 | 121–122 | catat `MODEL_BUSY`, lanjut | proses |
+| 9 | 124–125 | sisa waktu < `SISA_MIN_MS`? | **keputusan** |
+| 10 | 126–127 | catat `MODEL_TIMEOUT`, keluar loop | proses |
+| 11 | 130 | `describe` berhasil? | **keputusan** |
+| 12 | 131–132 | simpan hasil, keluar loop | proses |
+| 13 | 134 | galat boleh dialihkan (`FALLBACK_CODES`)? | **keputusan** |
+| 14 | 134 | throw (mis. `AI_BLOCKED`) | proses |
+| 15 | 135 | `MODEL_BUSY` dengan `retryAfter`? | **keputusan** |
+| 16 | 135 | simpan istirahat ke DB (`GREATEST`) | proses |
+| 17 | 136–137 | catat galat, link berikutnya | proses |
+| 18 | 140 | tidak ada hasil? | **keputusan** |
+| 19 | 142 | throw `AI_BUSY` / galat pertama | proses |
+| 20 | 144 | return teks | proses |
+| 21 | – | Selesai | akhir |
+
+**2. Flow graph**
+
+```mermaid
+flowchart TD
+  n1((1)) -->|Y| n3((3))
+  n1 -->|T| n2((2))
+  n2 --> n21((21))
+  n3 -->|Y| n4((4))
+  n3 -->|T| n5((5))
+  n4 --> n21
+  n5 --> n6((6))
+  n6 -->|Y| n7((7))
+  n6 -->|T| n18((18))
+  n7 -->|Y| n8((8))
+  n7 -->|T| n9((9))
+  n8 --> n6
+  n9 -->|Y| n10((10))
+  n9 -->|T| n11((11))
+  n10 --> n18
+  n11 -->|Y| n12((12))
+  n11 -->|T| n13((13))
+  n12 --> n18
+  n13 -->|T| n14((14))
+  n13 -->|Y| n15((15))
+  n14 --> n21
+  n15 -->|Y| n16((16))
+  n15 -->|T| n17((17))
+  n16 --> n17
+  n17 --> n6
+  n18 -->|Y| n19((19))
+  n18 -->|T| n20((20))
+  n19 --> n21
+  n20 --> n21
+```
+
+**3. Cyclomatic Complexity**
+
+- **E = 29**, **N = 21**, node predikat **P = 9** (node 1, 3, 6, 7, 9, 11, 13, 15, 18).
+- Cara 1: V(G) = 29 − 21 + 2 = **10**; Cara 2: V(G) = 9 + 1 = **10**.
+
+**4. Jalur independen**
+
+Rank maksimum vektor-edge dari **semua jalur yang layak** = **9** (dihitung dengan eliminasi Gauss atas 53 jalur layak
+dengan loop ≤ 3 putaran). Satu arah basis tidak layak: edge 6 → 18 pada **putaran pertama** (keluar loop tanpa mencoba
+link mana pun) mustahil karena node 3 sudah memastikan rantai tidak kosong; selain itu node 18 selalu "tidak" setelah
+node 12 dan "ya" setelah node 10/loop habis (korelasi data). Sembilan jalur di bawah (rank 9) melalui **29/29 edge**.
+
+- **D1:** 1 → 2 → 21
+- **D2:** 1 → 3 → 4 → 21
+- **D3:** 1 → 3 → 5 → 6 → 7 → 9 → 11 → 12 → 18 → 20 → 21
+- **D4:** 1 → 3 → 5 → 6 → 7 → 9 → 11 → 13 → 14 → 21
+- **D5:** 1 → 3 → 5 → 6 → 7 → 9 → 11 → 13 → 15 → 16 → 17 → 6 → 7 → 9 → 11 → 12 → 18 → 20 → 21
+- **D6:** 1 → 3 → 5 → 6 → 7 → 8 → 6 → 7 → 9 → 11 → 12 → 18 → 20 → 21
+- **D7:** 1 → 3 → 5 → 6 → 7 → 9 → 11 → 13 → 15 → 17 → 6 → 7 → 9 → 11 → 12 → 18 → 20 → 21
+- **D8:** 1 → 3 → 5 → 6 → 7 → 9 → 11 → 13 → 15 → 17 → 6 → 7 → 9 → 10 → 18 → 19 → 21
+- **D9:** 1 → 3 → 5 → 6 → 7 → 8 → 6 → 7 → 8 → 6 → 18 → 19 → 21
+- (tambahan) **D10:** dua link 429 berturut-turut → 6 → 18 → 19 (kombinasi linear D5 & D9, tetap diuji)
+
+**5. Kasus uji per jalur** (`backend/test/aiDirect.test.js`, Gemini tiruan HTTP di `test/support/geminiTiruan.js`)
+
+| Jalur | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes |
+|---|---|---|---|---|---|
+| D1 | `mime: image/gif` | 415 `IMAGE_UNSUPPORTED` | sesuai | Lulus | "GIF/BMP → 415 …" |
+| D2 | tanpa `GEMINI_API_KEY`/OpenRouter/HF | `AI_UNAVAILABLE`; `/health` `tanpa_kunci` | sesuai | Lulus | idem |
+| D3 | Gemini menjawab JSON | teks disusun; kunci hanya di header | sesuai | Lulus | "Gemini menjawab JSON terstruktur …" |
+| D4 | `finishReason: SAFETY` | `AI_BLOCKED`, model kedua tidak dipanggil | sesuai | Lulus | "filter keamanan → AI_BLOCKED …" |
+| D5 | model-a 429 RetryInfo 40 dtk | model-b menjawab; baris `gemini:model-a` di DB, > 35 dtk | sesuai | Lulus | "429 pada model pertama …" (panggilan 1) |
+| D6 | klien **baru** (instance lain), DB sama | model-a tidak dipanggil; model-b menjawab | sesuai | Lulus | idem (panggilan 2) |
+| D7 | Gemini 503 terus | 1 ulangan lalu OpenRouter; `fallback: true` | sesuai | Lulus | "503 diulang sekali lalu cadangan OpenRouter …" |
+| D8 | Gemini lambat 3 dtk, `AI_TIMEOUT_MS` 1,2 dtk | `AI_TIMEOUT` < 2,9 dtk | sesuai | Lulus | "batas waktu total …" |
+| D9 | semua model istirahat | `AI_BUSY`, 0 panggilan Gemini | sesuai | Lulus | "kuota harian …" (panggilan 2) |
+| D10 | semua model 429 harian | `AI_BUSY`; 2 baris istirahat > 60 dtk | sesuai | Lulus | "kuota harian …" (panggilan 1) |
+
+### F16 — Gerbang persetujuan data: gambar tidak dikirim tanpa "Setuju" (ditambahkan 5 Desember 2026)
+
+- **Fungsi:** awal `requestDescription` + `hanyaPerangkat` · **Lokasi:** `extension/background.js:738` dan `:810` (baris 810–822) · **Kebutuhan:** RNF-13, kebijakan Chrome Web Store (prominent disclosure)
+
+```javascript
+738  if ((await bacaPersetujuan())?.status !== 'setuju') return hanyaPerangkat({ src, dataUrl, auto, context }, sender);
+     …
+810  async function hanyaPerangkat({ src, dataUrl, auto, context }, sender) {
+811    if (auto) throw new NvError('CONSENT_REQUIRED', 'Mode otomatis butuh persetujuan pengiriman gambar.');
+812    const tts = await getTts();
+       …                                   // 813–817: lapis lokal (OCR, benda, QR) + AI di perangkat, tanpa reqId
+819    if (perangkat) sederhana = [`${perangkat.sumber}: ${perangkat.teks}`, …QR].filter(Boolean).join(' ');
+820    else if (lokal) sederhana = kalimatSederhanaLengkap(lokal, opsi);
+821    throw new NvError('CONSENT_REQUIRED', PESAN_TANPA_PERSETUJUAN, { sederhana, pembuka: … });
+822  }
+```
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 738 | status persetujuan = `setuju`? | **keputusan** |
+| 2 | 739– | lanjut ke server (alur lama) | proses |
+| 3 | 811 | mode otomatis? | **keputusan** |
+| 4 | 811 | throw `CONSENT_REQUIRED` (otomatis) | proses |
+| 5 | 812–817 | jalankan lapis lokal & AI di perangkat | proses |
+| 6 | 819 | ada hasil AI di perangkat? | **keputusan** |
+| 7 | 819 | kalimat dari AI di perangkat (+ QR) | proses |
+| 8 | 820 | ada hasil lapis lokal? | **keputusan** |
+| 9 | 820 | `kalimatSederhanaLengkap` | proses |
+| 10 | 821 | throw `CONSENT_REQUIRED` + `sederhana`/`pembuka` | proses |
+| 11 | – | Selesai | akhir |
+
+```mermaid
+flowchart TD
+  n1((1)) -->|Y| n2((2))
+  n1 -->|T| n3((3))
+  n2 --> n11((11))
+  n3 -->|Y| n4((4))
+  n3 -->|T| n5((5))
+  n4 --> n11
+  n5 --> n6((6))
+  n6 -->|Y| n7((7))
+  n6 -->|T| n8((8))
+  n7 --> n10((10))
+  n8 -->|Y| n9((9))
+  n8 -->|T| n10
+  n9 --> n10
+  n10 --> n11
+```
+
+- **E = 14**, **N = 11**, **P = 4** (node 1, 3, 6, 8) → V(G) = 14 − 11 + 2 = **5** = 4 + 1.
+
+| Jalur | Urutan | Input | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|
+| G1 | 1 → 2 → 11 | `status: setuju` | alur server seperti sebelumnya | semua langkah deskripsi E2E (142/142) memakai persetujuan `setuju` | Lulus |
+| G2 | 1 → 3 → 4 → 11 | `status: tolak`, pesan `auto: 'page'` langsung ke `requestDescription` | `CONSENT_REQUIRED` tanpa memanggil server | [BELUM DIUJI] langsung: E2E membuktikan `autoDescribePage` berhenti lebih awal (`tanpa-persetujuan`), sehingga baris 811 adalah pertahanan kedua | [BELUM DIUJI] |
+| G3 | 1 → 3 → 5 → 6 → 8 → 9 → 10 → 11 | `status: tolak`, detektor lokal tiruan lengkap, AI perangkat tidak ada | dibacakan sekali "Gambar tidak dikirim ke server. Hasil pengenalan di perangkat: Deskripsi sederhana (tanpa AI): …"; AI server tidak dipanggil; kuota & riwayat tetap | sesuai (E2E "Tanpa persetujuan data: …") | Lulus |
+| G4 | 1 → 3 → 5 → 6 → 7 → 10 → 11 | `status: tolak`, AI bawaan Chrome / Florence-2 menjawab | kalimat AI di perangkat dengan sumbernya | [BELUM DIUJI] (E2E belum punya tiruan AI di perangkat untuk jalur tanpa persetujuan) | [BELUM DIUJI] |
+| G5 | 1 → 3 → 5 → 6 → 8 → 10 → 11 | `status: tolak`, tidak ada yang dikenali | hanya pesan "belum disetujui", tanpa pembuka | [BELUM DIUJI] | [BELUM DIUJI] |
+
+Pembuka Alt+Shift+K (`handleScanCommand`, baris 95–111) diuji E2E: belum memilih → pemberitahuan dibuka (BB-PST-03);
+"Hanya fitur di perangkat" → panel tanpa akun (BB-PST-04). Celah G2/G4/G5 dicatat sebagai T-16.
+
+### F17 — Kompres gambar sampai muat batas server (ditambahkan 5 Desember 2026)
+
+- **Fungsi:** `kompresKeBatas` · **Lokasi:** `extension/shared/kompres-gambar.js:24` (baris 24–37) · **Kebutuhan:** RF-09, batas body Vercel 4,5 MB
+
+```javascript
+24  export async function kompresKeBatas({ lebar, tinggi, maksByte, encode }) {
+25    let { lebar: w, tinggi: h } = ukuranAwal(lebar, tinggi);
+26    let terkecil = null;
+27    for (;;) {
+28      for (const q of MUTU) {
+29        const hasil = await encode(w, h, q);
+30        if (hasil.size <= maksByte) return hasil;
+31        if (!terkecil || hasil.size < terkecil.size) terkecil = hasil;
+32      }
+33      if (Math.max(w, h) * LANGKAH_SKALA < SISI_MIN) return terkecil;
+34      w = Math.max(1, Math.round(w * LANGKAH_SKALA));
+35      h = Math.max(1, Math.round(h * LANGKAH_SKALA));
+36    }
+37  }
+```
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 25–26 | ukuran awal (sisi ≤ 1280), `terkecil = null` | proses |
+| 2 | 28 | masih ada mutu (0,9/0,8/0,7/0,6)? | **keputusan** |
+| 3 | 29 | encode JPEG | proses |
+| 4 | 30 | ukuran ≤ batas? | **keputusan** |
+| 5 | 30 | return hasil | proses |
+| 6 | 31 | lebih kecil dari `terkecil`? | **keputusan** |
+| 7 | 31 | `terkecil = hasil` | proses |
+| 8 | 33 | sisi × 0,75 < 320 px? | **keputusan** |
+| 9 | 33 | return `terkecil` | proses |
+| 10 | 34–35 | perkecil 75 % | proses |
+| 11 | – | Selesai | akhir |
+
+```mermaid
+flowchart TD
+  n1((1)) --> n2((2))
+  n2 -->|Y| n3((3))
+  n2 -->|T| n8((8))
+  n3 --> n4((4))
+  n4 -->|Y| n5((5))
+  n4 -->|T| n6((6))
+  n5 --> n11((11))
+  n6 -->|Y| n7((7))
+  n6 -->|T| n2
+  n7 --> n2
+  n8 -->|Y| n9((9))
+  n8 -->|T| n10((10))
+  n9 --> n11
+  n10 --> n2
+```
+
+- **E = 14**, **N = 11**, **P = 4** (node 2, 4, 6, 8) → V(G) = **5**.
+
+| Jalur | Urutan | Input (encoder tiruan) | Hasil Diharapkan | Hasil Aktual | Status | Nama tes (`e2e/unit/kompres-gambar.test.mjs`) |
+|---|---|---|---|---|---|---|
+| K1 | 1 → 2 → 3 → 4 → 5 → 11 | 0,5 B/piksel | satu encode mutu 0,9 | sesuai | Lulus | "gambar yang sudah muat …" |
+| K2 | 1 → 2 → 3 → 4 → 6 → 7 → 2 → … → 4 → 5 | 3 B/piksel | 0,9 → 0,8 → 0,7 muat | sesuai | Lulus | "terlalu besar …" (bagian 1) |
+| K3 | … 2 → 8 → 10 → 2 → 3 → 4 → 5 | 10 B/piksel | keempat mutu gagal → 960 px | sesuai | Lulus | "terlalu besar …" (bagian 2) |
+| K4 | … 2 → 8 → 9 → 11 | 10⁶ B/piksel | tidak muat sampai 320 px → terkecil dikembalikan | sesuai | Lulus | "tidak bisa muat sampai 320 px …" |
+| K5 | … 4 → 6 → 2 (hasil **tidak** lebih kecil) | ukuran per mutu 5,0/4,0/4,5/6,0 MB (JPEG nyata bisa membesar) | dikembalikan 1280 px mutu 0,8 (terkecil pertama) | sesuai (tes ditambahkan 5 Des 2026; lulus pada percobaan pertama, kode tidak diubah) | Lulus | "ukuran JPEG tidak selalu mengecil …" |
+
+### F18 — Handler fungsi Vercel: cold start, 503 yang aman, bangun ulang (ditambahkan 5 Desember 2026)
+
+- **Fungsi:** `createHandler` → `handler` + `galatAwal` · **Lokasi:** `backend/api/index.js:32` dan `:43` (baris 32–65) · **Kebutuhan:** deploy Vercel, RNF-13 (tidak membocorkan konfigurasi)
+
+```javascript
+32  function galatAwal(err) {
+33    if (err instanceof SchemaNotReadyError) return { code: 'DB_BELUM_DIMIGRASI', … };
+36    if (err instanceof ConfigError) return { code: 'KONFIGURASI_BELUM_LENGKAP', … };
+39    return { code: 'SERVER_BELUM_SIAP', … };
+40  }
+45  return async function handler(req, res) {
+46    aplikasi ??= bangun(env).catch((err) => { aplikasi = null; throw err; });
+50    let app;
+51    try {
+52      app = await aplikasi;
+53    } catch (err) {
+55      console.error(`NaraVisi belum siap: ${err.name}: ${err.message}`);
+56      res.statusCode = 503;  …  res.end(JSON.stringify({ error: galatAwal(err) }));
+61      return;
+62    }
+63    app(req, res);
+64  };
+```
+
+| Node | Baris | Isi | Jenis |
+|---|---|---|---|
+| 1 | 46 | `aplikasi` belum ada (cold start / gagal sebelumnya)? | **keputusan** |
+| 2 | 46 | `bangun(env)`: config, DB, cek skema, AI | proses |
+| 3 | 52 | `await aplikasi` berhasil? | **keputusan** |
+| 4 | 33 | skema belum dimigrasi? | **keputusan** |
+| 5 | 34 | `DB_BELUM_DIMIGRASI` | proses |
+| 6 | 36 | galat konfigurasi? | **keputusan** |
+| 7 | 37 | `KONFIGURASI_BELUM_LENGKAP` | proses |
+| 8 | 39 | `SERVER_BELUM_SIAP` | proses |
+| 9 | 55–61 | log server; jawab 503 JSON `no-store` | proses |
+| 10 | 63 | teruskan ke aplikasi Express | proses |
+| 11 | – | Selesai | akhir |
+
+```mermaid
+flowchart TD
+  n1((1)) -->|Y| n2((2))
+  n1 -->|T| n3((3))
+  n2 --> n3
+  n3 -->|Y| n10((10))
+  n3 -->|T| n4((4))
+  n4 -->|Y| n5((5))
+  n4 -->|T| n6((6))
+  n6 -->|Y| n7((7))
+  n6 -->|T| n8((8))
+  n5 --> n9((9))
+  n7 --> n9
+  n8 --> n9
+  n9 --> n11((11))
+  n10 --> n11
+```
+
+- **E = 14**, **N = 11**, **P = 4** (node 1, 3, 4, 6) → V(G) = **5**.
+
+| Jalur | Urutan | Input | Hasil Diharapkan | Hasil Aktual | Status | Nama tes (`backend/test/vercel.test.js`) |
+|---|---|---|---|---|---|---|
+| V1 | 1 → 2 → 3 → 10 → 11 | DB sudah `db:migrate`, permintaan pertama | 200 `/health` mode direct | sesuai | Lulus | "npm run db:migrate (sekali) → dua instance fungsi siap …" |
+| V2 | 1 → 3 → 10 → 11 | permintaan berikutnya di instance yang sama | aplikasi dipakai ulang | sesuai | Lulus | idem + "deskripsi lewat Gemini tiruan …" |
+| V3 | 1 → 2 → 3 → 4 → 5 → 9 → 11 | DB kosong | 503 `DB_BELUM_DIMIGRASI`, tidak ada tabel dibuat | sesuai | Lulus | "skema belum dimigrasi → 503 …" |
+| V4 | 1 → 2 → 3 → 4 → 6 → 7 → 9 → 11 | production, `JWT_SECRET` pendek | 503 `KONFIGURASI_BELUM_LENGKAP`; nama/nilai variabel tidak ada di respons | sesuai | Lulus | "konfigurasi production tidak lengkap → 503 …" |
+| V5 | 1 → 2 → 3 → 4 → 6 → 8 → 9 → 11, lalu V3 | folder induk SQLite adalah berkas biasa; lalu berkas dihapus | 503 `SERVER_BELUM_SIAP` tanpa path, `no-store`; permintaan kedua membangun ulang → `DB_BELUM_DIMIGRASI` | sesuai (tes ditambahkan 5 Des 2026; lulus pada percobaan pertama, kode tidak diubah) | Lulus | "galat lain saat cold start → 503 SERVER_BELUM_SIAP …" |
+
 ## 5. Code coverage
+
+### 5.0c Pembaruan 5 Desember 2026 (1.2.2: Vercel, persetujuan data)
+
+Dijalankan 5 Desember 2026 setelah tes F17 K5 & F18 V5 ditambahkan. Log agen:
+`backend-bagianD-coverage.log`, `ext-unit-bagianD-coverage.log` (folder bukti sesi agen; ringkasan di bawah).
+
+| Suite | Tes | Statement % | Branch % | Function % |
+|---|---|---|---|---|
+| Backend (`backend/test`) | **322/322** lulus | **93.95** | **87.25** | **93.78** |
+| Logika extension (`e2e/unit`) | **125/125** lulus | **94.19** | **88.23** | **91.89** |
+| E2E (Chromium + extension asli) | **142/142** skenario lulus (sebelum Bagian D; Bagian D tidak mengubah kode extension) | – | – | – |
+
+Persentase backend turun dibanding 5.0b karena berkas baru ikut diukur (skrip `scripts/*.js` dan `db/index.js` jalur
+MySQL yang hanya berjalan di server sungguhan).
+
+| Modul baru / berubah | Statement % | Branch % | Function % | Baris belum tercakup |
+|---|---|---|---|---|
+| `backend/api/index.js` (F18) | **100.00** | 93.33 | 100.00 | – |
+| `backend/src/services/ai/directAiClient.js` (F15) | 97.09 | 89.86 | 100.00 | 37-39, 46-47 (pesan log pembantu) |
+| `backend/src/lib/descriptionCache.js` (cache di DB) | 100.00 | 94.87 | 100.00 | – |
+| `backend/src/lib/rateLimit.js` (batas login di DB) | 95.65 | 91.67 | 100.00 | 24-25 |
+| `backend/src/services/aiFactory.js` | 93.33 | 66.67 | 100.00 | 14 |
+| `backend/src/db/index.js` | 62.40 | 87.80 | 81.82 | 117-172, 201-209, 224-253 (jalur MySQL/TiDB; dibuktikan saat DP-25 [BELUM DIUJI]) |
+| `extension/shared/kompres-gambar.js` (F17) | **100.00** | **100.00** | 100.00 | – |
+
+F16 (`background.js`) tidak terukur coverage karena berjalan di service worker; dibuktikan lewat E2E.
 
 ### 5.0b Pembaruan 1 Desember 2026 sore (setelah perbaikan proxy, tes F14, uji online)
 
@@ -2804,6 +3175,8 @@ Untuk branch coverage, pasang `pytest-cov` (`pip install pytest-cov`, lalu `pyte
 | T-14 | (1 Des 2026, uji manual pemilik proyek) Snap Midtrans tidak terbuka: server key **Production** dipakai, padahal server memakai endpoint Sandbox (`MIDTRANS_IS_PRODUCTION=false`). Jalur F14 M4 (Snap menolak) belum pernah punya tes. | Kesalahan konfigurasi + celah tes | Kunci diganti ke Sandbox → Snap terbuka Rp15.000 (BLACKBOX BB-MID-02). Ditambah `backend/test/whitebox-midtrans.test.js` (F14 M1–M4 + 5 tes `createTransaction`); terbukti server menandai transaksi `gagal`, menjawab 502, tidak membocorkan kunci, akun tetap Gratis. Kode tidak diubah. Saran: peringatan saat start bila awalan kunci tidak cocok dengan mode (perlu dicek dulu apakah semua kunci Sandbox berawalan `SB-`). |
 
 | T-15 | (1 Des 2026, uji manual) Jenis suara baru berlaku setelah tombol **Simpan** diklik; tanpa Simpan suara tetap default. | Kegunaan (sesuai rancangan, bukan bug) | Tidak diubah. **Rekomendasi:** simpan otomatis saat jenis suara dipilih, lalu bacakan "Pengaturan disimpan". |
+| T-16 | (5 Des 2026) F16 G2, G4, G5 **belum punya tes langsung**: mode otomatis yang sampai ke `requestDescription` tanpa persetujuan (dijaga lebih dulu oleh `autoDescribePage`, terbukti E2E), hasil AI di perangkat tanpa persetujuan, dan tidak ada yang dikenali. | Celah tes | Belum ditambah (perlu tiruan AI di perangkat di E2E). Ditandai [BELUM DIUJI]; disarankan langkah E2E tambahan. |
+| T-17 | (5 Des 2026) **Chrome Web Store menolak 1.2.1** (kode yang di-host jarak jauh, BLACKBOX TB-08). Penyebab di luar jalur F1–F14: bundel Tesseract.js & Transformers.js memuat alamat bawaan cdn.jsdelivr.net. | Kepatuhan toko (bukan logika aplikasi) | Diperbaiki commit `6290c28` (tambalan vendor + audit di setiap build + E2E CDN diblokir). Jalur baru Vercel & persetujuan dianalisis sebagai F15–F18. |
 
 Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan diperbaiki **3 bug** (T-06..T-08),
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
@@ -2827,8 +3200,17 @@ jalur utama pindah ke Render.
 | F12 `GeminiCaptioner.describe_structured` | 7 | 7 | 7 | 0 |
 | F13 middleware header keamanan (HSTS) | 5 | 5 | 5 | 0 |
 | F14 `create` (transaksi Premium, Midtrans) | 4 | 4 | 4 | 0 |
-| **Total** | **107** | **107** | **103** | **4** |
+| F15 `caption` (AI langsung, Vercel) | 10 | 10 | 9 | 1 |
+| F16 gerbang persetujuan data | 5 | 5 | 2 (3 [BELUM DIUJI], T-16) | 0 |
+| F17 `kompresKeBatas` | 5 | 5 | 5 | 0 |
+| F18 handler fungsi Vercel | 5 | 5 | 5 | 0 |
+| **Total** | **132** | **132** | **124** | **5** |
 
+0. **Pembaruan 5 Desember 2026 (1.2.2):** F15–F18 ditambahkan untuk kode Vercel dan persetujuan data. Dari 25 jalur
+   dasar baru: 21 lulus, 1 infeasible (F15, rank jalur layak = 9 < V(G) = 10, dihitung dengan eliminasi Gauss), 3
+   [BELUM DIUJI] (F16 G2/G4/G5, T-16). Dua tes ditambahkan tanpa mengubah kode (F17 K5, F18 V5); keduanya lulus pada
+   percobaan pertama. Semua suite lulus 5 Des 2026: backend 322/322, unit extension 125/125, ai-service 170/170 (+22
+   subtes), E2E 142/142, uji tanpa CDN 5/5.
 1. Keempat belas fungsi memberi nilai V(G) yang **sama dengan tiga cara** (E − N + 2, P + 1, jumlah region). Kompleksitas
    tertinggi ada di `decodeImagePayload` (V(G) = 15) karena banyak pemeriksaan masukan berurutan; semuanya keputusan
    sederhana yang langsung menolak, sehingga mudah diuji satu per satu.

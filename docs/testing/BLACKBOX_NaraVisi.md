@@ -5,8 +5,8 @@
 | Butir | Keterangan |
 |---|---|
 | Nama aplikasi | NaraVisi — extension Chrome pendeskripsi gambar untuk pengguna tunanetra (extension + backend REST + layanan AI) |
-| Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2`; **1.2.2** (3 Des 2026: simpan otomatis jenis suara, commit `17dead4`; peringatan kunci ganda `.env`, commit `189c6a4`; `db:penguji --reset-sandi`, commit `b6a54cb`) |
-| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7–5.8: tahan kuota habis, uji asap, proxy; bagian 6: hasil uji online Back4app & ngrok serta uji manual Chrome/Edge/Midtrans Sandbox/GitHub Pages) dan **3 Desember 2026** (bagian 6.1: pembayaran Sandbox end-to-end, riwayat, Chrome Web Store, akun penguji; temuan TB-05..TB-07) |
+| Versi | 1.2.1 (`extension/manifest.json`); tahan kuota AI habis pada commit `9a49f50`, uji asap server pada commit `e2f5f78`; pengujian awal pada 1.1.0 (commit `8904872`), pembaruan pasca perbaikan bug & deploy pada commit `3b96eb6`, pembaruan Render pada commit `f962bcb`, Back4app Containers (jalur utama) pada commit `a573fe2`; **1.2.2** (3 Des 2026: simpan otomatis jenis suara, commit `17dead4`; peringatan kunci ganda `.env`, commit `189c6a4`; `db:penguji --reset-sandi`, commit `b6a54cb`; **5 Des 2026**: nol kode jarak jauh, commit `6290c28`; Vercel + TiDB, commit `e6698eb`; persetujuan data & kepatuhan Chrome Web Store, commit `25f655c`) |
+| Tanggal pengujian | 29 November 2026; diperbarui 30 November 2026 (bagian 5–6, termasuk 5.5 Render dan 5.6 Back4app) dan 1 Desember 2026 (bagian 5.7–5.8: tahan kuota habis, uji asap, proxy; bagian 6: hasil uji online Back4app & ngrok serta uji manual Chrome/Edge/Midtrans Sandbox/GitHub Pages) dan **3 Desember 2026** (bagian 6.1: pembayaran Sandbox end-to-end, riwayat, Chrome Web Store, akun penguji; temuan TB-05..TB-07) dan **5 Desember 2026** (bagian 5.9: penolakan Chrome Web Store TB-08, kode jarak jauh, persetujuan data, batas body 4 MB, state serverless Vercel; DP-24..DP-29) |
 | Penguji | Ahmad Rafif Rafi |
 | Mata kuliah | Implementasi dan Pengujian Perangkat Lunak (IPPL) — tahap 100% |
 | Jenis pengujian | Black Box (fungsional), berdasarkan SRS NaraVisi v1.1 (RF-01..RF-30) dan fitur tambahan PF-01..PF-13 |
@@ -410,6 +410,64 @@ Perbaikan atas temuan uji asap **nyata** Back4app (DP-19, DP-20, bagian 6). Tes 
 | BB-PRX-08 | Deploy | Uji asap lewat proxy HTTPS tiruan **1 hop** (seperti ngrok) | proxy Node HTTPS (sertifikat uji sementara) → backend development `TRUST_PROXY=1` + ai-service mock | `node scripts/uji-asap-server.mjs --url https://127.0.0.1:8443` | semua LULUS; HSTS ada; 429 pada percobaan ke-11 | 1 Des 2026 09.43 WITA: semua LULUS; `max-age=15552000; includeSubDomains`; 429 ke-11 ("batas per IP bekerja"). `LAMPIRAN/uji-online/uji-asap-proxy-1hop-2026-12-01.txt` | Lulus (lokal) |
 | BB-PRX-09 | Deploy | Reproduksi proxy **berlapis** (dugaan Back4app): hop dalam menambah IP yang berganti & meneruskan `X-Forwarded-Proto: http` | idem, mode `berlapis`, backend **development** | idem | rate limit tetap 429 (oleh batas per akun, ke-21); HSTS tidak ada karena development tanpa `PUBLIC_URL` production (mereproduksi temuan a; di production jalur BB-PRX-01 yang berlaku) | 1 Des 2026: 429 pada percobaan ke-21 ("yang menahan batas per AKUN"); HSTS TIDAK ADA (sesuai dugaan, reproduksi). `LAMPIRAN/uji-online/uji-asap-proxy-berlapis-2026-12-01.txt` | Lulus (reproduksi) |
 
+### 5.9 Chrome Web Store 1.2.2 & deploy Vercel (5 Desember 2026)
+
+Perbaikan atas penolakan Chrome Web Store (TB-08) dan persiapan server 24 jam di Vercel + TiDB Cloud Starter.
+Semua kasus di bawah dijalankan agen di laptop (tes otomatis atau peniru Vercel lokal `npm run vercel:lokal` dengan
+Gemini tiruan); deploy Vercel sungguhan ada di bagian 6 (DP-24..DP-29). Bukti audit: `LAMPIRAN/audit-remote-code-1.2.2.md`.
+Kode uji: A = `e2e/unit/*.test.mjs`, E = `e2e/run.mjs`, C = `e2e/tanpa-cdn.mjs`, B = `backend/test/*.test.js`.
+
+**5.9.1 Kode jarak jauh (remote code)**
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-RC-01 | CWS (MV3) | Audit mereproduksi penolakan 1.2.1 | `dist/naravisi-extension-1.2.1-edge.zip` | `node scripts/audit-remote-code.mjs <zip>` | GAGAL dengan URL KODE jsdelivr | 5 Des 2026: GAGAL, 4 KODE (worker/inti/bahasa Tesseract, ORT di Transformers.js) — sesuai penolakan | Lulus |
+| BB-RC-02 | CWS (MV3) | Folder `extension/` setelah tambalan | `npm run vendor` | `node scripts/audit-remote-code.mjs extension` | BERSIH, KODE 0, tidak ada URL tak dikenal | 5 Des 2026: BERSIH, 16 URL (DATA 3, DOKUMEN 7, NAMESPACE 2, CONTOH 4) | Lulus |
+| BB-RC-03 | CWS (MV3) | Tambalan vendor tepat & idempoten | bundel asli Tesseract 7.0.0, Transformers.js 4.3.2 | A:tambal-vendor (5 tes) | 4 pola diganti persis; dijalankan ulang tidak berubah; pola berubah / CDN tersisa → galat | Sesuai, 5/5 lulus | Lulus |
+| BB-RC-04 | CWS (MV3) | Aturan audit (EP) | URL tak dikenal; `import()`/`importScripts` jarak jauh; `eval` di kode sendiri; `key` di paket toko | A:audit-remote-code (7 tes) | masing-masing GAGAL; URL data/dokumen/contoh lolos | Sesuai, 7/7 lulus | Lulus |
+| BB-RC-05 | CWS (MV3) | Build dibatalkan bila ada kode jarak jauh | paket dengan URL CDN | A:paket-extension | ZIP dihapus, keluar 1; paket bersih mencetak "Audit : kode jarak jauh BERSIH" | Sesuai | Lulus |
+| BB-RC-06 | PF-05, PF-06, PF-10 | Fitur di perangkat dengan CDN diblokir (folder) | resolver Chromium `MAP * ~NOTFOUND` kecuali huggingface/hf.co/localhost | C (folder) | OCR, deteksi benda, Florence-2 jalan; net-log: 0 permintaan CDN | 5 Des 2026: 5/5 lulus; extension hanya ke huggingface.co×141, us.aws.cdn.hf.co×24 | Lulus |
+| BB-RC-07 | CWS (MV3) | ZIP toko & ZIP rilis 1.2.2 | `--api https://proyek-naravisi.vercel.app`, `--toko` / `--key` | build + `audit-remote-code --toko` | BERSIH; toko tanpa `key`; CSP hanya 'self' + 'wasm-unsafe-eval'; versi 1.2.2 | 5 Des 2026: keduanya BERSIH (19 URL, KODE 0); toko tanpa `key`, rilis ber-`key` (ID `lmic…hme`) | Lulus |
+| BB-RC-08 | PF-05, PF-06, PF-10 | Fitur di perangkat dengan CDN diblokir (ZIP toko) | `dist/naravisi-extension-1.2.2-edge.zip` | C `--zip` | sama dengan BB-RC-06 | 5 Des 2026: 5/5 lulus; Florence-2 WebGPU muat 75,8 dtk, inferensi 46,3 dtk; CDN 0 | Lulus |
+
+**5.9.2 Persetujuan data (prominent disclosure)**
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-PST-01 | RNF-13, PF-01 | Pemberitahuan data saat dipasang | profil Chromium baru | E "tab sambutan: pemberitahuan data…" | dibacakan pertama ("Sebelum mulai: gambar dan data Anda…"); 4 poin; formulir akun tersembunyi; axe 0 pelanggaran | Sesuai | Lulus |
+| BB-PST-02 | RNF-13 | Setuju dengan keyboard | — | Tab → Enter | fokus di "Setuju dan lanjutkan"; tersimpan `status: setuju`; formulir akun tampil, fokus di judulnya; dibacakan "Persetujuan disimpan…"; Tab → Masuk → Email | Sesuai | Lulus |
+| BB-PST-03 | RNF-13, RF-06 | Belum memilih → Alt+Shift+K | persetujuan dihapus, belum masuk | `handleScanCommand()` | `CONSENT_REQUIRED`; tab `#persetujuan` terbuka, fokus di judul; dibacakan | Sesuai | Lulus |
+| BB-PST-04 | RNF-13, RF-06 | "Hanya fitur di perangkat" tanpa akun | belum masuk | klik Tolak → Alt+Shift+K di halaman berita | kartu mode lokal (axe lulus); panel terbuka tanpa akun | Sesuai | Lulus |
+| BB-PST-05 | RNF-13, PF-05 | Tanpa persetujuan, gambar tidak dikirim | `status: tolak`, detektor tiruan lengkap | pilih gambar → Enter | AI server tidak dipanggil; kuota & riwayat tetap; dibacakan sekali "Gambar tidak dikirim ke server. Hasil pengenalan di perangkat: Deskripsi sederhana (tanpa AI): …" | Sesuai | Lulus |
+| BB-PST-06 | RNF-13, PF-02 | Mode otomatis tanpa persetujuan | `autoDescribe: true`, `status: tolak` | `autoDescribePage(tab)` | tidak berjalan (`tanpa-persetujuan`) | Sesuai | Lulus |
+| BB-PST-07 | RNF-13 | Pembaruan dari 1.2.1 & sakelar Pengaturan dengan NVDA | ZIP 1.2.1 terpasang → perbarui ke 1.2.2 | buka Chrome; Pengaturan → Data dan privasi → matikan/nyalakan | pemberitahuan tampil sekali; sakelar dibacakan; mematikan → hanya hasil di perangkat | [UJI MANUAL] | [UJI MANUAL] |
+| BB-PST-08 | RF-23 | Label pembayaran Sandbox | server dengan Midtrans Sandbox | buka Premium | "Mode uji (Sandbox), tanpa uang sungguhan." dibacakan setelah nama tombol Beli | [UJI MANUAL] | [UJI MANUAL] |
+
+**5.9.3 Batas ukuran permintaan (Vercel 4,5 MB)**
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-BDY-01 | RF-09 (BVA) | Body tepat 4 MiB vs 4 MiB + 1 byte | kedua adaptor (Express & node:http) | B:batasNilai BVA-07b | ≤ batas diproses; > batas → 413 `IMAGE_TOO_LARGE` "Permintaan melebihi batas 4 MB…", tanpa ECONNRESET | Sesuai | Lulus |
+| BB-BDY-02 | RF-09 (BVA) | Batas gambar 3 MB | `MAX_IMAGE_BYTES=5242880` (lama) / `1000000` | B:serverless | dipotong ke 3.000.000 / tetap 1.000.000 | Sesuai | Lulus |
+| BB-BDY-03 | RF-09 | Aturan kompresi extension | encoder tiruan | A:kompres-gambar (6 tes) | mutu 0,9→0,6 dulu, lalu ukuran 75 %; tidak < 320 px; hasil terkecil walau ukuran JPEG tidak menurun; base64 + JSON < 4 MiB | Sesuai, 6/6 lulus | Lulus |
+| BB-BDY-04 | RF-09 | GIF & PNG besar di browser | GIF 320×200; PNG derau 2400×1800 (12.982.673 B) | E "GIF → JPEG; PNG derau…" | keduanya JPEG ≤ 2,8 MB, sisi ≤ 1280 px | GIF → JPEG 1.236 B; PNG → JPEG ±0,87 MB | Lulus |
+| BB-BDY-05 | Deploy | Batas platform Vercel | body 4,19 MB dan 4,6 MB | B:vercel (peniru Vercel) | 4,19 MB → 413 `IMAGE_TOO_LARGE` dari aplikasi; 4,6 MB → 413 `FUNCTION_PAYLOAD_TOO_LARGE` | Sesuai | Lulus |
+
+**5.9.4 State serverless & AI langsung (mode direct)**
+
+| ID Uji | Kebutuhan | Skenario | Data Uji | Langkah | Hasil Diharapkan | Hasil Aktual | Status |
+|---|---|---|---|---|---|---|---|
+| BB-SLS-01 | RNF-09 | Batas login lintas instance (BVA 10/11) | dua handler `api/index.js`, satu DB | 11× login salah berselang A/B | ke-1..10 → 401, ke-11 → 429 `TOO_MANY_ATTEMPTS` | Sesuai (B:vercel) | Lulus |
+| BB-SLS-02 | RNF-09, RNF-13 | Jendela waktu, lingkup, privasi kunci | jam tiruan | B:serverless | terkunci setelah max; lepas setelah jendela; lingkup akun & akun-ip terpisah; kunci 64 heksa tanpa email | Sesuai | Lulus |
+| BB-SLS-03 | PF-13 | Cache deskripsi di DB lintas instance | gambar sama ke instance A lalu B | B:vercel | teks sama; Gemini dipanggil sekali | Sesuai | Lulus |
+| BB-SLS-04 | PF-13 | Cache: TTL, pangkas, galat DB | maks 2 entri, TTL 5 dtk; DB rusak | B:serverless | entri terlama dibuang; kedaluwarsa = miss; galat DB = miss tanpa menggagalkan deskripsi | Sesuai | Lulus |
+| BB-SLS-05 | PF-13 | Istirahat provider dibagi antar instance | 429 RetryInfo 40 dtk; 429 kuota harian | B:aiDirect | model berikutnya dipakai; instance lain tidak memanggil model yang istirahat; kuota harian → sampai tengah malam Pasifik; semua istirahat → `AI_BUSY` tanpa panggilan | Sesuai | Lulus |
+| BB-SLS-06 | Deploy | Cold start tanpa migrasi & konfigurasi kurang | DB kosong; `APP_ENV=production` tidak lengkap | B:vercel | 503 `DB_BELUM_DIMIGRASI` dan **tidak ada tabel dibuat**; 503 `KONFIGURASI_BELUM_LENGKAP` tanpa nama/nilai variabel di respons; galat lain → 503 `SERVER_BELUM_SIAP` tanpa detail, permintaan berikutnya membangun ulang | Sesuai | Lulus |
+| BB-SLS-07 | Deploy | `npm run db:migrate` | SQLite sementara; `--env <berkas>` | jalankan 2× | skema versi 3, paket Premium; kedua kali tidak menambah apa pun; `--env` **menggantikan** `backend/.env` | Sesuai. Saat uji ditemukan `--env` tertimpa `backend/.env` (koneksi lokal terpakai); diperbaiki sebelum commit | Lulus |
+| BB-SLS-08 | RNF-07 | Konfigurasi Vercel | `VERCEL=1` | B:serverless, B:vercel | pool 3, tanpa migrasi saat start, AI direct, `TRUST_PROXY` 1, HSTS lewat `x-forwarded-proto`, CORS kedua ID extension diterima, origin asing ditolak | Sesuai | Lulus |
+| BB-SLS-09 | RF-09, PF-04 | Rantai AI dari Node | Gemini tiruan | B:aiDirect (14 tes) | prompt & `SYSTEM_INSTRUCTION` sama persis dengan Python; filter keamanan → `AI_BLOCKED` tanpa cadangan; 503 diulang lalu OpenRouter; Gemma mode teks; batas waktu total; GIF → 415; kunci disamarkan; `/health` tanpa kunci | Sesuai, 14/14 | Lulus |
+| BB-SLS-10 | Deploy | Uji asap di peniru Vercel | `npm run vercel:lokal -- --gemini-tiruan`, SQLite sementara | `node scripts/uji-asap-server.mjs --url http://127.0.0.1:3005` | semua LULUS | 5 Des 2026 19.01 WITA: semua lulus (platform Vercel terdeteksi, mode direct, CORS 2 ID, 413, `/admin/`, daftar/login/deskripsi, 429 ke-11, hapus akun) | Lulus (lokal) |
+
 ## 6. Uji di lingkungan deploy (diisi pemilik proyek)
 
 Dijalankan setelah server online aktif (`docs/DEPLOY_GRATIS.md`). `<server>` = alamat server yang sedang dipakai:
@@ -462,6 +520,12 @@ Status "(sebagian)" = sebagian langkah sudah terbukti, sisanya belum; dihitung s
 | DP-22 | Uji ulang batas login gagal di server online | idem, baris rate limit | 429 pada percobaan ke-11 (batas per IP) — atau paling lambat ke-21 (batas per akun; berarti `TRUST_PROXY` perlu disesuaikan) | 1 Des 2026 10.33 WITA, ngrok: 429 `TOO_MANY_ATTEMPTS` pada **percobaan ke-11**; "IP klien terbaca benar di balik proxy" (`TRUST_PROXY=1`). Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
 | DP-23 | Uji asap lengkap server tetap ngrok | `node scripts/uji-asap-server.mjs --url https://lapped-observant-quirk.ngrok-free.dev --out …` (1 kuota Gemini) | semua LULUS (sama dengan DP-17) | 1 Des 2026 10.33 WITA: **semua lulus** (14 baris LULUS, 0 GAGAL): health 200 (pertama 372 ms, median 115 ms), HTTPS valid, HSTS, nosniff, `no-referrer`, tanpa `X-Powered-By`, CORS GET & preflight menolak origin asing, register 201 (234 ms), login 200 (192 ms), deskripsi Gemini 201 (5.739 ms, 1.822 karakter, bukan cadangan, bukan cache), 429 ke-11, hapus akun 200. Bukti: `LAMPIRAN/uji-online/uji-asap-ngrok-2026-12-01.txt` | Lulus |
 | DP-16 | Cadangan Azure for Students | ikuti DEPLOY_GRATIS bagian 12 (Container Apps), ubah alamat API extension ke `*.azurecontainerapps.io`, Enter pada gambar | `/health` ok; deskripsi berhasil; saat skala dari 0: "Server sedang dinyalakan" sekali | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-24 | Deploy Vercel | impor repo GitHub di Vercel (Root `backend`, Framework Other), isi Environment Variables (`docs/DEPLOY_VERCEL.md`), Deploy | status **Ready**; `https://<proyek>.vercel.app/` menjawab | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-25 | Migrasi TiDB Cloud Starter | `npm run db:migrate -- --env .env.tidb` lalu `npm run db:penguji -- --env .env.tidb` | "Skema versi 3", paket Premium & Admin; akun penguji dibuat; koneksi TLS port 4000 | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-26 | `/health` Vercel | buka `https://<proyek>.vercel.app/api/v1/health` | 200, `ai.ok: true`, `mode: direct`, `blip: false`, `cache.penyimpanan: db` | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-27 | Uji asap Vercel (Gemini asli) | `node scripts/uji-asap-server.mjs --url https://<proyek>.vercel.app --out …` | semua LULUS, termasuk HSTS, CORS 2 ID, 413, 429 ke-11 | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-28 | Webhook Midtrans Sandbox ke Vercel | Notification URL `https://<proyek>.vercel.app/api/v1/payments/notification`; Beli → simulator | status Premium; notifikasi 200 | [BELUM DIUJI] | [BELUM DIUJI] |
+| DP-29 | Chrome Web Store 1.2.2 | unggah ZIP `--toko` (alamat Vercel) → isi Privacy practices (`docs/CHROME_WEB_STORE.md`) → kirim | diterima (tidak ditolak karena kode jarak jauh) | [BELUM DIUJI] | [BELUM DIUJI] |
 
 ### 6.1 Kompatibilitas browser & uji manual (1 & 3 Desember 2026, dilaporkan pemilik proyek)
 
@@ -488,8 +552,9 @@ terbaca dari basis data/log agen. Screenshot belum ada (`BUKTI_DEPLOY.md`).
 | BB-PEN-04 | Rilis | `db:penguji` saat akun penguji **sudah ada** & `PENGUJI_PASSWORD` diganti | akun ada; sandi baru di `.env` | `npm run db:penguji` | sesuai rancangan: "sudah ada — tidak diubah"; sandi lama tetap | 3 Des 2026: akun tidak diubah, sandi baru di `.env` tidak berlaku (sesuai rancangan, tetapi membingungkan → temuan TB-06). Jalan keluar saat itu: akun dihapus lalu dibuat ulang. Sejak `b6a54cb`: `npm run db:penguji -- --reset-sandi` (BB-PKT-05) | Lulus |
 | BB-WEB-01 | Situs informasi | GitHub Pages online | browser | buka <https://f78rif.github.io/naravisi/> + `privasi.html` | kedua halaman tampil | 1 Des 2026: online. 3 Des 2026: <https://f78rif.github.io/naravisi/> & <https://f78rif.github.io/naravisi/privasi.html> online | Lulus |
 | BB-CWS-01 | Distribusi (Chrome Web Store) | Mengirim NaraVisi 1.2.1 ke Chrome Web Store | Chrome Web Store Developer Dashboard; ZIP `--toko` (tanpa `key`) | unggah paket → isi listing, privasi, distribusi, petunjuk pengujian (akun penguji) → kirim untuk ditinjau | item dibuat & berstatus menunggu peninjauan | 3 Des 2026: item ID `hnkmbjadckjfebebneacogbgeldiffkn` berstatus **"Menunggu peninjauan"**. Syarat yang ditemui: Verifikasi 2 Langkah akun Google, screenshot tepat 1280×800, gambar promo 440×280, "URL Resmi" butuh verifikasi Search Console (dikosongkan) | Lulus |
-| BB-CWS-02 | Distribusi (Chrome Web Store) | Item terbit & dipasang dari toko | Chrome, tautan toko | Tambahkan ke Chrome → daftar/masuk → Alt+Shift+K → Enter | terpasang dengan ID `hnkm…ffkn`; fungsi utama jalan | [BELUM DIUJI] (menunggu hasil peninjauan) | [BELUM DIUJI] |
+| BB-CWS-02 | Distribusi (Chrome Web Store) | Item terbit & dipasang dari toko | Chrome, tautan toko | Tambahkan ke Chrome → daftar/masuk → Alt+Shift+K → Enter | terpasang dengan ID `hnkm…ffkn`; fungsi utama jalan | [BELUM DIUJI] (1.2.1 ditolak 5 Des 2026, BB-CWS-04; menunggu 1.2.2, DP-29) | [BELUM DIUJI] |
 | BB-CWS-03 | RNF-07 (CORS) | Server online mengizinkan origin Chrome Web Store | server ngrok yang sedang berjalan | `curl` GET `/api/v1/plans` dengan `Origin: chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn` | `Access-Control-Allow-Origin` = origin itu | 3 Des 2026 ±08.26 WITA (agen): **tidak ada** `Access-Control-Allow-Origin` (origin ZIP mendapatkannya). Penyebab: `ALLOWED_ORIGINS` ditulis dua kali di `backend/.env`, baris terakhir hanya berisi ID ZIP (temuan TB-07). Bukti: `LAMPIRAN/uji-online/cek-cors-dan-langganan-2026-12-03.txt` | **Gagal** |
+| BB-CWS-04 | Distribusi (Chrome Web Store) | Hasil peninjauan 1.2.1 | Chrome Web Store Developer Dashboard | baca hasil peninjauan | diterima | 5 Des 2026: **ditolak** — kode yang di-host jarak jauh pada item Manifest V3 (temuan TB-08). Diperbaiki di 1.2.2 (bagian 5.9.1); pengiriman ulang = DP-29 | Gagal |
 
 ### 6.2 Temuan uji nyata & status perbaikan
 
@@ -502,6 +567,7 @@ terbaca dari basis data/log agen. Screenshot belum ada (`BUKTI_DEPLOY.md`).
 | TB-05 | `npm run db:penguji` selalu menolak email penguji yang benar | BB-PEN-01 | regex validasi di `scripts/seed-penguji.js` tertulis `/^[^s@]+@[^s@]+.[^s@]+$/`: backslash hilang sehingga `[^s@]` melarang **huruf s** (bukan spasi). Setiap email berhuruf "s" (mis. `naravisi.reviewer@…`) ditolak. Tes lama memakai `penguji@uji.id` (tanpa "s") sehingga lolos. Nama variabel, `--env-file`, CRLF dan BOM `backend/.env` sudah diperiksa: bukan penyebab | skrip memakai `EMAIL_RE` dari `src/lib/validate.js` (sama dengan registrasi); nilai dibersihkan dari BOM/CR/spasi/kutip; kunci baris pertama `.env` ber-BOM tetap terbaca; pesan galat menampilkan email yang terbaca. Tes BB-PKT-04 | Diperbaiki; uji ulang **Lulus** (BB-PEN-02) |
 | TB-06 | Sandi baru di `.env` tidak berlaku untuk akun penguji yang sudah ada | BB-PEN-04 | `db:penguji` sengaja idempoten: akun yang ada tidak diubah, termasuk sandinya; tidak ada cara resmi mengganti sandi selain menghapus akun | opsi eksplisit `npm run db:penguji -- --reset-sandi` (commit `b6a54cb`): hanya sandi, hanya akun peran pengguna; tanpa opsi tetap tidak mengubah dan pesannya menyebut opsi itu. Tes BB-PKT-05, dokumentasi `docs/EDGE_ADDONS.md` | Diperbaiki (otomatis **Lulus**); pemakaian di DB asli [BELUM DIUJI] |
 | TB-07 | Server menolak CORS untuk ID Chrome Web Store walau ID itu sudah ditulis di `ALLOWED_ORIGINS` | BB-CWS-03 | `backend/.env` menulis `ALLOWED_ORIGINS` **dua kali** (baris 43: ID ZIP + ID toko; baris 47: ID ZIP saja). `node --env-file` memakai baris terakhir tanpa peringatan. `PUBLIC_URL` juga tertulis dua kali (baris 4 & 45) | kode (commit `189c6a4`): saat start server memperingatkan kunci ganda (nama & nomor baris saja) dan menampilkan origin CORS yang dipakai; tes BB-ENV-01. **Konfigurasi (pemilik proyek):** hapus baris `ALLOWED_ORIGINS` & `PUBLIC_URL` yang lama di `backend/.env`, pastikan satu baris memuat kedua ID, lalu nyalakan ulang server. `.env` tidak diubah agen | Kode diperbaiki; konfigurasi & uji ulang CORS **[BELUM DIUJI]** |
+| TB-08 | Chrome Web Store menolak 1.2.1: kode yang di-host jarak jauh (MV3) | BB-CWS-04 | bundel pihak ketiga memuat alamat bawaan cdn.jsdelivr.net untuk worker/inti WASM/data bahasa Tesseract dan ORT di Transformers.js (dipakai bila jalur lokal tidak diisi) — audit menemukan 4 URL KODE | semua jalur diarahkan ke berkas paket; alamat CDN ditambal keluar dari bundel (`scripts/tambal-vendor.mjs`); `npm run audit:remote-code` otomatis di setiap build; uji e2e CDN diblokir (commit `6290c28`). Kepatuhan lain: persetujuan data, kebijakan privasi 1.2.2, label Sandbox (commit `25f655c`) | Diperbaiki (audit & e2e **Lulus**, BB-RC-01..08); pengiriman ulang [BELUM DIUJI] (DP-29) |
 
 ## 7. Ringkasan
 
@@ -511,19 +577,19 @@ Dihitung dari tabel di atas (bagian 3, 4, dan 5). Bagian 6 (lingkungan deploy) d
 |---|---|---|---|---|---|
 | RF-01..RF-30 | 120 | 116 | 0 | 4 | 0 |
 | PF-01..PF-13 | 31 | 26 | 0 | 4 | 1 |
-| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy) | 88 | 87 | 1 | 0 | 0 |
-| **Total** | **239** | **229** | **1** | **8** | **1** |
+| Perbaikan bug & deploy (bagian 5, termasuk 5.5 Render, 5.6 Back4app, 5.7 tahan kuota habis, 5.8 proxy, 5.9 Chrome Web Store & Vercel) | 119 | 116 | 1 | 2 | 0 |
+| **Total** | **270** | **258** | **1** | **10** | **1** |
 
 Bagian 6 (uji nyata di server online, browser, dan layanan luar):
 
 | Bagian | Jumlah kasus | Lulus | Gagal | [BELUM DIUJI] (termasuk "sebagian") |
 |---|---|---|---|---|
-| DP-01..DP-23 | 23 | 7 (DP-01, DP-04, DP-09, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 13 (2 di antaranya sebagian: DP-05, DP-07) |
-| 6.1 kompatibilitas & uji manual | 19 | 15 | 3 (BB-MID-01, BB-PEN-01 — sudah diperbaiki; BB-CWS-03 — menunggu perbaikan konfigurasi) | 1 (BB-CWS-02) |
-| **Total bagian 6** | **42** | **22** | **6** | **14** |
+| DP-01..DP-29 | 29 | 7 (DP-01, DP-04, DP-09, DP-12, DP-21, DP-22, DP-23) | 3 (DP-17, DP-19, DP-20 — Back4app, sudah diperbaiki) | 19 (2 di antaranya sebagian: DP-05, DP-07; DP-24..DP-29 Vercel & Chrome Web Store 1.2.2) |
+| 6.1 kompatibilitas & uji manual | 20 | 15 | 4 (BB-MID-01, BB-PEN-01 — sudah diperbaiki; BB-CWS-03 — menunggu perbaikan konfigurasi; BB-CWS-04 — penolakan toko, diperbaiki di 1.2.2) | 1 (BB-CWS-02) |
+| **Total bagian 6** | **49** | **22** | **7** | **20** |
 
-**Seluruh dokumen (bagian 3–6): 281 kasus — 251 Lulus, 7 Gagal, 23 belum diuji** (8 [UJI MANUAL], 1 fitur belum ada,
-14 di bagian 6). Lima dari enam kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji
+**Seluruh dokumen (bagian 3–6): 319 kasus — 280 Lulus, 8 Gagal, 31 belum diuji** (10 [UJI MANUAL], 1 fitur belum ada,
+20 di bagian 6). Lima dari enam kegagalan bagian 6 adalah temuan nyata yang sudah diperbaiki dan lulus saat diuji
 ulang (bagian 6.2); BB-CWS-03 (TB-07) menunggu perbaikan `backend/.env` oleh pemilik proyek. Kegagalan BB-KUO-22
 adalah batas layanan luar (Gemma).
 
@@ -540,6 +606,12 @@ adalah batas layanan luar (Gemma).
   tercatat 1 Des 2026 10.56 & 11.09 WITA), riwayat dengan URL halaman, pengaturan suara, Chrome & Edge lulus; NaraVisi
   1.2.1 dikirim ke Chrome Web Store (menunggu peninjauan). Temuan baru: TB-06 (sandi penguji tidak bisa diganti →
   `--reset-sandi`) dan TB-07 (`ALLOWED_ORIGINS` ganda di `.env` → origin Chrome Web Store ditolak CORS).
+- **5 Des 2026:** Chrome Web Store **menolak 1.2.1** karena kode yang di-host jarak jauh (BB-CWS-04, TB-08). Audit
+  baru menemukan 4 URL KODE cdn.jsdelivr.net di bundel pihak ketiga; diperbaiki di 1.2.2 dan dibuktikan dengan audit
+  ZIP + uji e2e CDN diblokir (5.9.1). Ditambahkan persetujuan data (5.9.2), batas body 4 MB (5.9.3), dan server
+  serverless Vercel + TiDB (5.9.4); deploy Vercel nyata dan pengiriman ulang ke toko belum dijalankan (DP-24..DP-29).
+  Tes otomatis 5 Des 2026: backend 322/322, ai-service 170/170 + 22 subtes, unit extension 125/125, e2e 142/142,
+  uji tanpa CDN 5/5 (folder & ZIP toko).
 - **Satu kasus gagal: BB-KUO-22** (uji nyata Gemma 4 31B habis waktu 60 dtk). Ini keterbatasan layanan luar, bukan
   kode NaraVisi; Gemma tidak dipakai di konfigurasi yang disarankan. Tes otomatis tidak ada yang gagal pada
   29 November 2026, 30 November 2026, 1 Desember 2026, maupun 3 Desember 2026 (backend 289/289, ai-service 170/170 +

@@ -100,6 +100,38 @@ Resolver Chromium: `MAP * ~NOTFOUND`, kecuali `huggingface.co, *.huggingface.co,
 
 Hasil 5/5 langkah lulus.
 
-### 4.3 Audit ZIP 1.2.2
+### 4.3 Audit ZIP 1.2.2 (5 Des 2026)
 
-Diisi di bagian 5 setelah ZIP dibuat dengan alamat server final.
+Dibuat dengan alamat uji `https://proyek-naravisi.vercel.app` (alamat Vercel final dipasang pemilik proyek saat build
+ulang; audit berjalan otomatis lagi saat itu):
+
+```
+npm run build:extension -- --api https://proyek-naravisi.vercel.app --toko
+npm run build:extension -- --api https://proyek-naravisi.vercel.app --key "E:\kunci-naravisi\naravisi-extension.pem"
+node scripts/audit-remote-code.mjs dist/naravisi-extension-1.2.2-edge.zip --toko
+```
+
+| Paket | Isi | Audit |
+|---|---|---|
+| `naravisi-extension-1.2.2-edge.zip` (toko) | 70 berkas, 16,3 MB, versi 1.2.2, **tanpa** `key` | **BERSIH** — 19 URL (DATA 3, DOKUMEN 9, NAMESPACE 2, CONTOH 5), KODE 0, TIDAK DIKENAL 0; CSP ✔; `update_url` ✔; `key` ✔ (tidak ada); `background.js` ✔ |
+| `naravisi-extension-1.2.2.zip` (GitHub Release) | 70 berkas, 16,3 MB, versi 1.2.2, `key` → ID `lmiclmfijkhmammedbldehbpbbfmhhme` | **BERSIH** — sama (19 URL, KODE 0) |
+
+Tambahan URL dibanding folder (4.1): alamat API tertanam (DATA) dan tautan kebijakan privasi
+`https://f78rif.github.io/naravisi/privasi.html` di tab sambutan & Pengaturan (DOKUMEN, dibuka pengguna di tab baru).
+Konstruksi dinamis yang tersisa (`import()`, `importScripts`, `new Worker`, `new Function`) hanya di bundel pihak
+ketiga dan seluruhnya menunjuk berkas paket (lihat 2.1); `new Function` tidak dapat berjalan karena CSP tanpa
+`unsafe-eval`.
+
+### 4.4 Uji e2e dengan CDN diblokir pada ZIP toko (5 Des 2026)
+
+`node e2e/tanpa-cdn.mjs --zip dist/naravisi-extension-1.2.2-edge.zip` — paket yang akan diunggah, bukan folder sumber:
+
+| Langkah | Hasil |
+|---|---|
+| Pemblokiran aktif | `Failed to fetch` ke cdn.jsdelivr.net |
+| PF-06 OCR | **Lulus** — "Selamat datang di perpustakaan" (muat 467 ms, baca 93 ms) |
+| PF-05 deteksi objek | **Lulus** — rambu berhenti; jam; sepeda; lampu lalu lintas |
+| PF-10 Florence-2 | **Lulus** — WebGPU, muat 75,8 dtk, inferensi 46,3 dtk; "Lukisan perahu di dalam air, hitam dan putih, …" |
+| Net-log | **Lulus** — extension: `huggingface.co`×141, `us.aws.cdn.hf.co`×24; CDN kode: **0** |
+
+Hasil 5/5 langkah lulus.
