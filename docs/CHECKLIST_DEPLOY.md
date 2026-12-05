@@ -40,7 +40,8 @@ butuh PRO, jadi keduanya tidak dipakai. Cadangan: Azure for Students (email kamp
 - [ ] `npm run build:extension -- --api https://NAMA.b4a.run --toko` → `dist\naravisi-extension-1.2.0-edge.zip`
 - [ ] ZIP dipasang sendiri: daftar, Alt+Shift+K, deskripsi berhasil
 - [ ] Edge Add-ons: Partner Center terdaftar, listing diisi dari `docs/EDGE_ADDONS.md`, akun penguji dibuat (`npm run db:penguji`), paket dikirim
-- [ ] Edge Add-ons disetujui → ID Edge ditambahkan ke `ALLOWED_ORIGINS` → Redeploy → tautan listing dicatat: ______________
+- [x] ID Edge `ldajlhlkmlflljoikincpiaglgelkibf` ditambahkan ke `ALLOWED_ORIGINS` → Redeploy (2026-12-06, sebelum Publish)
+- [ ] Edge Add-ons disetujui → tautan listing dicatat: ______________
 - [ ] GitHub Releases `v1.2.0`: ZIP (bukan `-edge`, bukan `.pem`) + `RILIS-1.2.0.md`
 - [ ] GitHub Pages aktif; `privasi.html` terbuka
 

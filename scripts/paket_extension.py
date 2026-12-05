@@ -238,8 +238,8 @@ def main(argv=None):
     print(f"SHA-256 : {digest}")
     print("Audit   : kode jarak jauh BERSIH (scripts/audit-remote-code.mjs)")
     if a.toko:
-        print("ID      : diberikan toko setelah dikirim (Chrome Web Store: hnkmbjadckjfebebneacogbgeldiffkn; Edge Add-ons: Partner Center).")
-        print("          Tambahkan ke ALLOWED_ORIGINS server: chrome-extension://<ID Edge>, dipisah koma dengan ID ZIP.")
+        print("ID      : diberikan toko setelah dikirim (Chrome Web Store: hnkmbjadckjfebebneacogbgeldiffkn; Edge Add-ons: ldajlhlkmlflljoikincpiaglgelkibf).")
+        print("          ALLOWED_ORIGINS server harus memuat ketiganya (ZIP, Chrome Web Store, Edge), dipisah koma.")
     elif info:
         print(f"ID      : {info['id']}")
         print(f"Isi di server (Vercel Environment Variables / .env.production): ALLOWED_ORIGINS=chrome-extension://{info['id']}"

@@ -39,13 +39,13 @@ Hasil: `dist/naravisi-extension-1.2.5-edge.zip`. **Build paket toko paling akhir
 | Paket | ID | Asal ID |
 |---|---|---|
 | ZIP Releases (`--key …pem`) | tetap, dicetak saat build | kunci `.pem` Anda |
-| Edge Add-ons (`--toko`) | **lain**, diberikan Microsoft | Partner Center → extension Anda → *Extension overview* / URL listing `microsoftedge.microsoft.com/addons/detail/…/<ID>` |
+| Edge Add-ons (`--toko`) | **`ldajlhlkmlflljoikincpiaglgelkibf`** (CRX ID; Store ID `0RDCKD0CTM6R`), diberikan Microsoft | Partner Center → extension Anda → *Extension overview* / URL listing `microsoftedge.microsoft.com/addons/detail/…/<ID>` |
 
 Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Vercel (proyek `naravisi` → **Settings →
 Environment Variables**), dipisah koma tanpa spasi, lalu **Deployments → ⋯ → Redeploy**:
 
 ```
-chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme,chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn,chrome-extension://<ID-EDGE>
+chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme,chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn,chrome-extension://ldajlhlkmlflljoikincpiaglgelkibf
 ```
 
 Edge juga memakai skema `chrome-extension://`. **Penting sejak 1.2.5:** `<all_urls>` di paket toko opsional. Selama
