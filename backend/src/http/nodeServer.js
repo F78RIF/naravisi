@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { corsHeaders } from './cors.js';
 import { dispatch } from './dispatch.js';
-import { buildRoutes, HTML_SECURITY_HEADERS, LARGE_BODY_PATHS, SMALL_BODY_LIMIT } from './routes.js';
+import { bodyTooLarge, buildRoutes, HTML_SECURITY_HEADERS, LARGE_BODY_PATHS, SMALL_BODY_LIMIT } from './routes.js';
 
 /**
  * Adaptor node:http untuk tabel rute yang sama dengan Express.
@@ -58,7 +58,7 @@ async function readBody(req, limit) {
 
 export function createNodeServer(services) {
   const routes = buildRoutes(services).map((r) => ({ ...r, ...compile(r.path) }));
-  const limit = Math.ceil((services.config.maxImageBytes * 4) / 3) + 64 * 1024;
+  const limit = services.config.maxBodyBytes;
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -100,8 +100,10 @@ export function createNodeServer(services) {
         body = await readBody(req, large ? limit : SMALL_BODY_LIMIT);
       } catch (err) {
         if (err.type === 'entity.too.large') {
-          const code = large ? 'IMAGE_TOO_LARGE' : 'PAYLOAD_TOO_LARGE';
-          return write(413, { error: { code, message: 'Ukuran permintaan terlalu besar.' } });
+          // Sisa body dibuang & koneksi ditutup agar klien tidak menerima ECONNRESET pada permintaan berikutnya.
+          req.resume();
+          res.setHeader('connection', 'close');
+          return write(413, { error: bodyTooLarge(route.path) });
         }
         return write(400, { error: { code: 'INVALID_REQUEST', message: 'Badan permintaan bukan JSON yang valid.' } });
       }

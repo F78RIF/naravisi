@@ -41,9 +41,9 @@ describe('Migrasi aman (Tahap 1)', () => {
     const db = await createSqliteDb(':memory:');
     assert.equal(await schemaVersion(db), SCHEMA_VERSION);
     const rows = await db.all('SELECT versi, nama FROM skema_versi ORDER BY versi');
-    assert.deepEqual(rows.map((r) => Number(r.versi)), [1, 2]);
+    assert.deepEqual(rows.map((r) => Number(r.versi)), [1, 2, 3]);
     await migrate(db);
-    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM skema_versi')).n), 2);
+    assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM skema_versi')).n), 3);
     await db.close();
   });
 

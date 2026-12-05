@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrate } from './migrate.js';
+import { assertSchemaReady, migrate } from './migrate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,12 +28,13 @@ function normParams(params = []) {
 // ---------------------------------------------------------------------------
 // SQLite (node:sqlite, bawaan Node.js ≥ 22.5) — uji otomatis & demo cepat
 // ---------------------------------------------------------------------------
-export async function createSqliteDb(filename = ':memory:') {
+export async function createSqliteDb(filename = ':memory:', { setup = true } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   if (filename !== ':memory:') mkdirSync(path.dirname(path.resolve(filename)), { recursive: true });
   const raw = new DatabaseSync(filename);
   raw.exec('PRAGMA foreign_keys = ON;');
-  raw.exec(readFileSync(path.join(here, 'schema.sqlite.sql'), 'utf8'));
+  // setup=false (meniru serverless): tanpa CREATE TABLE; pemanggil memeriksa versi skema saja.
+  if (setup) raw.exec(readFileSync(path.join(here, 'schema.sqlite.sql'), 'utf8'));
 
   const wrapError = (err) => {
     if (/UNIQUE constraint failed/i.test(err?.message || '')) err.isDuplicate = true;
@@ -86,7 +87,7 @@ export async function createSqliteDb(filename = ':memory:') {
     queue = job.catch(() => {});
     return job;
   };
-  await migrate(api); // berkas SQLite lama: tambah kolom baru
+  if (setup) await migrate(api); // berkas SQLite lama: tambah kolom baru
   return api;
 }
 
@@ -116,8 +117,9 @@ export async function createMysqlDb(cfg) {
   const mysql = (await import('mysql2/promise')).default;
   const pool = mysql.createPool({
     ...mysqlConnectionOptions(cfg),
-    connectionLimit: 10,
-    maxIdle: 2,
+    // Serverless: pool kecil (DB_POOL_SIZE, bawaan 3) dipakai ulang antar-invokasi selama instance hidup.
+    connectionLimit: cfg.poolSize ?? 10,
+    maxIdle: Math.min(2, cfg.poolSize ?? 10),
     idleTimeout: 60000, // tutup koneksi menganggur sebelum diputus server
   });
 
@@ -207,9 +209,30 @@ async function createMysqlDatabase(cfg) {
 }
 
 export async function createDb(dbConfig) {
-  if (dbConfig.driver === 'sqlite') return createSqliteDb(dbConfig.sqlitePath);
+  if (dbConfig.driver === 'sqlite') {
+    if (dbConfig.migrateOnStart !== false) return createSqliteDb(dbConfig.sqlitePath);
+    // Serverless (VERCEL=1, uji lokal): sama dengan MySQL — skema tidak dibuat saat cold start.
+    const db = await createSqliteDb(dbConfig.sqlitePath, { setup: false });
+    try {
+      await assertSchemaReady(db);
+    } catch (err) {
+      await db.close().catch(() => {});
+      throw err;
+    }
+    return db;
+  }
   if (dbConfig.driver === 'mysql') {
     let db = await createMysqlDb(dbConfig);
+    if (dbConfig.migrateOnStart === false) {
+      // Serverless (Vercel): tanpa CREATE/ALTER saat cold start. Skema dibuat sekali dengan `npm run db:migrate`.
+      try {
+        await assertSchemaReady(db);
+      } catch (err) {
+        await db.close().catch(() => {});
+        throw err;
+      }
+      return db;
+    }
     if (dbConfig.autoSetup) {
       try {
         await db.get('SELECT 1 AS ok');

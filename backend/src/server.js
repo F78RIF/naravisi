@@ -10,7 +10,7 @@ import { createDb } from './db/index.js';
 import { schemaVersion } from './db/migrate.js';
 import { seedAdmin, seedPlans } from './db/seed.js';
 import { peringatanKunciGanda } from './lib/envFile.js';
-import { createAiClient } from './services/aiClient.js';
+import { createAiFor } from './services/aiFactory.js';
 
 let config;
 try {
@@ -42,7 +42,7 @@ if (config.db.ssl && !config.db.ssl.rejectUnauthorized) {
 }
 const skema = await schemaVersion(db);
 
-const aiClient = createAiClient({ baseUrl: config.aiServiceUrl, timeoutMs: config.aiTimeoutMs });
+const aiClient = createAiFor({ config, db });
 const services = createServices({ db, config, aiClient });
 const app = createApp(services);
 
@@ -52,7 +52,7 @@ app.listen(config.port, () => {
   console.log(`Dashboard Admin   : ${config.publicUrl}/admin/`);
   console.log(`Basis data        : ${config.db.driver === 'mysql' ? `MySQL ${config.db.host}:${config.db.port}/${config.db.database}${config.db.ssl ? ' (TLS)' : ''}` : `SQLite ${config.db.sqlitePath}`}`);
   console.log(`Versi skema DB    : ${skema}`);
-  console.log(`Layanan AI        : ${config.aiServiceUrl}`);
+  console.log(`Layanan AI        : ${config.aiMode === 'direct' ? `langsung dari Node (${config.ai.chain.join(' → ')}, tanpa BLIP)` : config.aiServiceUrl}`);
   console.log(`Pembayaran        : ${services.payments.mode}`);
   // ID extension bukan rahasia; ditampilkan agar origin yang benar-benar dipakai CORS mudah diperiksa (TB-07).
   console.log(`Origin diizinkan  : ${config.allowedOrigins.join(', ') || '(kosong)'}`);

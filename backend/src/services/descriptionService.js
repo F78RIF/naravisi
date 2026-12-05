@@ -61,18 +61,19 @@ export function createDescriptionService({ aiClient, maxImageBytes, quota, histo
     const started = performance.now();
     const key = cache ? cacheKey(image.buffer, lang) : null;
     // [PF-13] Cadangan AI cloud gratis — gambar yang sama → dari cache, provider AI tidak dipanggil
-    let result = key ? cache.get(key) : null;
+    let result = key ? await cache.get(key) : null;
     const fromCache = Boolean(result);
     if (!result) {
       try {
         // [RF-09] Mengirim gambar ke AI — memanggil layanan AI; gagal → kuota dikembalikan
-        result = await aiClient.caption({ imageBase64: image.base64, lang, context });
+        // mime dipakai mode direct (Gemini menerima JPEG/PNG/WebP); layanan FastAPI membaca format sendiri.
+        result = await aiClient.caption({ imageBase64: image.base64, mime: image.mime, lang, context });
       } catch (err) {
         await reservation?.release();
         throw err;
       }
       // Hasil BLIP cadangan (mutu lebih rendah) tidak di-cache agar lain kali dicoba lagi ke AI cloud.
-      if (key && !(result.fallback && result.provider === 'blip')) cache.set(key, result);
+      if (key && !(result.fallback && result.provider === 'blip')) await cache.set(key, result);
     }
 
     const jenis = JENIS_GAMBAR.includes(result.jenis) ? result.jenis : null;

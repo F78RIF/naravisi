@@ -12,9 +12,23 @@ import { finishPage, homePage, simulatePage, simulateResultPage } from './pages.
  * auth: undefined = publik, 'user' = wajib login, 'admin' = wajib Admin.
  * handler(ctx) → { status, body } | { status, html }
  */
-/** Rute yang menerima gambar base64 berukuran besar; rute lain dibatasi 32 KB. */
+/** Rute yang menerima gambar base64 berukuran besar (maks. config.maxBodyBytes = 4 MiB); rute lain dibatasi 32 KB. */
 export const LARGE_BODY_PATHS = new Set(['/api/v1/descriptions']);
 export const SMALL_BODY_LIMIT = 32 * 1024;
+
+/**
+ * Jawaban 413 untuk body yang terlalu besar (sama untuk Express & node:http). Rute gambar: pesan jelas tentang batas
+ * 4 MB (Vercel menolak body ±4,5 MB sebelum kode berjalan, tanpa pesan yang bisa dibacakan).
+ */
+export function bodyTooLarge(path) {
+  if (LARGE_BODY_PATHS.has(path)) {
+    return {
+      code: 'IMAGE_TOO_LARGE',
+      message: 'Permintaan melebihi batas 4 MB (gambar maksimal 3 MB). Perbarui extension NaraVisi agar gambar dikecilkan otomatis.',
+    };
+  }
+  return { code: 'PAYLOAD_TOO_LARGE', message: 'Ukuran permintaan terlalu besar.' };
+}
 
 /** Kebijakan keamanan konten untuk halaman HTML (Dashboard Admin & halaman pembayaran). */
 export const HTML_SECURITY_HEADERS = {
@@ -30,7 +44,7 @@ export function buildRoutes(s) {
 
   return [
     // --- Sistem -----------------------------------------------------------
-    { method: 'GET', path: '/api/v1/health', handler: async () => ok({ status: 'ok', ai: await s.aiClient.health(), ...(s.descriptions.cacheInfo ? { cache: s.descriptions.cacheInfo() } : {}) }) },
+    { method: 'GET', path: '/api/v1/health', handler: async () => ok({ status: 'ok', ai: await s.aiClient.health(), ...(s.descriptions.cacheInfo ? { cache: await s.descriptions.cacheInfo() } : {}) }) },
 
     // --- Akun (RF-01..05) -------------------------------------------------
     // [RF-01] Registrasi akun — POST /auth/register → accounts.register

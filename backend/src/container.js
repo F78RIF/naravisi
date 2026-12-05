@@ -3,7 +3,7 @@
 // Kebutuhan: semua RF
 // Terkait  : services/*.js, test/support/testApp.js
 
-import { createDescriptionCache } from './lib/descriptionCache.js';
+import { createDbDescriptionCache, createDescriptionCache } from './lib/descriptionCache.js';
 import { systemClock } from './lib/time.js';
 import { createAccountService } from './services/accountService.js';
 import { createAdminService } from './services/adminService.js';
@@ -33,7 +33,9 @@ export function createServices({ db, config, aiClient, clock = systemClock(), mi
     quota,
     history,
     subscriptions,
-    cache: createDescriptionCache({
+    // Bawaan 'db': cache dibagi semua instance serverless; 'memori' hanya untuk satu proses.
+    cache: (config.descriptionCacheStore === 'memori' ? createDescriptionCache : createDbDescriptionCache)({
+      db,
       maxEntries: config.descriptionCacheSize ?? 0,
       ttlMs: (config.descriptionCacheTtlMinutes ?? 1440) * 60000,
     }),

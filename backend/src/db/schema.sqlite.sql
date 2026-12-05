@@ -86,3 +86,28 @@ CREATE TABLE IF NOT EXISTS langganan (
   tanggal_berakhir   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_langganan_user_akhir ON langganan (user_id, tanggal_berakhir);
+
+-- Status bersama antar-instance (skema v3, deploy serverless Vercel): tidak ada lagi status penting di memori proses.
+-- Kunci pembatas login = hash SHA-256 (email/IP mentah tidak disimpan); baris kedaluwarsa dibersihkan otomatis.
+CREATE TABLE IF NOT EXISTS batas_login (
+  kunci              TEXT PRIMARY KEY,
+  jumlah             INTEGER NOT NULL DEFAULT 0,
+  reset_at           INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_batas_login_reset ON batas_login (reset_at);
+
+-- Provider AI yang kuotanya habis (429) beristirahat sampai `sampai` (epoch ms), mis. "gemini:gemini-2.5-flash-lite".
+CREATE TABLE IF NOT EXISTS istirahat_provider (
+  kunci              TEXT PRIMARY KEY,
+  sampai             INTEGER NOT NULL,
+  alasan             TEXT NULL
+);
+
+-- Cache deskripsi (PF-13): kunci = hash SHA-256 gambar + bahasa; hanya teks hasil AI, byte gambar TIDAK disimpan.
+CREATE TABLE IF NOT EXISTS cache_deskripsi (
+  kunci              TEXT PRIMARY KEY,
+  hasil              TEXT NOT NULL,
+  kedaluwarsa        INTEGER NOT NULL,
+  dipakai            INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cache_dipakai ON cache_deskripsi (dipakai);

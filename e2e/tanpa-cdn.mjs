@@ -97,7 +97,7 @@ try {
     return r;
   });
 
-  // [PF-06] OCR — Tesseract.js: worker, inti WASM & data bahasa dari paket
+  // [PF-06] Teks di gambar (OCR) — Tesseract.js: worker, inti WASM & data bahasa dari paket
   await langkah('PF-06 OCR Tesseract (ind+eng) berjalan dengan CDN diblokir', async () => {
     const dataUrl = await sw.evaluate(async () => {
       const c = new OffscreenCanvas(900, 220);
@@ -117,7 +117,7 @@ try {
     return `teks: "${r.teks}" (muat ${r.muatMs} ms, baca ${r.ms} ms)`;
   });
 
-  // [PF-05] Deteksi objek — MediaPipe vision_bundle.mjs + vision_wasm_internal.wasm + model .tflite dari paket
+  // [PF-05] Deteksi objek lokal — MediaPipe vision_bundle.mjs + vision_wasm_internal.wasm + model .tflite dari paket
   await langkah('PF-05 deteksi objek MediaPipe berjalan dengan CDN diblokir (foto contoh pf05)', async () => {
     const ringkas = [];
     for (const f of ['rambu-stop', 'jam-dinding', 'sepeda', 'lampu-lalu-lintas']) {
@@ -129,7 +129,7 @@ try {
     return ringkas.join('; ');
   });
 
-  // [PF-10] Florence-2 — Transformers.js + ORT WASM dari paket; bobot dari huggingface.co (DATA, setelah izin)
+  // [PF-10] Florence-2 offline — Transformers.js + ORT WASM dari paket; bobot dari huggingface.co (DATA, setelah izin)
   if (denganFlorence) {
     await langkah('PF-10 Florence-2: unduh bobot (DATA dari huggingface.co) lalu deskripsi offline, CDN diblokir', async () => {
       const unduh = await sw.evaluate(() => globalThis.naraVisi.modelOffline({ aksi: 'unduh', paket: 'florence' }));

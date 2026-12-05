@@ -11,10 +11,11 @@ import { layakDilewati } from './shared/deteksi.js';
 import { kalimatBenda, kalimatSederhanaLengkap, layakDilewatiLengkap } from './shared/lapis-lokal.js';
 import { imageCountText, spokenShortcut, welcomeText } from './shared/guide.js';
 import { tautanAman } from './shared/qr.js';
+import { kompresKeBatas } from './shared/kompres-gambar.js';
 
 const CONTENT_FILE = 'content/content.js';
-const DIRECT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const MAX_SIDE = 1280; // gambar lebih besar diperkecil sebelum dikirim
+// Dikirim apa adanya bila kecil. GIF/BMP/AVIF/SVG selalu diubah ke JPEG (server Vercel/Gemini: JPEG, PNG, WebP).
+const DIRECT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const REENCODE_ABOVE_BYTES = 1.5 * 1024 * 1024;
 
 class NvError extends Error {
@@ -373,8 +374,8 @@ async function rasterizeSvg(blob) {
   return (await fetch(res.dataUrl)).blob();
 }
 
-// [RF-09] Mengirim gambar ke AI — AVIF/SVG/format lain → JPEG, sisi terpanjang maks. 1280 px
-/** Ubah format tak didukung (AVIF, SVG, dll.) atau gambar besar menjadi JPEG. */
+// [RF-09] Mengirim gambar ke AI — GIF/BMP/AVIF/SVG/format lain → JPEG, sisi terpanjang maks. 1280 px, ≤ MAX_IMAGE_BYTES
+/** Ubah format tak didukung atau gambar besar menjadi JPEG yang muat batas server (body ≤ 4 MB). */
 async function normalizeBlob(blob) {
   const type = (blob.type || '').toLowerCase().split(';')[0].trim();
   if (await looksLikeSvg(blob, type)) return rasterizeSvg(blob);
@@ -387,16 +388,23 @@ async function normalizeBlob(blob) {
     if (DIRECT_TYPES.has(type) && blob.size <= MAX_IMAGE_BYTES) return blob;
     throw new NvError('IMAGE_UNSUPPORTED', 'Format gambar ini tidak didukung.');
   }
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+  try {
+    return await kompresKeBatas({
+      lebar: bitmap.width,
+      tinggi: bitmap.height,
+      maksByte: MAX_IMAGE_BYTES,
+      encode: (width, height, quality) => {
+        const canvas = new OffscreenCanvas(width, height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; // latar putih untuk PNG/GIF transparan
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        return canvas.convertToBlob({ type: 'image/jpeg', quality });
+      },
+    });
+  } finally {
+    bitmap.close();
+  }
 }
 
 // [RF-09] Mengirim gambar ke AI — gambar → base64 siap dikirim ke backend
@@ -938,5 +946,5 @@ globalThis.naraVisi = {
   togglePanel, toggleActiveTab, openPage, handleScanCommand, onCommand, announceImageCount, spokenLog, rejectReason,
   autoDescribePage, enableFocusDescribe, startupGreeting, isExcluded, autoLog, autoBlockedReason, detectObjects, detectImage,
   readCodes, readCodesImage, simpanTautanQr, qrLink, readText, readTextImage, warmOcr, statusAiBawaan, modelOffline, statusModel,
-  backendHealth, WAKE,
+  backendHealth, WAKE, normalizedImage,
 };

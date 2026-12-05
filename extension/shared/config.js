@@ -29,7 +29,9 @@ export const AUTO_RESERVE = 2; // mode otomatis berhenti bila sisa kuota ≤ 2 (
 export const AUTO_DAILY_MAX = 30; // batas deskripsi otomatis per hari, apa pun kuotanya
 export const AUTO_MAX_PER_PAGE = 10; // batas atas pilihan "jumlah gambar per halaman"
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// Batas gambar yang dikirim: 2,8 MB → base64 ±3,7 MB, body JSON < 4 MB (batas Vercel 4,5 MB; server menolak > 4 MB,
+// gambar > 3 MB). Gambar lebih besar dikecilkan otomatis (shared/kompres-gambar.js).
+export const MAX_IMAGE_BYTES = 2_800_000;
 
 export const DEFAULT_TTS = Object.freeze({
   bahasa_deskripsi: 'id',

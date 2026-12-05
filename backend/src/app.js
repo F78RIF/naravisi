@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { corsHeaders } from './http/cors.js';
 import { dispatch, errorResult } from './http/dispatch.js';
-import { buildRoutes, HTML_SECURITY_HEADERS, LARGE_BODY_PATHS, SMALL_BODY_LIMIT } from './http/routes.js';
+import { bodyTooLarge, buildRoutes, HTML_SECURITY_HEADERS, LARGE_BODY_PATHS, SMALL_BODY_LIMIT } from './http/routes.js';
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 
@@ -48,9 +48,9 @@ export function createApp(services) {
     next();
   });
 
-  // Hanya /descriptions yang boleh mengirim body besar (gambar base64); rute lain 32 KB (hasil evaluasi E-02).
-  const jsonLimit = Math.ceil((config.maxImageBytes * 4) / 3) + 64 * 1024;
-  const bigJson = express.json({ limit: jsonLimit });
+  // Hanya /descriptions yang boleh mengirim body besar (gambar base64, maks. 4 MiB = batas aman di bawah ±4,5 MB Vercel);
+  // rute lain 32 KB (hasil evaluasi E-02).
+  const bigJson = express.json({ limit: config.maxBodyBytes });
   const smallJson = express.json({ limit: SMALL_BODY_LIMIT });
   app.use((req, res, next) => (LARGE_BODY_PATHS.has(req.path) ? bigJson : smallJson)(req, res, next));
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
@@ -83,8 +83,11 @@ export function createApp(services) {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err?.type === 'entity.too.large') {
-      const code = LARGE_BODY_PATHS.has(req.path) ? 'IMAGE_TOO_LARGE' : 'PAYLOAD_TOO_LARGE';
-      return res.status(413).json({ error: { code, message: 'Ukuran permintaan terlalu besar.' } });
+      // Sisa body dibuang dulu, baru dijawab: klien yang masih mengunggah menerima 413, bukan ECONNRESET.
+      const jawab = () => res.status(413).set('connection', 'close').json({ error: bodyTooLarge(req.path) });
+      if (req.complete || req.readableEnded) return jawab();
+      req.once('end', jawab).once('error', jawab).resume();
+      return undefined;
     }
     if (err?.type === 'entity.parse.failed') {
       return res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Badan permintaan bukan JSON yang valid.' } });

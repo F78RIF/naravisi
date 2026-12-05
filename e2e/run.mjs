@@ -7,6 +7,7 @@
 // Jalankan: cd e2e && npm install && npm test
 
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -72,6 +73,12 @@ const fixtures = {
   '/img/hidden.png': { type: 'image/png', body: await solid(200, 200, '#999').png().toBuffer() },
   '/img/pantai.jpg': { type: 'image/jpeg', body: await solid(600, 300, '#20a0c0').jpeg().toBuffer() },
   '/img/sprite.png': { type: 'image/png', body: await solid(200, 200, '#555').png().toBuffer() },
+  // Deploy Vercel (body ≤ 4 MB): GIF → JPEG; PNG derau 2400×1800 (±13 MB, tidak bisa dimampatkan) → JPEG ≤ 2,8 MB.
+  '/img/animasi.gif': { type: 'image/gif', body: await solid(320, 200, '#e0a020').gif().toBuffer() },
+  '/img/derau.png': {
+    type: 'image/png',
+    body: await sharp(randomBytes(2400 * 1800 * 3), { raw: { width: 2400, height: 1800, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer(),
+  },
   // Bukan "logo.svg": nama file berisi logo/ikon/avatar/iklan kini disaring sebagai bukan konten.
   '/img/grafik.svg': {
     type: 'image/svg+xml',
@@ -2362,6 +2369,27 @@ try {
   await pf.close();
 
   // =========================================================================
+  section('Batas body server Vercel: gambar dikecilkan & GIF diubah ke JPEG');
+  await step('GIF → JPEG; PNG derau ±13 MB → JPEG ≤ 2,8 MB, sisi terpanjang ≤ 1280 px (body < 4 MB)', async () => {
+    const hasil = await sw.evaluate(async (site) => {
+      const satu = async (src) => {
+        const g = await globalThis.naraVisi.normalizedImage({ src });
+        return { type: g.type, byte: Math.floor((g.base64.length * 3) / 4), b64: g.base64 };
+      };
+      return { gif: await satu(`${site}/img/animasi.gif`), derau: await satu(`${site}/img/derau.png`) };
+    }, SITE);
+    assert.ok(fixtures['/img/derau.png'].body.length > 10_000_000, `PNG uji ${fixtures['/img/derau.png'].body.length} byte`);
+    for (const [nama, g] of Object.entries(hasil)) {
+      assert.equal(g.type, 'image/jpeg', nama);
+      assert.ok(g.byte <= 2_800_000, `${nama}: ${g.byte} byte`);
+      assert.ok(g.b64.length + 4096 < 4 * 1024 * 1024, `${nama}: body ±${g.b64.length} byte`);
+      const meta = await sharp(Buffer.from(g.b64, 'base64')).metadata();
+      assert.equal(meta.format, 'jpeg', nama);
+      assert.ok(Math.max(meta.width, meta.height) <= 1280, `${nama}: ${meta.width}×${meta.height}`);
+    }
+    console.log(`      GIF → JPEG ${hasil.gif.byte} B; derau ${fixtures['/img/derau.png'].body.length} B → JPEG ${hasil.derau.byte} B`);
+  });
+
   section('Server online: Render tidur, domain lain & cadangan ngrok (deploy)');
 
   // Akun sendiri agar kuota & riwayat skenario lain tidak bergeser.

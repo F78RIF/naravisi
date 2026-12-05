@@ -1,12 +1,15 @@
 // NaraVisi · scripts/uji-asap-server.mjs
-// Fungsi   : Uji asap server yang sudah berjalan (Back4app Containers, kontainer Docker lokal, atau laptop):
+// Fungsi   : Uji asap server yang sudah berjalan (Vercel *.vercel.app, ngrok, kontainer Docker lokal, atau laptop):
 //            waktu respons pertama (server bangun) & berikutnya, HTTPS valid, header keamanan, CORS menolak origin asing,
-//            /health tanpa rahasia/versi sensitif, daftar akun sementara → login → 1 deskripsi (kuota dikembalikan bila
-//            AI gagal) → batas login gagal (rate limit) → hapus akun sementara. Log disensor (tanpa token/sandi/kunci).
-// Kebutuhan: deploy (Back4app), DP-01..DP-08 versi otomatis, PF-13 (status penyedia di /health)
-// Terkait  : Dockerfile, deploy/huggingface/start.sh, docs/DEPLOY_GRATIS.md, docs/testing/BLACKBOX_NaraVisi.md (5.6)
+//            /health tanpa rahasia/versi sensitif, CORS menerima ID extension NaraVisi (ZIP & Chrome Web Store), batas
+//            body 4 MB (413 IMAGE_TOO_LARGE), header /admin/, daftar akun sementara → login → 1 deskripsi (kuota
+//            dikembalikan bila AI gagal) → batas login gagal (rate limit) → hapus akun sementara. Log disensor.
+//            Vercel dikenali dari header x-vercel-id; skema belum dimigrasi → GAGAL dengan petunjuk db:migrate.
+// Kebutuhan: deploy (Vercel/ngrok), DP-01..DP-08 versi otomatis, PF-13 (status penyedia di /health)
+// Terkait  : backend/vercel.json, backend/api/index.js, docs/DEPLOY_VERCEL.md, docs/testing/BLACKBOX_NaraVisi.md (5.6)
 //
-// Pemakaian: node scripts/uji-asap-server.mjs --url https://NAMA.b4a.run [--out log.txt] [--tanpa-deskripsi]
+// Pemakaian: node scripts/uji-asap-server.mjs --url https://<proyek>.vercel.app [--out log.txt] [--tanpa-deskripsi]
+//            [--origin-ext chrome-extension://ID1,chrome-extension://ID2]   (bawaan: ID ZIP & ID Chrome Web Store)
 //            node scripts/uji-asap-server.mjs --url http://localhost:3000 --out hasil.txt
 // Satu deskripsi = satu panggilan Gemini sungguhan (memakai 1 kuota). --tanpa-deskripsi melewatinya (hemat kuota).
 // Kode keluar 1 bila ada langkah GAGAL. CATATAN = informasi, bukan kegagalan.
@@ -28,6 +31,8 @@ const origin = url.replace(/\/+$/, '').replace(/\/api\/v1$/, '');
 const base = `${origin}/api/v1`;
 const isHttps = origin.startsWith('https://');
 const ORIGIN_ASING = opt('--origin-asing', 'https://situs-asing.example');
+const ORIGIN_EXT = opt('--origin-ext', 'chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme,chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn')
+  .split(',').map((o) => o.trim()).filter(Boolean);
 
 // --- Penyensor: apa pun yang mirip rahasia tidak pernah masuk log --------------------------------------------------
 const rahasiaDinamis = new Set();
@@ -102,9 +107,17 @@ for (const batas = Date.now() + 150000; (h.status !== 200 || h.data?.ai?.ok !== 
   h = await panggil('GET', '/health');
 }
 info(`Respons pertama: status ${pertama.status || pertama.galat} dalam ${pertama.ms} ms${pertama.status === 200 ? '' : ' (server sedang bangun)'}`);
+const diVercel = Boolean(h.headers.get('x-vercel-id'));
+info(`Platform: ${diVercel ? 'Vercel (header x-vercel-id ada)' : 'bukan Vercel / tidak terdeteksi'}; mode AI: ${h.data?.ai?.mode ?? 'service'}`);
+if (h.data?.error?.code === 'DB_BELUM_DIMIGRASI') {
+  catat(false, 'Basis data belum dimigrasi → jalankan: cd backend && npm run db:migrate -- --env <berkas env TiDB> (docs/DEPLOY_VERCEL.md)');
+} else if (h.data?.error?.code === 'KONFIGURASI_BELUM_LENGKAP') {
+  catat(false, 'Konfigurasi server belum lengkap → lihat log fungsi di dasbor Vercel (Environment Variables)');
+}
 info(`Server siap (health 200 + ai.ok) setelah ${Date.now() - tMulai} ms sejak permintaan pertama`);
 catat(h.status === 200 && h.data?.status === 'ok' && h.data?.ai?.ok === true,
-  `GET /health → ${h.status}, status=${h.data?.status}, ai.ok=${h.data?.ai?.ok}, provider=${h.data?.ai?.provider ?? '-'}`);
+  `GET /health → ${h.status}, status=${h.data?.status}, ai.ok=${h.data?.ai?.ok}, provider=${h.data?.ai?.provider ?? h.data?.ai?.chain?.join('→') ?? '-'}`);
+if (h.data?.cache) info(`Cache deskripsi: ${h.data.cache.penyimpanan ?? 'memori'}, ${h.data.cache.entri ?? '-'} entri`);
 const ulang = [];
 for (let i = 0; i < 3; i += 1) ulang.push((await panggil('GET', '/health')).ms);
 const urut = [...ulang].sort((a, b) => a - b);
@@ -113,7 +126,7 @@ info(`Waktu /health berikutnya (server sudah bangun): ${ulang.join(', ')} ms (me
 // Status penyedia AI (PF-13): nama & siap/istirahat saja.
 const penyedia = Array.isArray(h.data?.ai?.providers) ? h.data.ai.providers : [];
 if (penyedia.length) {
-  info(`Penyedia AI: ${penyedia.map((p) => `${p.name}=${p.state}${p.istirahat_detik ? ` (${p.istirahat_detik} dtk)` : ''}`).join(', ')}`);
+  info(`Penyedia AI: ${penyedia.map((p) => `${p.name}${p.model ? `/${p.model}` : ''}=${p.state}${p.istirahat_detik ? ` (${p.istirahat_detik} dtk)` : ''}`).join(', ')}`);
 }
 
 // --- 2. /health tidak membocorkan rahasia atau versi sensitif ------------------------------------------------------
@@ -163,6 +176,25 @@ const pre = await panggil('OPTIONS', '/auth/login', {
 });
 const acaoPre = pre.headers.get('access-control-allow-origin');
 catat(!acaoPre && acaoPre !== '*', `CORS preflight OPTIONS dari origin asing → ${pre.status}, Allow-Origin ${acaoPre ? `"${acaoPre}" (BOCOR)` : 'tidak dikirim (ditolak)'}`);
+for (const ext of ORIGIN_EXT) {
+  const r = await panggil('OPTIONS', '/descriptions', {
+    headers: { origin: ext, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' },
+  });
+  const acao = r.headers.get('access-control-allow-origin');
+  catat(acao === ext, `CORS preflight dari ${ext} → ${r.status}, Allow-Origin ${acao ? `"${acao}"` : 'TIDAK ADA (tambahkan ke ALLOWED_ORIGINS)'}`);
+}
+
+// --- 4b. Batas body 4 MB & panel admin -----------------------------------------------------------------------------
+const besar = await panggil('POST', '/descriptions', { body: { image_base64: 'A'.repeat(4 * 1024 * 1024 + 64), lang: 'id' } });
+catat(besar.status === 413 && besar.data?.error?.code === 'IMAGE_TOO_LARGE',
+  `Body > 4 MB → ${besar.status} ${besar.data?.error?.code ?? besar.galat ?? ''} (pesan jelas, bukan galat platform)`.trim());
+try {
+  const adm = await fetch(`${origin}/admin/`, { redirect: 'manual', signal: AbortSignal.timeout(30000) });
+  catat(adm.status === 200 && adm.headers.get('x-frame-options') === 'DENY' && /frame-ancestors 'none'/.test(adm.headers.get('content-security-policy') ?? ''),
+    `GET /admin/ → ${adm.status}, X-Frame-Options ${adm.headers.get('x-frame-options') ?? 'TIDAK ADA'}, CSP ${adm.headers.get('content-security-policy') ? 'ada' : 'TIDAK ADA'}`);
+} catch (err) {
+  catat(false, `GET /admin/ gagal (${err?.cause?.code || err?.name})`);
+}
 
 // --- 5. Akun sementara: daftar → login → deskripsi → rate limit → hapus ---------------------------------------------
 const email = `uji-asap-${Date.now()}@uji.id`;

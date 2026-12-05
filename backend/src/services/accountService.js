@@ -25,8 +25,9 @@ export function createAccountService({ db, config, clock, subscriptions, quota }
   // Maksimal 10 login gagal per (akun, alamat IP) dalam 15 menit, DAN maksimal 20 per akun dari IP mana pun.
   // Batas per akun tetap bekerja walau IP terlihat berganti-ganti (proxy berlapis, X-Forwarded-For dipalsukan);
   // dibuat lebih longgar dari batas per IP agar penyerang dari IP lain tidak langsung mengunci pemilik akun.
-  const loginLimiter = createFailureLimiter({ max: LOGIN_MAX_PER_IP, windowMs: LOGIN_WINDOW_MS, clock });
-  const akunLimiter = createFailureLimiter({ max: LOGIN_MAX_PER_AKUN, windowMs: LOGIN_WINDOW_MS, clock });
+  // Disimpan di tabel batas_login (bukan memori): tetap berlaku di semua instance serverless (Vercel) & setelah restart.
+  const loginLimiter = createFailureLimiter({ db, lingkup: 'akun-ip', max: LOGIN_MAX_PER_IP, windowMs: LOGIN_WINDOW_MS, clock });
+  const akunLimiter = createFailureLimiter({ db, lingkup: 'akun', max: LOGIN_MAX_PER_AKUN, windowMs: LOGIN_WINDOW_MS, clock });
 
   // [RNF-09] Autentikasi token — membuat JWT berisi id, peran & waktu registrasi
   // "reg" = waktu registrasi akun: token akun yang sudah dihapus tidak berlaku untuk akun baru ber-ID sama.
@@ -97,18 +98,18 @@ export function createAccountService({ db, config, clock, subscriptions, quota }
 
     const akun = kunciAkun(email);
     const key = `${akun}|${ip}`;
-    const wait = Math.max(loginLimiter.blockedFor(key), akunLimiter.blockedFor(akun));
+    const wait = Math.max(await loginLimiter.blockedFor(key), await akunLimiter.blockedFor(akun));
     if (wait > 0) throw Errors.tooManyAttempts(Math.ceil(wait / 60000));
 
     const user = await db.get('SELECT user_id, peran, status_akun, kata_sandi, tanggal_registrasi FROM users WHERE email = ?', [email]);
     const ok = await verifyPassword(kataSandi, user?.kata_sandi ?? DUMMY_HASH);
     if (!user || !ok) {
-      loginLimiter.fail(key);
-      akunLimiter.fail(akun);
+      await loginLimiter.fail(key);
+      await akunLimiter.fail(akun);
       throw Errors.invalidCredentials();
     }
-    loginLimiter.reset(key);
-    akunLimiter.reset(akun);
+    await loginLimiter.reset(key);
+    await akunLimiter.reset(akun);
     if (user.status_akun !== 'aktif') throw Errors.accountDisabled();
     return { token: issueToken(user), user: await profile(user.user_id) };
   }

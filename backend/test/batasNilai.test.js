@@ -5,7 +5,8 @@ import { after, before, describe, it } from 'node:test';
 import { decodeImagePayload } from '../src/lib/image.js';
 import { startTestApp } from './support/testApp.js';
 
-const MB5 = 5 * 1024 * 1024;
+const MAKS_GAMBAR = 3_000_000; // batas gambar 1.2.2 (body maks. 4 MiB, di bawah batas Vercel ±4,5 MB)
+const MAKS_BODY = 4 * 1024 * 1024;
 
 /** PNG "palsu" berukuran tepat n byte: 8 byte tanda tangan PNG + isian nol (cukup untuk pengecekan magic bytes). */
 function pngOfSize(n) {
@@ -105,16 +106,33 @@ describe('BVA: kuota, riwayat, token (RF-09, RF-14, RNF-09)', () => {
     assert.equal(r.body.error.code, 'SESSION_EXPIRED');
   });
 
-  it('BVA-07: gambar tepat 5 MB diterima, 5 MB + 1 byte ditolak 413 tanpa memakai kuota', async () => {
+  it('BVA-07: gambar tepat 3.000.000 byte diterima, +1 byte ditolak 413 tanpa memakai kuota', async () => {
     const u = await app.register();
-    const pas = await app.describe(u.token, { image_base64: pngOfSize(MB5) });
+    const pas = await app.describe(u.token, { image_base64: pngOfSize(MAKS_GAMBAR) });
     assert.equal(pas.status, 201);
-    assert.equal(pas.body.image_bytes, MB5);
-    const lebih = await app.describe(u.token, { image_base64: pngOfSize(MB5 + 1) });
+    assert.equal(pas.body.image_bytes, MAKS_GAMBAR);
+    const lebih = await app.describe(u.token, { image_base64: pngOfSize(MAKS_GAMBAR + 3) });
     assert.equal(lebih.status, 413);
     assert.equal(lebih.body.error.code, 'IMAGE_TOO_LARGE');
+    assert.match(lebih.body.error.message, /3 MB/);
     const q = await app.api('GET', '/api/v1/me/quota', { token: u.token });
     assert.equal(q.body.terpakai, 1);
+  });
+
+  it('BVA-07b: body tepat 4 MiB masih dibaca; body > 4 MiB ditolak 413 dengan pesan batas 4 MB (sebelum batas Vercel)', async () => {
+    const u = await app.register();
+    // Body JSON tepat MAKS_BODY byte: lolos pembacaan body, lalu gambar (> 3 MB) ditolak oleh validasi gambar.
+    const kerangka = JSON.stringify({ image_base64: '' });
+    const isi = 'A'.repeat(MAKS_BODY - kerangka.length);
+    const tepat = await app.api('POST', '/api/v1/descriptions', { token: u.token, body: JSON.stringify({ image_base64: isi }) });
+    assert.equal(tepat.status, 413);
+    assert.match(tepat.body.error.message, /melebihi batas 3 MB/);
+    const lebih = await app.api('POST', '/api/v1/descriptions', { token: u.token, body: JSON.stringify({ image_base64: `${isi}AAAA` }) });
+    assert.equal(lebih.status, 413);
+    assert.equal(lebih.body.error.code, 'IMAGE_TOO_LARGE');
+    assert.match(lebih.body.error.message, /batas 4 MB \(gambar maksimal 3 MB\)/);
+    const q = await app.api('GET', '/api/v1/me/quota', { token: u.token });
+    assert.equal(q.body.terpakai, 0);
   });
 
   it('BVA-08: SVG (teks XML) ditolak 415 IMAGE_UNSUPPORTED lewat API, kuota tidak terpakai', async () => {
@@ -152,7 +170,7 @@ describe('BVA: kecepatan suara (RF-19)', () => {
 
 describe('BVA: fungsi validasi gambar langsung (RF-09)', () => {
   it('BVA-09: batas ukuran berlaku pada byte hasil decode, bukan panjang teks base64', () => {
-    assert.equal(decodeImagePayload(pngOfSize(MB5), { maxBytes: MB5 }).buffer.length, MB5);
-    assert.throws(() => decodeImagePayload(pngOfSize(MB5 + 1), { maxBytes: MB5 }), { code: 'IMAGE_TOO_LARGE' });
+    assert.equal(decodeImagePayload(pngOfSize(MAKS_GAMBAR), { maxBytes: MAKS_GAMBAR }).buffer.length, MAKS_GAMBAR);
+    assert.throws(() => decodeImagePayload(pngOfSize(MAKS_GAMBAR + 1), { maxBytes: MAKS_GAMBAR }), { code: 'IMAGE_TOO_LARGE' });
   });
 });
