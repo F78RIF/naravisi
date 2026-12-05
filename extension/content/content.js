@@ -842,7 +842,11 @@
         // [PF-05] Deteksi objek lokal — cadangan: tidak di-cache, tidak masuk alt/riwayat; Enter lagi mencoba AI lagi
         state.current = { text: err.sederhana, riwayatId: null, jenis: null, lokal: true };
         showResult(err.sederhana, null);
-        if (typeof err.pembuka === 'string' && err.pembuka) {
+        if (err.code === 'CONSENT_REQUIRED') {
+          // Tanpa persetujuan data: hanya hasil di perangkat; alasan ditulis di status (tidak dibacakan ulang tiap gambar)
+          setStatus(message, 'error');
+          state.antrean = speak(`${err.pembuka || ''} ${err.sederhana}`.trim());
+        } else if (typeof err.pembuka === 'string' && err.pembuka) {
           // [PF-13] Cadangan AI cloud gratis — AI cloud penuh: pesan jelas dulu, lalu hasil pengenalan di perangkat
           setStatus(`${err.pembuka} Kuota Anda tidak terpakai.`, 'error');
           state.antrean = speak(`${err.pembuka} ${err.sederhana} Kuota Anda tidak terpakai.`);

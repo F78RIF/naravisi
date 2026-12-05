@@ -31,6 +31,16 @@ export function pressHint(shortcut, action, where = '') {
     : `Pintasan belum diatur. Klik ikon NaraVisi di toolbar untuk ${action}.`;
 }
 
+/** Setelah memilih "Setuju" di pemberitahuan data. */
+export function setujuText(shortcut) {
+  return `Persetujuan disimpan. Tekan Tab untuk masuk atau mendaftar. Setelah masuk: ${pressHint(shortcut, 'mendengar deskripsi gambar', ' di halaman mana pun')}`;
+}
+
+/** Setelah memilih "Hanya fitur di perangkat": tanpa akun, tidak ada gambar yang dikirim. */
+export function lokalText(shortcut) {
+  return `Mode hanya di perangkat. Tidak ada gambar yang dikirim. ${pressHint(shortcut, 'mengenali benda, tulisan, kode QR, dan warna pada gambar', ' di halaman mana pun')}`;
+}
+
 // [PF-01] Pemandu suara — kalimat sambutan saat pertama dipasang
 export function welcomeText(shortcut) {
   return (

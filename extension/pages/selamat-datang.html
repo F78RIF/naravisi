@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
   NaraVisi · extension/pages/selamat-datang.html
-  Fungsi   : Kerangka tab sambutan.
-  Kebutuhan: PF-01, RF-01, RF-05
-  Terkait  : selamat-datang.js
+  Fungsi   : Kerangka tab sambutan: pemberitahuan & persetujuan data (Chrome Web Store), lalu Masuk/Daftar.
+  Kebutuhan: PF-01, RF-01, RF-05, RNF-13
+  Terkait  : selamat-datang.js, shared/persetujuan.js
 -->
 <html lang="id">
 <head>
@@ -28,8 +28,25 @@
     <p>NaraVisi mendeskripsikan gambar di halaman web dengan AI lalu membacakannya dengan suara.</p>
     <p id="msg" class="message" role="status" aria-live="polite" tabindex="-1"></p>
 
+    <!-- Pemberitahuan data (prominent disclosure): tampil sebelum apa pun dikirim; dibacakan pemandu suara. -->
+    <section id="persetujuan" class="card" aria-labelledby="persetujuan-title" hidden>
+      <h2 id="persetujuan-title" tabindex="-1"></h2>
+      <ul id="persetujuan-poin"></ul>
+      <p class="row">
+        <button type="button" id="setuju" class="btn primary">Setuju dan lanjutkan</button>
+        <button type="button" id="tolak" class="btn">Hanya fitur di perangkat</button>
+      </p>
+      <p><a href="https://f78rif.github.io/naravisi/privasi.html" target="_blank" rel="noopener">Baca kebijakan privasi lengkap</a> (terbuka di tab baru)</p>
+    </section>
+
+    <section id="lokal" class="card" aria-labelledby="lokal-title" hidden>
+      <h2 id="lokal-title" tabindex="-1">Mode hanya di perangkat</h2>
+      <p>Tidak ada gambar yang dikirim ke server. Tekan <kbd class="shortcut-kbd">Alt+Shift+K</kbd> di halaman mana pun untuk mengenali benda, tulisan, kode QR, dan warna pada gambar, langsung di komputer Anda. Deskripsi AI lengkap memerlukan persetujuan dan akun.</p>
+      <p><button type="button" id="ubah-setuju" class="btn">Saya setuju, aktifkan deskripsi AI</button></p>
+    </section>
+
     <!-- [PF-01] Pemandu suara — tab sambutan: formulir Masuk/Daftar -->
-    <section id="guest" class="card auth" aria-labelledby="guest-title">
+    <section id="guest" class="card auth" aria-labelledby="guest-title" hidden>
       <h2 id="guest-title">Masuk atau daftar</h2>
       <div id="auth"></div>
     </section>

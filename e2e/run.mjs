@@ -283,6 +283,8 @@ async function step(name, fn) {
   } catch (err) {
     results.push({ name, ok: false, err });
     console.log(`  ✘ ${name}\n    ${String(err.message).split('\n').slice(0, 6).join('\n    ')}`);
+    // E2E_STACK=1: tampilkan juga baris run.mjs tempat langkah gagal (untuk penelusuran).
+    if (process.env.E2E_STACK) console.log(String(err.stack).split('\n').filter((l) => l.includes('run.mjs')).slice(0, 4).join('\n'));
   }
 }
 const section = (t) => console.log(`\n${t}`);
@@ -430,13 +432,27 @@ try {
   // =========================================================================
   section('Pemandu suara saat pertama dipasang');
   // [PF-01] Pemandu suara — diuji: sambutan dibacakan saat dipasang
-  await step('tab sambutan terbuka, fokus di judul, sambutan dibacakan; Tab → kolom Email', async () => {
+  // Chrome Web Store: pemberitahuan data (prominent disclosure) tampil & dibacakan SEBELUM formulir akun
+  await step('tab sambutan: pemberitahuan data dibacakan & lolos audit; Tab → Setuju; Enter → disimpan, Tab → kolom Email', async () => {
     const welcome =
       context.pages().find((p) => p.url().includes('selamat-datang.html')) ??
       (await context.waitForEvent('page', { predicate: (p) => p.url().includes('selamat-datang.html'), timeout: 10000 }));
     watch(welcome);
     await welcome.waitForFunction(() => document.activeElement?.id === 'title');
-    assert.match((await spoken())[0], /^Selamat datang di NaraVisi\. Tekan Tab untuk masuk atau mendaftar\. Setelah masuk: (Tekan .+|Pintasan belum diatur\. Klik ikon NaraVisi di toolbar) untuk mendengar deskripsi gambar\.$/);
+    assert.match((await spoken())[0], /^Sebelum mulai: gambar dan data Anda\. Saat Anda memilih gambar untuk dideskripsikan, gambar itu dikirim ke server NaraVisi, lalu ke Google Gemini .+ Tekan Tab untuk memilih Setuju, atau Hanya fitur di perangkat\.$/);
+    assert.equal(await welcome.locator('#persetujuan').isVisible(), true);
+    assert.equal(await welcome.locator('#guest').isVisible(), false, 'formulir akun baru tampil setelah memilih');
+    assert.equal(await welcome.locator('#persetujuan-poin li').count(), 4);
+    assert.deepEqual(await a11yAudit(welcome), []);
+    assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get('nvPersetujuan')).nvPersetujuan ?? null), null);
+    await welcome.keyboard.press('Tab');
+    assert.equal(await welcome.evaluate(() => document.activeElement.id), 'setuju');
+    await welcome.keyboard.press('Enter');
+    await welcome.locator('#guest:not([hidden])').waitFor();
+    assert.equal(await welcome.locator('#persetujuan').isVisible(), false);
+    assert.equal(await welcome.evaluate(() => document.activeElement.id), 'guest-title');
+    assert.equal((await sw.evaluate(async () => (await chrome.storage.local.get('nvPersetujuan')).nvPersetujuan)).status, 'setuju');
+    assert.match((await spoken()).at(-1), /^Persetujuan disimpan\. Tekan Tab untuk masuk atau mendaftar\. Setelah masuk: (Tekan .+|Pintasan belum diatur\. Klik ikon NaraVisi di toolbar) untuk mendengar deskripsi gambar\.$/);
     assert.deepEqual(await a11yAudit(welcome), []);
     assert.equal(await welcome.locator('#register-form').isVisible(), false);
     await welcome.keyboard.press('Tab'); // pilihan Masuk/Daftar (tablist) ada di atas form
@@ -1112,6 +1128,8 @@ try {
 
   await step('RF-18: bahasa English disimpan → deskripsi berikutnya diminta dalam bahasa Inggris', async () => {
     await set.getByLabel('Bahasa deskripsi').selectOption('en');
+    // Pesan "berhasil disimpan" dari langkah sebelumnya dikosongkan dulu, supaya yang ditunggu pesan simpan INI.
+    await set.evaluate(() => { document.getElementById('msg').textContent = ''; });
     await set.getByRole('button', { name: 'Simpan pengaturan' }).click();
     await set.locator('#msg', { hasText: 'Pengaturan berhasil disimpan.' }).waitFor();
     assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get('nvTts')).nvTts.bahasa_deskripsi), 'en');
@@ -1132,8 +1150,10 @@ try {
       await set.bringToFront();
       await set.reload();
       await set.getByLabel('Bahasa deskripsi').selectOption('id');
+      await set.evaluate(() => { document.getElementById('msg').textContent = ''; });
       await set.getByRole('button', { name: 'Simpan pengaturan' }).click();
       await set.locator('#msg', { hasText: 'Pengaturan berhasil disimpan.' }).waitFor();
+      assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get('nvTts')).nvTts.bahasa_deskripsi), 'id');
     }
   });
 
@@ -2181,6 +2201,37 @@ try {
     assert.equal(await jumlahRiwayat(), riwayat);
   });
 
+  // Chrome Web Store (persetujuan data): tanpa "Setuju" tidak ada gambar yang dikirim; hanya hasil di perangkat
+  await step('Tanpa persetujuan data: gambar TIDAK dikirim (AI server tidak dipanggil, kuota & riwayat tetap); hasil di perangkat dibacakan', async () => {
+    await segar();
+    await setFake(lengkapLokal());
+    const calls = backend.ai.calls;
+    const sisa = await sisaKuota();
+    const riwayat = await jumlahRiwayat();
+    await sw.evaluate(() => chrome.storage.local.set({ nvPersetujuan: { status: 'tolak', versi: 1, waktu: new Date().toISOString() } }));
+    try {
+      await pilih(1);
+      await pf.waitForFunction(() => JSON.parse(document.getElementById('naravisi-host')?.dataset.spokenLog || '[]')
+        .some((t) => t.startsWith('Gambar tidak dikirim ke server. Hasil pengenalan di perangkat: Deskripsi sederhana (tanpa AI):')), null, { timeout: 15000 });
+      assert.match(await pf.locator('#nv-status').innerText(), /pengiriman data belum disetujui/);
+      assert.equal((await pfLog()).length, 1, `dibacakan sekali: ${JSON.stringify(await pfLog())}`);
+      assert.equal(backend.ai.calls, calls, 'server AI tidak boleh dipanggil');
+      // Mode otomatis tidak berjalan tanpa persetujuan.
+      const auto = await sw.evaluate(async (u) => {
+        await chrome.storage.sync.set({ autoDescribe: true });
+        const [tab] = await chrome.tabs.query({ url: u });
+        const r = await globalThis.naraVisi.autoDescribePage(tab.id);
+        await chrome.storage.sync.set({ autoDescribe: false });
+        return r;
+      }, `${SITE}/pf05.html`);
+      assert.equal(auto?.result, 'tanpa-persetujuan', JSON.stringify(auto));
+    } finally {
+      await sw.evaluate(() => chrome.storage.local.set({ nvPersetujuan: { status: 'setuju', versi: 1, waktu: new Date().toISOString() } }));
+    }
+    assert.equal(await sisaKuota(), sisa, 'kuota tidak boleh berkurang');
+    assert.equal(await jumlahRiwayat(), riwayat);
+  });
+
   // [PF-10] Florence-2 offline — pustaka lokal tanpa unduhan diam-diam; unduh hanya setelah konfirmasi; cadangan kedua
   await step('PF-10: Florence-2 — tanpa izin tidak mengunduh; konfirmasi dibacakan sebelum unduh; cadangan setelah AI bawaan Chrome', async () => {
     // Jalur asli: Transformers.js dimuat dari extension, permintaan bobot ke huggingface.co ditolak sebelum izin.
@@ -2518,6 +2569,39 @@ try {
     await page.keyboard.press('Enter');
     await status.filter({ hasText: 'Anda belum masuk' }).waitFor({ timeout: 10000 });
     assert.equal(await page.getByRole('button', { name: 'Masuk atau daftar NaraVisi' }).isVisible(), true);
+  });
+
+  await step('Persetujuan: belum memilih → Alt+Shift+K membuka pemberitahuan; "Hanya fitur di perangkat" → panel terbuka tanpa akun', async () => {
+    const simpan = await sw.evaluate(async () => (await chrome.storage.local.get('nvPersetujuan')).nvPersetujuan);
+    try {
+      await sw.evaluate(() => chrome.storage.local.remove('nvPersetujuan'));
+      const [tab, hasil] = await Promise.all([
+        context.waitForEvent('page', { predicate: (p) => p.url().includes('selamat-datang.html#persetujuan') }),
+        sw.evaluate(() => globalThis.naraVisi.handleScanCommand()),
+      ]);
+      assert.equal(hasil.code, 'CONSENT_REQUIRED');
+      await tab.waitForFunction(() => document.activeElement?.id === 'persetujuan-title');
+      assert.equal((await spoken()).at(-1), 'Pilih dulu cara NaraVisi memakai gambar Anda. Halaman pemberitahuan dibuka.');
+      await tab.locator('#tolak').click();
+      await tab.locator('#lokal:not([hidden])').waitFor();
+      assert.equal(await tab.evaluate(() => document.activeElement.id), 'lokal-title');
+      assert.match((await spoken()).at(-1), /^Mode hanya di perangkat\. Tidak ada gambar yang dikirim\./);
+      assert.deepEqual(await a11yAudit(tab), []);
+      await tab.close();
+      await page.bringToFront();
+      await page.reload(); // panel langkah sebelumnya tertutup; perintah pindai membuka panel baru
+      const buka = await sw.evaluate(async (u) => {
+        const [t] = await chrome.tabs.query({ url: u });
+        return globalThis.naraVisi.handleScanCommand(t);
+      }, `${SITE}/berita.html`);
+      assert.equal(buka.ok, true, JSON.stringify(buka));
+      await page.locator('#naravisi-host').waitFor({ state: 'attached' });
+      await page.locator('#nv-list').focus();
+      await page.keyboard.press('Escape');
+      await page.locator('#naravisi-host').waitFor({ state: 'detached' });
+    } finally {
+      await sw.evaluate((v) => chrome.storage.local.set({ nvPersetujuan: v }), simpan);
+    }
   });
 
   await step('Alt+Shift+K saat belum masuk → dibacakan & tab masuk terbuka, fokus di Email', async () => {

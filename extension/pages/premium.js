@@ -53,7 +53,10 @@ function planCard(plan, premium, mode) {
     el('ul', { class: 'benefits' }, plan.manfaat.map((m) => el('li', {}, m))),
     mode === 'simulasi'
       ? el('p', { class: 'hint', id: hintId }, el('strong', {}, 'SIMULASI: '), 'mode pengembangan, tidak ada uang yang ditagih.')
-      : el('p', { class: 'hint', id: hintId }, 'Pembayaran diproses Midtrans: QRIS, e-wallet, atau transfer bank.'),
+      : mode === 'sandbox'
+        // Chrome Web Store & penguji: jelas bahwa ini bukan pembelian sungguhan.
+        ? el('p', { class: 'hint', id: hintId }, el('strong', {}, 'Mode uji (Sandbox), tanpa uang sungguhan. '), 'Pembayaran diproses simulator Midtrans Sandbox: QRIS, e-wallet, atau transfer bank uji.')
+        : el('p', { class: 'hint', id: hintId }, 'Pembayaran diproses Midtrans: QRIS, e-wallet, atau transfer bank.'),
     el('div', { class: 'row' }, btn),
   );
 }
@@ -75,18 +78,20 @@ async function buy(plan, btn) {
 // [RF-25] Pembayaran & aktivasi Premium — membuka halaman bayar & menunggu konfirmasi
 function showPending(pay) {
   const sim = pay.mode_pembayaran === 'simulasi';
+  const uji = pay.mode_pembayaran === 'sandbox';
   const check = el('button', { type: 'button', id: 'check-payment', class: 'primary' }, 'Cek status pembayaran');
   const card = el(
     'section',
     { class: 'card', id: 'pending', 'aria-labelledby': 'pending-title' },
-    el('h2', { id: 'pending-title' }, sim ? 'Menunggu pembayaran SIMULASI' : 'Menunggu pembayaran'),
+    el('h2', { id: 'pending-title' }, sim ? 'Menunggu pembayaran SIMULASI' : uji ? 'Menunggu pembayaran — Mode uji (Sandbox)' : 'Menunggu pembayaran'),
     el('p', {}, `Halaman pembayaran${sim ? ' SIMULASI' : ''} untuk order ${pay.order_id} (${rupiah(pay.jumlah)}) sudah dibuka di tab baru. Selesaikan pembayaran di sana, lalu kembali ke halaman ini.`),
     el('p', { id: 'pay-status' }, `Status: ${STATUS_LABEL.menunggu}`),
     el('div', { class: 'row' }, check),
   );
   check.addEventListener('click', () => checkPayment(pay.order_id, true));
   $('content').prepend(card);
-  say(sim ? 'Halaman pembayaran SIMULASI dibuka di tab baru. Tidak ada uang yang ditagih.' : 'Halaman pembayaran dibuka di tab baru.');
+  say(sim ? 'Halaman pembayaran SIMULASI dibuka di tab baru. Tidak ada uang yang ditagih.'
+    : uji ? 'Halaman pembayaran Mode uji (Sandbox) dibuka di tab baru. Tanpa uang sungguhan.' : 'Halaman pembayaran dibuka di tab baru.');
   clearInterval(pollTimer);
   const started = Date.now();
   pollTimer = setInterval(() => {

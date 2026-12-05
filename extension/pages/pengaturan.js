@@ -6,6 +6,7 @@ import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUD
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
 import { ukuranPaketMb } from '../shared/paket-model.js';
+import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
 
 shell('pengaturan', 'Pengaturan aksesibilitas');
 
@@ -83,22 +84,43 @@ async function renderServer() {
     say('Alamat API disimpan.', 'ok');
     check();
   });
-  $('server').replaceChildren(form, privacyCard());
+  $('server').replaceChildren(form, await privacyCard());
   check();
 }
 
 // --- Pemberitahuan privasi (ADR-22): selalu tampil, juga sebelum masuk.
 // [RNF-13] File gambar tidak disimpan — pemberitahuan privasi: gambar terpilih diteruskan ke Gemini
-function privacyCard() {
+// Persetujuan data (Chrome Web Store): sakelar yang sama dengan pilihan di tab sambutan.
+async function privacyCard() {
+  const izin = await bacaPersetujuan();
+  const sakelar = el('input', { type: 'checkbox', id: 'izin-kirim', 'aria-describedby': 'izin-kirim-hint' });
+  sakelar.checked = izin?.status === 'setuju';
+  sakelar.addEventListener('change', async () => {
+    if (sakelar.checked) {
+      const ok = await askConsent(`${TEKS_PERSETUJUAN.poin[0]} ${TEKS_PERSETUJUAN.poin[1]} Setuju?`, 'Kirim gambar ke server?', 'Ya, setuju');
+      if (!ok) {
+        sakelar.checked = false;
+        sakelar.focus();
+        return say('Tidak diubah. Gambar tetap tidak dikirim.');
+      }
+      await simpanPersetujuan(true);
+      sakelar.focus();
+      return say('Disetujui. Gambar yang Anda pilih akan dideskripsikan oleh AI di server.', 'ok');
+    }
+    await simpanPersetujuan(false);
+    return say('Pengiriman gambar dimatikan. Hanya fitur di perangkat yang dipakai; mode otomatis berhenti.', 'ok');
+  });
   return el(
     'section',
     { class: 'card stack', id: 'privasi', 'aria-labelledby': 'sec-privasi' },
-    el('h2', { id: 'sec-privasi' }, 'Privasi'),
+    el('h2', { id: 'sec-privasi' }, 'Data dan privasi'),
+    el('label', { for: 'izin-kirim', class: 'check' }, sakelar, 'Izinkan mengirim gambar yang saya pilih ke server NaraVisi dan Google Gemini'),
+    el('p', { id: 'izin-kirim-hint', class: 'hint' }, 'Bila tidak dicentang, tidak ada gambar yang dikirim: NaraVisi hanya mengenali benda, tulisan, kode QR, dan warna di komputer Anda.'),
     el('p', {}, 'Gambar yang Anda pilih dikirim ke server NaraVisi, lalu ke Google Gemini untuk dideskripsikan. File gambar tidak disimpan; yang disimpan hanya teks deskripsi, alamat gambar, dan alamat halaman di riwayat Anda.'),
     el('p', {}, 'Pada layanan Gemini tingkat gratis, Google dapat memakai data yang dikirim untuk meningkatkan produknya. Jangan mendeskripsikan gambar yang berisi data pribadi atau rahasia.'),
-    el('p', {}, 'Bila Gemini tidak dapat dipakai (kuota habis atau tidak ada internet), server memakai model cadangan BLIP yang berjalan di komputer server sendiri.'),
     // [PF-13] Cadangan AI cloud gratis — pihak ketiga lain yang mungkin menerima gambar bila diatur pengelola server
-    el('p', {}, 'Pengelola server dapat menambahkan cadangan AI cloud gratis sebelum BLIP, yaitu OpenRouter dan Hugging Face. Bila Gemini gagal, gambar yang Anda pilih dapat dikirim ke penyedia tersebut. Deskripsi offline (AI bawaan Chrome, Florence-2, deskripsi sederhana) diproses di komputer Anda dan tidak dikirim ke mana pun.'),
+    el('p', {}, 'Bila Gemini tidak dapat dipakai, server dapat memakai cadangan AI cloud OpenRouter atau Hugging Face; gambar yang Anda pilih lalu dikirim ke penyedia tersebut. Server yang dijalankan di komputer pengelola dapat memakai model cadangan BLIP di komputer itu sendiri. Deskripsi offline (AI bawaan Chrome, Florence-2, deskripsi sederhana) diproses di komputer Anda dan tidak dikirim ke mana pun.'),
+    el('p', {}, el('a', { href: 'https://f78rif.github.io/naravisi/privasi.html', target: '_blank', rel: 'noopener' }, 'Kebijakan privasi lengkap'), ' (terbuka di tab baru). Hapus riwayat di halaman Riwayat; hapus akun beserta seluruh datanya di halaman Profil.'),
   );
 }
 
@@ -215,6 +237,10 @@ async function autoSection() {
       input.focus();
       if (!agreed) return say(`${name} tetap mati.`);
       input.checked = true;
+      // Setuju mengirim gambar di sini = setuju pengiriman data (sakelar "Data dan privasi" ikut tercentang).
+      await simpanPersetujuan(true);
+      const izin = document.getElementById('izin-kirim');
+      if (izin) izin.checked = true;
       return save({ [key]: true }, `${name} diaktifkan.`);
     });
   }

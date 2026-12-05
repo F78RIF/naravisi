@@ -9,9 +9,10 @@ import {
 } from './shared/config.js';
 import { layakDilewati } from './shared/deteksi.js';
 import { kalimatBenda, kalimatSederhanaLengkap, layakDilewatiLengkap } from './shared/lapis-lokal.js';
-import { imageCountText, spokenShortcut, welcomeText } from './shared/guide.js';
+import { imageCountText, spokenShortcut } from './shared/guide.js';
 import { tautanAman } from './shared/qr.js';
 import { kompresKeBatas } from './shared/kompres-gambar.js';
+import { bacaPersetujuan, teksDibacakan } from './shared/persetujuan.js';
 
 const CONTENT_FILE = 'content/content.js';
 // Dikirim apa adanya bila kecil. GIF/BMP/AVIF/SVG selalu diubah ke JPEG (server Vercel/Gemini: JPEG, PNG, WebP).
@@ -54,12 +55,15 @@ async function sendToLogin(message) {
   return message;
 }
 
-// [PF-01] Pemandu suara — saat dipasang: buka tab Selamat datang & ucapkan sambutan
+// [PF-01] Pemandu suara — saat dipasang: buka tab Selamat datang & bacakan pemberitahuan data (persetujuan)
+// Pembaruan dari versi tanpa persetujuan (≤ 1.2.1): pemberitahuan yang sama dibuka SEKALI; sebelum memilih, gambar
+// tidak dikirim ke server (hanya fitur di perangkat).
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason !== chrome.runtime.OnInstalledReason.INSTALL) return;
+  const pasang = reason === chrome.runtime.OnInstalledReason.INSTALL;
+  if (!pasang && (reason !== chrome.runtime.OnInstalledReason.UPDATE || (await bacaPersetujuan()))) return;
   // Popup sulit ditemukan pembaca layar; tab biasa langsung mendapat fokus.
-  await chrome.tabs.create({ url: chrome.runtime.getURL(PAGES.selamatDatang) });
-  await speakGuide(welcomeText(await spokenShortcut()));
+  await chrome.tabs.create({ url: chrome.runtime.getURL(pasang ? PAGES.selamatDatang : PAGES.persetujuan) });
+  await speakGuide(teksDibacakan());
 });
 
 // ---------------------------------------------------------------------------
@@ -90,8 +94,18 @@ async function toggleActiveTab() {
 // [RF-06] Memindai gambar — Alt+Shift+K masuk ke sini; halaman chrome:// ditolak dengan pesan suara
 export async function handleScanCommand(tab) {
   if (!(await getSession())?.token) {
-    await sendToLogin('Anda belum masuk. Halaman masuk dibuka.');
-    return { ok: false, code: 'NOT_LOGGED_IN' };
+    const izin = await bacaPersetujuan();
+    if (!izin) {
+      // Belum memilih: pemberitahuan data dibuka lebih dulu (wajib sebelum apa pun dikirim).
+      await speakGuide('Pilih dulu cara NaraVisi memakai gambar Anda. Halaman pemberitahuan dibuka.');
+      await openPage('persetujuan');
+      return { ok: false, code: 'CONSENT_REQUIRED' };
+    }
+    // Memilih "Hanya fitur di perangkat": panel tetap terbuka tanpa akun (tidak ada yang dikirim ke server).
+    if (izin.status !== 'tolak') {
+      await sendToLogin('Anda belum masuk. Halaman masuk dibuka.');
+      return { ok: false, code: 'NOT_LOGGED_IN' };
+    }
   }
   return tab?.id ? togglePanel(tab.id) : toggleActiveTab();
 }
@@ -247,6 +261,7 @@ export async function autoDescribePage(tabId) {
   if (!tab.active) return null;
   const settings = await getSettings();
   if (!settings.autoDescribe) return logAuto({ ...base, result: 'off' });
+  if ((await bacaPersetujuan())?.status !== 'setuju') return logAuto({ ...base, result: 'tanpa-persetujuan' });
   const blocked = await autoBlockedReason(tab, settings);
   if (blocked) return logAuto({ ...base, result: blocked });
 
@@ -276,6 +291,7 @@ export async function enableFocusDescribe(tabId) {
   const tab = await chrome.tabs.get(tabId);
   const settings = await getSettings();
   if (!settings.describeOnFocus || (await autoBlockedReason(tab, settings))) return false;
+  if ((await bacaPersetujuan())?.status !== 'setuju') return false; // mode fokus mengirim gambar → butuh persetujuan
   const [injected] = await chrome.scripting.executeScript({ target: { tabId }, files: [CONTENT_FILE] });
   await chrome.tabs.sendMessage(tabId, { type: 'NV_FOCUS_ENABLE' }, { documentId: injected.documentId });
   return true;
@@ -718,6 +734,8 @@ function pageContext(raw) {
 // [RF-10] Menerima & menyimpan deskripsi — menerima deskripsi + sisa kuota dari server
 // [PF-05] Deteksi objek lokal — kilat paralel dengan AI (manual), penyaring gambar polos (Baca berurutan), cadangan saat gagal
 async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId }, sender) {
+  // Persetujuan data (Chrome Web Store): tanpa "Setuju", gambar TIDAK dikirim; hanya hasil di perangkat.
+  if ((await bacaPersetujuan())?.status !== 'setuju') return hanyaPerangkat({ src, dataUrl, auto, context }, sender);
   const session = await getSession();
   if (auto) {
     if (!['page', 'focus'].includes(auto)) throw new NvError('MESSAGE_REJECTED', 'Pesan tidak dikenal.');
@@ -783,6 +801,27 @@ async function requestDescription({ src, dataUrl, pageUrl, auto, context, reqId 
   return data;
 }
 
+// Pesan bila pengguna belum/tidak menyetujui pengiriman gambar.
+export const PEMBUKA_TANPA_PERSETUJUAN = 'Gambar tidak dikirim ke server. Hasil pengenalan di perangkat:';
+const PESAN_TANPA_PERSETUJUAN =
+  'Gambar tidak dikirim ke server karena pengiriman data belum disetujui. Ubah di Pengaturan, bagian Data dan privasi.';
+
+// [PF-05] Deteksi objek lokal — tanpa persetujuan: semua lapis di perangkat, tanpa akun, tanpa kuota, tanpa riwayat
+async function hanyaPerangkat({ src, dataUrl, auto, context }, sender) {
+  if (auto) throw new NvError('CONSENT_REQUIRED', 'Mode otomatis butuh persetujuan pengiriman gambar.');
+  const tts = await getTts();
+  const settings = await getSettings();
+  const image = await normalizedImage({ src, dataUrl });
+  const opsi = opsiLokal(settings);
+  const lokalJalan = runLocalLayers(image, opsi, null, sender); // tanpa reqId: dibacakan SEKALI sebagai satu hasil
+  const perangkat = await cadanganPerangkat(image, pageContext(context), tts.bahasa_deskripsi);
+  const lokal = await lokalJalan;
+  let sederhana = null;
+  if (perangkat) sederhana = [`${perangkat.sumber}: ${perangkat.teks}`, opsi.bacaQr ? lokal?.kode?.kalimat : null].filter(Boolean).join(' ');
+  else if (lokal) sederhana = kalimatSederhanaLengkap(lokal, opsi);
+  throw new NvError('CONSENT_REQUIRED', PESAN_TANPA_PERSETUJUAN, { sederhana, pembuka: sederhana ? PEMBUKA_TANPA_PERSETUJUAN : null });
+}
+
 /** "Server sedang dinyalakan…" → suara pemandu + live region panel di tab pengirim. */
 async function wakeNotice(text, sender) {
   await speakGuide(text);
@@ -838,6 +877,7 @@ const PAGES = {
   premium: 'pages/premium.html',
   profil: 'pages/profil.html',
   masuk: 'pages/selamat-datang.html#masuk',
+  persetujuan: 'pages/selamat-datang.html#persetujuan',
   pintasan: 'pages/pengaturan.html#pintasan',
   selamatDatang: 'pages/selamat-datang.html',
 };

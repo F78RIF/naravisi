@@ -30,7 +30,7 @@ Pemakaian (dari folder repo):
   npm run build:extension -- --api https://nama-naravisi.hf.space --toko                                         # Edge Add-ons
   npm run build:extension -- --api https://nama-anda.ngrok-free.app --key …                                   # cadangan ngrok
   npm run build:extension -- --api https://<proyek>.vercel.app --toko                                       # Chrome Web Store (Vercel)
-  npm run build:extension -- --api https://<proyek>.vercel.app --key "E:\kunci-naravisi\naravisi-extension.pem"   # ZIP Releases (Vercel)
+  npm run build:extension -- --api https://<proyek>.vercel.app --key "E:\\kunci-naravisi\\naravisi-extension.pem"   # ZIP Releases (Vercel)
 """
 import argparse
 import hashlib

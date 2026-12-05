@@ -28,87 +28,120 @@
     </div>
   </header>
   <main id="isi" class="wadah" tabindex="-1">
-    <h1>Kebijakan Privasi</h1>
-    <p>Berlaku untuk extension NaraVisi 1.2.1 (Microsoft Edge &amp; Google Chrome) dan servernya. Pembaruan terakhir:
-      1 Desember 2026. Ringkas: gambar hanya dikirim ke server bila Anda memilihnya, file gambar tidak pernah disimpan,
-      dan Anda bisa menghapus riwayat maupun akun kapan saja.</p>
+      <h1>Kebijakan Privasi</h1>
+      <p>Berlaku untuk extension NaraVisi 1.2.2 (Google Chrome &amp; Microsoft Edge) dan servernya. Pembaruan terakhir:
+        5 Desember 2026. Ringkas: gambar hanya dikirim ke server bila Anda menyetujuinya <em>dan</em> memilih gambar itu,
+        file gambar tidak pernah disimpan, dan Anda bisa menghapus riwayat maupun akun kapan saja.</p>
 
-    <h2>1. Diproses di perangkat Anda (tidak dikirim ke mana pun)</h2>
-    <p>Deteksi benda, warna dominan, orientasi, tulisan di gambar (OCR), dan kode QR berjalan di dalam extension di
-      komputer Anda. Gambar tidak dikirim ke server NaraVisi, Google, atau pihak lain untuk fitur ini. Pustaka dan
-      modelnya sudah ada di dalam extension. Hasilnya hanya dibacakan, tidak disimpan dan tidak masuk Riwayat.</p>
-    <p>Cadangan offline: <strong>AI bawaan Chrome</strong> (bila tersedia di Chrome Anda) dan <strong>Florence-2</strong>
-      juga berjalan di perangkat. Model Florence-2 (sekitar 384 MB) hanya diunduh dari huggingface.co setelah Anda
-      menyetujuinya, dan bisa dihapus di Pengaturan.</p>
+      <h2>1. Persetujuan sebelum data dikirim</h2>
+      <p>Saat extension pertama dipasang (atau diperbarui dari versi 1.2.1), NaraVisi menampilkan dan membacakan
+        pemberitahuan data. Anda memilih <strong>Setuju dan lanjutkan</strong> atau <strong>Hanya fitur di
+        perangkat</strong>. Sebelum Anda memilih Setuju, <strong>tidak ada gambar yang dikirim</strong> ke server
+        NaraVisi atau penyedia AI: NaraVisi hanya memakai fitur di perangkat (bagian 2), tanpa akun.
+        Pilihan ini bisa diubah kapan saja di <strong>Pengaturan → Data dan privasi</strong>. Mematikannya langsung
+        menghentikan pengiriman gambar, termasuk Baca berurutan.</p>
 
-    <h2>2. Dikirim ke server NaraVisi</h2>
-    <ul>
-      <li><strong>Gambar yang Anda pilih</strong> (tekan <kbd>Enter</kbd>, atau Baca berurutan bila Anda menyalakannya) untuk dideskripsikan. Server <strong>tidak menyimpan file gambar</strong>.</li>
-      <li><strong>Akun</strong>: nama, email, kata sandi dalam bentuk hash (tidak bisa dibaca kembali), pengaturan suara, kuota harian, dan laporan deskripsi yang Anda kirim.</li>
-      <li><strong>Riwayat</strong>: teks deskripsi, alamat halaman, dan alamat gambar. Akun Gratis melihat 7 hari terakhir; data yang lebih lama disembunyikan (belum dihapus) sampai Anda menghapusnya.</li>
-      <li><strong>Pembayaran</strong>: nomor pesanan, paket, dan status. Data kartu/e-wallet ditangani Midtrans, tidak pernah melewati server NaraVisi.</li>
-    </ul>
+      <h2>2. Diproses di perangkat Anda (tidak dikirim ke mana pun)</h2>
+      <p>Deteksi benda, warna dominan, orientasi, tulisan di gambar (OCR), dan kode QR berjalan di dalam extension di
+        komputer Anda. Gambar tidak dikirim ke server NaraVisi, Google, atau pihak lain untuk fitur ini. Pustaka dan
+        modelnya sudah ada di dalam extension (tidak ada kode yang diunduh dari internet). Hasilnya hanya dibacakan,
+        tidak disimpan dan tidak masuk Riwayat.</p>
+      <p>Cadangan offline: <strong>AI bawaan Chrome</strong> (bila tersedia di Chrome Anda) dan <strong>Florence-2</strong>
+        juga berjalan di perangkat. Bobot model Florence-2 (sekitar 384 MB, data model, bukan kode) hanya diunduh dari
+        huggingface.co setelah Anda menyetujuinya, dan bisa dihapus di Pengaturan.</p>
 
-    <h2>3. Di mana server dan data berada</h2>
-    <ul>
-      <li><strong>Server NaraVisi berjalan di komputer pengembang</strong> (laptop pengelola proyek), bukan di pusat data.
-        Server hanya bisa dipakai saat komputer itu menyala, sesuai jadwal uji yang diumumkan.</li>
-      <li><strong>ngrok</strong>: server dibuka ke internet lewat tunnel ngrok (alamat <code>*.ngrok-free.dev</code>).
-        Lalu lintas antara extension dan ngrok memakai HTTPS. Koneksi HTTPS itu dibuka di server ngrok, lalu diteruskan
-        lewat tunnel terenkripsi ke komputer pengembang. Artinya semua permintaan (termasuk gambar yang Anda pilih,
-        email, dan kata sandi saat masuk) <strong>melewati server ngrok</strong>, dan ngrok dapat mencatat data teknis
-        permintaan (mis. alamat IP dan waktu) sesuai kebijakan privasi ngrok.</li>
-      <li><strong>Basis data MySQL di komputer pengembang</strong>: akun, pengaturan, kuota, riwayat teks, laporan, dan
-        transaksi disimpan di MySQL pada komputer yang sama. Basis data tidak dibuka ke internet.</li>
-      <li><strong>File gambar tidak disimpan</strong>. Agar gambar yang sama tidak diproses dua kali, server hanya menyimpan
-        sidik (hash SHA-256) gambar dan teks deskripsinya di memori paling lama 24 jam. Cache ini hilang saat server
-        dinyalakan ulang.</li>
-    </ul>
+      <h2>3. Dikirim ke server NaraVisi (setelah Anda setuju)</h2>
+      <ul>
+        <li><strong>Gambar yang Anda pilih</strong> (tekan <kbd>Enter</kbd>, atau Baca berurutan bila Anda menyalakannya)
+          untuk dideskripsikan, sudah diperkecil di komputer Anda (paling besar sekitar 2,8 MB, JPEG/PNG/WebP).
+          Server <strong>tidak menyimpan file gambar</strong>.</li>
+        <li><strong>Akun</strong>: nama, email, kata sandi dalam bentuk hash (tidak bisa dibaca kembali), pengaturan
+          suara, kuota harian, dan laporan deskripsi yang Anda kirim.</li>
+        <li><strong>Riwayat</strong>: teks deskripsi, alamat halaman, dan alamat gambar. Akun Gratis melihat 7 hari
+          terakhir; data yang lebih lama disembunyikan (belum dihapus) sampai Anda menghapusnya.</li>
+        <li><strong>Pembayaran</strong>: nomor pesanan, paket, dan status. Data kartu/e-wallet ditangani Midtrans,
+          tidak pernah melewati server NaraVisi.</li>
+        <li><strong>Pengaman teknis</strong>: untuk membatasi tebakan kata sandi, server mencatat jumlah percobaan masuk
+          yang gagal per akun dan per alamat IP. Yang disimpan hanya <strong>sidik SHA-256</strong> (bukan email atau IP
+          aslinya), dan catatan ini terhapus otomatis setelah jangka waktunya lewat (paling lama 15 menit).</li>
+      </ul>
 
-    <h2>4. Penyedia AI dan pihak ketiga</h2>
-    <ul>
-      <li><strong>Google Gemini API</strong> (penyedia utama): untuk setiap gambar yang Anda pilih, server mengirim ke Google
-        <strong>gambar itu</strong> (diubah ke JPEG), <strong>teks alt dan keterangan gambar</strong> serta <strong>judul
-        halaman</strong> bila ada (masing-masing maks. 300 karakter), bahasa deskripsi, dan instruksi NaraVisi.
-        Nama, email, sandi, ID akun, alamat halaman, dan alamat gambar <strong>tidak</strong> dikirim. Pada tingkat gratis
-        Google AI Studio, data tersebut <strong>dapat dipakai Google untuk meningkatkan produknya</strong>.</li>
-      <li><strong>OpenRouter</strong> (cadangan, hanya bila pengelola server mengaktifkannya): bila semua model Gemini
-        gagal (mis. kuota habis), data yang sama seperti di atas dikirim ke OpenRouter dan dapat diteruskan ke penyedia
-        model di belakangnya. Ketentuan data OpenRouter dan penyedia model berlaku. Saat ini cadangan ini
-        <strong>tidak aktif</strong> kecuali pengelola mengisi kuncinya.</li>
-      <li><strong>Bila semua AI cloud penuh</strong>, tidak ada gambar yang dikirim ke tempat lain: extension membacakan hasil
-        pengenalan di perangkat Anda dan kuota Anda tidak terpakai.</li>
-      <li><strong>Midtrans Sandbox</strong>: hanya untuk mencoba pembayaran Premium. Ini <strong>mode uji</strong>, tidak ada
-        uang sungguhan yang ditagih. Server mengirim nomor pesanan, nama paket, nominal, serta <strong>nama dan email akun
-        Anda</strong> ke Midtrans (data pelanggan transaksi). Data pembayaran yang Anda isi di halaman Midtrans tidak pernah melewati server NaraVisi.</li>
-      <li><strong>GitHub Pages</strong>: hanya menampung situs informasi ini; tidak menerima data dari extension.</li>
-    </ul>
+      <h2>4. Di mana server dan data berada</h2>
+      <ul>
+        <li><strong>Vercel</strong> (server utama, berjalan 24 jam): server NaraVisi berjalan sebagai Vercel Function di
+          alamat <code>*.vercel.app</code>, lewat HTTPS. Koneksi HTTPS dibuka di jaringan Vercel, jadi permintaan
+          (termasuk gambar yang Anda pilih, email, dan kata sandi saat masuk) melewati infrastruktur Vercel, dan Vercel
+          mencatat data teknis permintaan (mis. alamat IP, waktu, dan alamat yang diminta) di log sesuai kebijakan
+          privasi Vercel. Isi permintaan (gambar, sandi) tidak ditulis ke log oleh NaraVisi.</li>
+        <li><strong>TiDB Cloud Starter</strong> (basis data utama): akun, pengaturan, kuota, riwayat teks, laporan,
+          transaksi, cache deskripsi, dan catatan pengaman di bagian 3 disimpan di basis data MySQL TiDB Cloud (PingCAP).
+          Koneksi server ke basis data selalu memakai TLS.</li>
+        <li><strong>Cache deskripsi</strong>: agar gambar yang sama tidak diproses dua kali, server menyimpan sidik
+          (hash SHA-256) gambar beserta <strong>teks deskripsinya saja</strong> di basis data paling lama 24 jam.
+          File gambar tidak disimpan, dan cache ini tidak terhubung ke akun mana pun.</li>
+        <li><strong>ngrok</strong> (cadangan): bila server utama tidak dapat dipakai, pengelola dapat menyalakan server
+          di komputer pengembang dan membukanya lewat tunnel ngrok (alamat <code>*.ngrok-free.dev</code>). Dalam mode
+          ini permintaan melewati server ngrok (koneksi HTTPS dibuka di sana lalu diteruskan lewat tunnel terenkripsi),
+          ngrok dapat mencatat data teknis permintaan sesuai kebijakan privasi ngrok, dan data disimpan di basis data
+          MySQL di komputer pengembang yang tidak dibuka ke internet.</li>
+      </ul>
 
-    <h2>5. Mikrofon</h2>
-    <p>NaraVisi <strong>tidak memakai mikrofon</strong> dan tidak meminta izin mikrofon. Fitur perintah suara masih
-      direncanakan; bila kelak ditambahkan, mikrofon hanya aktif setelah Anda mengizinkannya dan suara diproses di
-      perangkat Anda.</p>
+      <h2>5. Penyedia AI dan pihak ketiga</h2>
+      <ul>
+        <li><strong>Google Gemini API</strong> (penyedia utama): untuk setiap gambar yang Anda pilih, server mengirim ke
+          Google <strong>gambar itu</strong>, <strong>teks alt dan keterangan gambar</strong> serta <strong>judul
+          halaman</strong> bila ada (masing-masing maks. 300 karakter), bahasa deskripsi, dan instruksi NaraVisi.
+          Nama, email, sandi, ID akun, alamat halaman, dan alamat gambar <strong>tidak</strong> dikirim. Pada tingkat
+          gratis Google AI Studio, data tersebut <strong>dapat dipakai Google untuk meningkatkan produknya</strong>.</li>
+        <li><strong>OpenRouter</strong> dan <strong>Hugging Face</strong> (cadangan, hanya bila pengelola server
+          mengaktifkannya): bila semua model Gemini gagal (mis. kuota habis), data yang sama seperti di atas dikirim ke
+          OpenRouter atau Hugging Face Inference dan dapat diteruskan ke penyedia model di belakangnya. Ketentuan data
+          penyedia tersebut berlaku. Cadangan ini <strong>tidak aktif</strong> kecuali pengelola mengisi kuncinya.</li>
+        <li><strong>BLIP</strong>: hanya pada server cadangan di komputer pengembang; model ini berjalan di komputer itu
+          sendiri dan tidak mengirim gambar ke pihak lain. Server Vercel tidak memakai BLIP.</li>
+        <li><strong>Bila semua AI cloud penuh</strong>, tidak ada gambar yang dikirim ke tempat lain: extension
+          membacakan hasil pengenalan di perangkat Anda dan kuota Anda tidak terpakai.</li>
+        <li><strong>Midtrans Sandbox</strong>: hanya untuk mencoba pembayaran Premium. Ini <strong>mode uji
+          (Sandbox), tanpa uang sungguhan</strong>. Server mengirim nomor pesanan, nama paket, nominal, serta
+          <strong>nama dan email akun Anda</strong> ke Midtrans (data pelanggan transaksi). Data pembayaran yang Anda
+          isi di halaman Midtrans tidak pernah melewati server NaraVisi.</li>
+        <li><strong>GitHub Pages</strong>: hanya menampung situs informasi ini; tidak menerima data dari extension.</li>
+      </ul>
+      <p>NaraVisi tidak menjual data, tidak memakai data untuk iklan, dan tidak membagikan data kepada pihak lain selain
+        yang disebut di atas untuk menjalankan fitur yang Anda pilih.</p>
 
-    <h2>6. Izin extension</h2>
-    <table>
-      <thead><tr><th scope="col">Izin</th><th scope="col">Untuk apa</th></tr></thead>
-      <tbody>
-        <tr><td>Membaca data di semua situs</td><td>Mengambil gambar dari halaman yang sedang Anda baca (gambar sering berada di situs/CDN lain), mengumumkan jumlah gambar, dan Baca berurutan. Isi halaman tidak dikirim ke server.</td></tr>
-        <tr><td>Penyimpanan</td><td>Sesi masuk dan pengaturan, tidak bisa dibaca situs web.</td></tr>
-        <tr><td>Suara (tts)</td><td>Pemandu suara.</td></tr>
-        <tr><td>Dokumen tersembunyi (offscreen)</td><td>Fitur di perangkat: benda, warna, tulisan, kode QR, AI offline.</td></tr>
-      </tbody>
-    </table>
+      <h2>6. Mikrofon</h2>
+      <p>NaraVisi <strong>tidak memakai mikrofon</strong> dan tidak meminta izin mikrofon. Fitur perintah suara masih
+        direncanakan; bila kelak ditambahkan, mikrofon hanya aktif setelah Anda mengizinkannya dan suara diproses di
+        perangkat Anda.</p>
 
-    <h2>7. Hak Anda</h2>
-    <ul>
-      <li><strong>Hapus riwayat</strong>: satu per satu atau semuanya, dari halaman Riwayat.</li>
-      <li><strong>Hapus akun</strong>: di halaman Profil, ketik HAPUS dan kata sandi. Akun, riwayat, laporan, pengaturan, dan kuota dihapus permanen; catatan transaksi disimpan tanpa identitas sebagai bukti pembayaran.</li>
-      <li><strong>Matikan fitur</strong>: Baca berurutan, pemandu suara, dan setiap fitur di perangkat bisa dimatikan di Pengaturan.</li>
-    </ul>
-    <p>Pertanyaan tentang privasi: lihat halaman <a href="kontak.html">Kontak</a>.</p>
+      <h2>7. Izin extension</h2>
+      <table>
+        <thead><tr><th scope="col">Izin</th><th scope="col">Untuk apa</th></tr></thead>
+        <tbody>
+          <tr><td>Membaca data di semua situs</td><td>Mengambil gambar dari halaman yang sedang Anda baca (gambar sering berada di situs/CDN lain), mengumumkan jumlah gambar, dan Baca berurutan. Isi halaman tidak dikirim ke server.</td></tr>
+          <tr><td>Tab aktif &amp; skrip (activeTab, scripting)</td><td>Membuka panel NaraVisi di halaman saat Anda menekan pintasan atau ikon.</td></tr>
+          <tr><td>Penyimpanan</td><td>Sesi masuk, pilihan persetujuan, dan pengaturan, di perangkat Anda; tidak bisa dibaca situs web.</td></tr>
+          <tr><td>Suara (tts)</td><td>Pemandu suara.</td></tr>
+          <tr><td>Dokumen tersembunyi (offscreen)</td><td>Fitur di perangkat: benda, warna, tulisan, kode QR, AI offline.</td></tr>
+        </tbody>
+      </table>
 
-  </main>
+      <h2>8. Hak Anda</h2>
+      <ul>
+        <li><strong>Tarik persetujuan</strong>: Pengaturan → Data dan privasi → hapus centang "Izinkan mengirim gambar".
+          Sejak itu tidak ada gambar yang dikirim.</li>
+        <li><strong>Hapus riwayat</strong>: satu per satu atau semuanya, dari halaman Riwayat.</li>
+        <li><strong>Hapus akun</strong>: di halaman Profil, ketik HAPUS dan kata sandi. Akun, riwayat, laporan,
+          pengaturan, dan kuota dihapus permanen dari basis data; catatan transaksi disimpan tanpa identitas sebagai bukti
+          pembayaran.</li>
+        <li><strong>Matikan fitur</strong>: Baca berurutan, pemandu suara, dan setiap fitur di perangkat bisa dimatikan
+          di Pengaturan.</li>
+        <li><strong>Hapus data di perangkat</strong>: hapus (uninstall) extension; sesi, pengaturan, pilihan persetujuan,
+          dan model offline di komputer Anda ikut terhapus.</li>
+      </ul>
+      <p>Pertanyaan tentang privasi: lihat halaman <a href="kontak.html">Kontak</a>.</p>
+    </main>
   <footer class="situs">
     <div class="wadah">
       <ul>
