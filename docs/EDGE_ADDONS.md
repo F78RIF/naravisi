@@ -4,8 +4,12 @@ Panduan ini untuk **pemilik proyek** (Anda). Semua langkah di Partner Center dik
 Anda; tidak ada yang dikerjakan otomatis. Pendaftaran developer Edge Add-ons **gratis** dan tidak meminta kartu kredit
 (per dokumentasi Microsoft, November 2026 — periksa lagi saat mendaftar).
 
-Ringkas: buat paket → daftar Partner Center → isi listing (teks siap salin di bawah) → unggah → tunggu review
-(Microsoft menyebut hingga ±7 hari kerja) → tambahkan **ID Edge** ke `ALLOWED_ORIGINS` server.
+Ringkas: buat paket → daftar Partner Center → isi listing (teks siap salin di bawah) → unggah → **tambahkan ID Edge ke
+`ALLOWED_ORIGINS` di Vercel begitu terlihat** → kirim → tunggu review (Microsoft menyebut hingga ±7 hari kerja).
+
+Paket yang dikirim **sama** dengan paket Chrome Web Store (`--toko`, versi 1.2.5): tanpa model offline
+(Florence-2/Transformers.js) dan `<all_urls>` **opsional** (diminta saat pengguna menekan "Setuju dan lanjutkan"). Lihat
+`docs/CHROME_WEB_STORE.md` untuk alasan (penolakan Chrome Web Store 1.2.1–1.2.3).
 
 ---
 
@@ -13,14 +17,17 @@ Ringkas: buat paket → daftar Partner Center → isi listing (teks siap salin d
 
 ```powershell
 npm install
-npm run build:extension -- --api https://NAMA.b4a.run --toko
+npm run build:extension -- --api https://naravisi.vercel.app --toko
 ```
 
-Hasil: `dist/naravisi-extension-1.2.0-edge.zip`.
+Hasil: `dist/naravisi-extension-1.2.5-edge.zip`. **Build paket toko paling akhir**: tes unit `paket-extension` menimpa berkas ini dengan alamat contoh.
 
 - `--toko` **tidak** memasang field `"key"` di `manifest.json`: Edge Add-ons memberi ID sendiri.
 - Paket diperiksa otomatis: `manifest.json` di akar ZIP, alamat API tertanam, tanpa `.pem`/`.env`, tanpa berkas tes,
   contoh, sumber ikon SVG, atau dokumen internal (lisensi pihak ketiga tetap ikut).
+- **Tanpa berkas terkompresi di dalam ZIP.** Unggahan pertama 1.2.5 ditolak Partner Center: *"The uploaded package
+  consists of a compressed file"* — penyebabnya `vendor/tessdata/*.traineddata.gz`. Sejak itu data bahasa OCR disimpan
+  tanpa gzip (`gzip: false` di `offscreen/baca-teks.js`) dan audit gagal bila ada `.gz/.zip/.br/...` di paket.
 - Untuk ZIP GitHub Releases (dipasang manual di Chrome/Edge) pakai `--key` — lihat `docs/PASANG_EXTENSION.md`.
 
 ## 2. ID extension Edge berbeda — tambahkan ke ALLOWED_ORIGINS
@@ -30,22 +37,23 @@ Hasil: `dist/naravisi-extension-1.2.0-edge.zip`.
 | ZIP Releases (`--key …pem`) | tetap, dicetak saat build | kunci `.pem` Anda |
 | Edge Add-ons (`--toko`) | **lain**, diberikan Microsoft | Partner Center → extension Anda → *Extension overview* / URL listing `microsoftedge.microsoft.com/addons/detail/…/<ID>` |
 
-Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Back4app (aplikasi `naravisi` → **Settings → Environment Variables**),
-dipisah koma tanpa spasi:
+Setelah ID Edge diketahui, ubah variabel **`ALLOWED_ORIGINS`** di Vercel (proyek `naravisi` → **Settings →
+Environment Variables**), dipisah koma tanpa spasi, lalu **Deployments → ⋯ → Redeploy**:
 
 ```
-chrome-extension://<ID-ZIP>,chrome-extension://<ID-EDGE>
+chrome-extension://lmiclmfijkhmammedbldehbpbbfmhhme,chrome-extension://hnkmbjadckjfebebneacogbgeldiffkn,chrome-extension://<ID-EDGE>
 ```
 
-Edge juga memakai skema `chrome-extension://`. Klik **Redeploy** di Back4app setelah variabel diubah. Catatan teknis:
-extension memanggil API dari service worker ber-izin host, jadi permintaan tetap jalan walau ID belum ditambahkan;
-`ALLOWED_ORIGINS` mencegah **situs lain** memakai API dari browser pengguna, dan wajib terisi di mode production.
+Edge juga memakai skema `chrome-extension://`. **Penting sejak 1.2.5:** `<all_urls>` di paket toko opsional. Selama
+pengguna (atau reviewer) belum mengizinkan akses semua situs, panggilan API dari service worker tunduk pada CORS, jadi
+**ID Edge wajib ada di `ALLOWED_ORIGINS`**; tanpa itu login gagal ("server menolak"). Setelah izin diberikan, izin host
+juga mencakup server. Tambahkan ID Edge secepatnya (idealnya sebelum menekan *Publish*).
 
 ## 3. Mendaftar Partner Center
 
 1. Buka <https://partner.microsoft.com/dashboard/microsoftedge/overview> → masuk dengan akun Microsoft.
 2. Isi formulir *Edge Developer Account Registration* (nama tampilan publisher, email kontak), setujui perjanjian.
-3. Setelah aktif: **Create new extension** → unggah `naravisi-extension-1.2.0-edge.zip`.
+3. Setelah aktif: **Create new extension** → unggah `naravisi-extension-1.2.5-edge.zip`.
 
 ## 4. Teks listing (siap salin)
 
@@ -77,6 +85,7 @@ Cara pakai:
 
 Fitur:
 • Dirancang untuk keyboard dan pembaca layar (NVDA, Narator): label lengkap, pengumuman status, kontras tinggi, lolos audit WCAG 2.2 AA otomatis.
+• Saat Anda menekan "Setuju dan lanjutkan", browser menanyakan izin akses ke semua situs (untuk mengambil gambar yang Anda pilih, yang sering berasal dari domain lain). Isi halaman tidak dikirim ke server.
 • Deskripsi kilat di perangkat Anda sendiri: benda, warna, tulisan (OCR), dan kode QR dibaca lokal tanpa mengirim gambar.
 • Bila server atau AI tidak tersedia, NaraVisi tetap membacakan "Deskripsi sederhana (tanpa AI)".
 • Riwayat deskripsi, pengaturan kecepatan/nada/suara, bahasa Indonesia atau Inggris.
@@ -99,6 +108,7 @@ How to use:
 
 Features:
 • Built for keyboard and screen reader users (NVDA, Narrator): full labels, status announcements, high contrast, automated WCAG 2.2 AA audits.
+• When you click "Setuju dan lanjutkan", the browser asks for access to all sites (to fetch the image you pick, which is often hosted on another domain). Page content is never sent to the server.
 • Instant on-device hints: objects, colours, text (OCR) and QR codes are read locally without sending the image.
 • If the server or AI is unavailable, NaraVisi still reads a "simple description (no AI)".
 • Description history, speech rate/pitch/voice settings, Indonesian or English descriptions.
@@ -115,7 +125,7 @@ NaraVisi is a university software implementation and testing project.
 
 | Permission | Alasan |
 |---|---|
-| `<all_urls>` (host) | Gambar di halaman yang dibaca pengguna sering berasal dari domain/CDN lain; extension harus mengambil byte gambar **yang dipilih pengguna** dari domain itu untuk dideskripsikan. Juga untuk mengumumkan jumlah gambar saat halaman dibuka dan fitur *Baca berurutan* (bawaan mati, perlu persetujuan). Isi halaman tidak dikirim ke server. |
+| `<all_urls>` (host, **opsional**) | Diminta sekali saat pengguna menekan "Setuju dan lanjutkan". Gambar di halaman yang dibaca pengguna sering berasal dari domain/CDN lain; extension harus mengambil byte gambar **yang dipilih pengguna** dari domain itu untuk dideskripsikan. Juga untuk mengumumkan jumlah gambar saat halaman dibuka dan fitur *Baca berurutan* (bawaan mati, perlu persetujuan). Isi halaman tidak dikirim ke server. |
 | `activeTab` | Menyuntik panel NaraVisi ke tab aktif saat pengguna menekan Alt+Shift+K. |
 | `scripting` | Memasang panel (content script) dan pemindai gambar ke halaman. |
 | `storage` | Menyimpan sesi login (token) dan pengaturan suara di penyimpanan extension (tidak dapat dibaca situs web). |
@@ -123,9 +133,8 @@ NaraVisi is a university software implementation and testing project.
 | `offscreen` | Dokumen tersembunyi untuk pemrosesan lokal (deteksi benda, OCR, QR, konversi SVG) tanpa mengirim gambar. |
 | `commands` (manifest) | Pintasan Alt+Shift+K (pindai) dan Alt+Shift+V (menu). |
 
-Remote code: **tidak ada**. Semua pustaka (MediaPipe, Tesseract, jsQR, Transformers.js) ada di dalam paket. Model offline
-opsional (Florence-2) baru diunduh dari huggingface.co **setelah** pengguna menyetujuinya di Pengaturan, dan berupa bobot
-model, bukan kode.
+Remote code: **tidak ada**. Semua pustaka (MediaPipe, Tesseract, jsQR) ada di dalam paket. Paket toko tidak membawa
+Transformers.js/Florence-2 dan tidak mengunduh model apa pun saat berjalan.
 
 ## 6. Praktik privasi (isian Partner Center)
 
@@ -133,7 +142,7 @@ model, bukan kode.
 |---|---|
 | Mengumpulkan data pribadi? | **Ya**: nama & email akun; gambar yang dipilih pengguna (diteruskan ke penyedia AI, tidak disimpan); teks deskripsi, alamat gambar & halaman di riwayat; status pembayaran (tanpa data kartu). |
 | Dijual/dipakai untuk iklan? | Tidak. |
-| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini API (gambar terpilih + teks alt/keterangan/judul halaman, tanpa identitas akun), OpenRouter bila diaktifkan, Midtrans Sandbox (pembayaran uji: nama, email, pesanan), ngrok (tunnel HTTPS ke server di komputer pengembang; basis data MySQL di komputer yang sama). |
+| Dibagikan ke pihak ketiga? | Hanya untuk fungsi inti: Google Gemini API (gambar terpilih + teks alt/keterangan/judul halaman, tanpa identitas akun), OpenRouter bila diaktifkan, Midtrans Sandbox (pembayaran uji: nama, email, pesanan); hosting Vercel (server) dan TiDB Cloud (basis data, TLS). |
 | Enkripsi saat dikirim | Ya, HTTPS; database lewat TLS. |
 | Pengguna bisa menghapus data | Ya: hapus riwayat & hapus akun di halaman Profil. |
 | URL Kebijakan Privasi | **https://f78rif.github.io/naravisi/privasi.html** (aktifkan GitHub Pages dulu: `docs/GITHUB_PAGES.md`) |
@@ -148,17 +157,19 @@ Test account (Free plan, 10 descriptions/day):
   Password: <PENGUJI_PASSWORD>
 
 How to test:
-1. After installing, a "Selamat datang NaraVisi" tab opens. Click "Masuk" (Sign in) and use the account above.
+1. After installing, a "Selamat datang di NaraVisi" tab opens. Click "Setuju dan lanjutkan", then click Allow in the
+   browser's permission dialog (access to all sites). Then sign in with the account above.
 2. Open any news site with photos (e.g. https://www.antaranews.com).
 3. Press Alt+Shift+K. A panel lists the images found. Use the Down arrow, then Enter.
 4. A description is shown and read aloud. Space pauses, R repeats, S stops, Esc closes.
 
 Notes:
-- The server runs on a free host and may sleep when idle. The first request can take up to about 90 seconds;
-  the extension says "Server sedang dinyalakan, tunggu sebentar" (server is starting) and retries automatically.
+- The server (https://naravisi.vercel.app) is online 24/7. Status: https://naravisi.vercel.app/api/v1/health
+- No code or model is downloaded at runtime; all JavaScript and WebAssembly is inside the package.
 - The UI language is Indonesian.
 - Premium payment uses Midtrans SANDBOX (test mode). No real payment is possible or required.
-- <all_urls> is needed to fetch the bytes of the image the user selects, which usually lives on a different domain/CDN.
+- <all_urls> is OPTIONAL. It is requested once on consent and is needed to fetch the image the user selects, which
+  usually lives on a different domain/CDN. If declined, the panel still works on the active tab (activeTab).
 ```
 
 Membuat akun penguji di database online (sandi **tidak** ditulis di repo atau dokumen; simpan di pengelola sandi):

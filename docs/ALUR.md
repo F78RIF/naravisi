@@ -1384,7 +1384,7 @@ Berkas yang disimpan lokal (±5,6 MB, disalin oleh `scripts/salin-lapis-lokal.mj
 | `vendor/tesseract/tesseract.esm.min.js` | 62 KB | API Tesseract.js (`createWorker`) |
 | `vendor/tesseract/worker.min.js` | 109 KB | Web Worker yang menjalankan mesin |
 | `vendor/tesseract/tesseract-core-simd-lstm.js` + `.wasm` | 2,9 MB | mesin Tesseract (WebAssembly; hanya varian SIMD + LSTM) |
-| `vendor/tessdata/ind.traineddata.gz`, `eng.traineddata.gz` | 0,6 + 1,9 MB | data bahasa **tessdata_fast 4.1.0** (model LSTM kecil & cepat) |
+| `vendor/tessdata/ind.traineddata`, `eng.traineddata` | 1,1 + 4,1 MB (tanpa gzip — Edge menolak berkas terkompresi) | data bahasa **tessdata_fast 4.1.0** (model LSTM kecil & cepat) |
 
 ```
 service worker                                    dokumen offscreen (baca-teks.js)

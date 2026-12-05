@@ -69,7 +69,7 @@ test('PF-06: hasil Tesseract (blocks → paragraphs → lines → words) diratak
 // Tesseract.js sungguhan, data bahasa lokal yang sama dengan extension (ind + eng, tessdata_fast)
 // ---------------------------------------------------------------------------
 const TESSDATA = fileURLToPath(new URL('../../extension/vendor/tessdata', import.meta.url));
-const adaData = existsSync(`${TESSDATA}/ind.traineddata.gz`) && existsSync(`${TESSDATA}/eng.traineddata.gz`);
+const adaData = existsSync(`${TESSDATA}/ind.traineddata`) && existsSync(`${TESSDATA}/eng.traineddata`);
 
 describe('PF-06: Tesseract.js lokal pada gambar teks buatan kode', { skip: adaData ? false : 'data bahasa belum disalin (node scripts/salin-lapis-lokal.mjs)' }, () => {
   let worker;
@@ -85,7 +85,7 @@ describe('PF-06: Tesseract.js lokal pada gambar teks buatan kode', { skip: adaDa
 
   before(async () => {
     const Tesseract = require('tesseract.js');
-    worker = await Tesseract.createWorker(['ind', 'eng'], 1, { langPath: TESSDATA, gzip: true, cacheMethod: 'none' });
+    worker = await Tesseract.createWorker(['ind', 'eng'], 1, { langPath: TESSDATA, gzip: false, cacheMethod: 'none' });
   });
   after(async () => worker?.terminate());
 

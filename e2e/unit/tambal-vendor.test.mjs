@@ -105,8 +105,9 @@ test('kode offscreen memakai jalur lokal chrome.runtime.getURL; inti Tesseract s
   assert.match(ocr, /corePath: `\$\{VENDOR\}tesseract\/tesseract-core-simd-lstm\.js`/); // .js → worker tidak memilih varian
   assert.match(ocr, /langPath: `\$\{VENDOR\}tessdata`/);
   assert.match(ocr, /workerBlobURL: false/);
+  assert.match(ocr, /gzip: false/); // Edge Add-ons menolak berkas terkompresi di dalam paket
   for (const f of ['tesseract/worker.min.js', 'tesseract/tesseract-core-simd-lstm.js', 'tesseract/tesseract-core-simd-lstm.wasm',
-    'tessdata/ind.traineddata.gz', 'tessdata/eng.traineddata.gz', 'transformers/ort-wasm-simd-threaded.asyncify.mjs',
+    'tessdata/ind.traineddata', 'tessdata/eng.traineddata', 'transformers/ort-wasm-simd-threaded.asyncify.mjs',
     'transformers/ort-wasm-simd-threaded.asyncify.wasm', 'mediapipe/wasm/vision_wasm_internal.js', 'mediapipe/wasm/vision_wasm_internal.wasm',
     'models/efficientdet_lite0_int8.tflite']) {
     assert.ok(existsSync(path.join(VENDOR, f)), `tidak ada: vendor/${f}`);

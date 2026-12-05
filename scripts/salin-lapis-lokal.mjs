@@ -15,7 +15,6 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync, gzipSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NM = path.join(ROOT, 'e2e/node_modules');
@@ -88,8 +87,9 @@ SOFTWARE.
 const dariFolder = process.argv.includes('--dari') ? process.argv[process.argv.indexOf('--dari') + 1] : null;
 mkdirSync(path.join(VENDOR, 'tessdata'), { recursive: true });
 for (const [bahasa, sha] of Object.entries(DATA_SHA256)) {
-  const tujuan = path.join(VENDOR, `tessdata/${bahasa}.traineddata.gz`);
-  let mentah = existsSync(tujuan) ? gunzipSync(readFileSync(tujuan)) : null;
+  // Disimpan TANPA gzip: Edge Add-ons menolak paket yang berisi berkas terkompresi (.gz); ZIP paket sudah mengompresi.
+  const tujuan = path.join(VENDOR, `tessdata/${bahasa}.traineddata`);
+  let mentah = existsSync(tujuan) ? readFileSync(tujuan) : null;
   if (!mentah && dariFolder) mentah = readFileSync(path.join(dariFolder, `${bahasa}.traineddata`));
   if (!mentah) {
     try {
@@ -108,7 +108,7 @@ for (const [bahasa, sha] of Object.entries(DATA_SHA256)) {
     gagal = true;
     continue;
   }
-  if (!existsSync(tujuan)) writeFileSync(tujuan, gzipSync(mentah, { level: 9 }));
+  if (!existsSync(tujuan)) writeFileSync(tujuan, mentah);
   console.log(`Data bahasa ${bahasa} (tessdata_fast 4.1.0) ada dan SHA-256 cocok.`);
 }
 process.exit(gagal ? 1 : 0);

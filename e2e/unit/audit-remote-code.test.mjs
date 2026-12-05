@@ -61,6 +61,13 @@ test('paket toko: izin host luas wajib (host_permissions / content_scripts) → 
   assert.deepEqual(audit(paket(cfg, { ...MANIFEST, host_permissions: ['<all_urls>'] }), { toko: false }).gagal, []); // ZIP Releases
 });
 
+test('berkas terkompresi di dalam paket (.gz/.zip/...) → GAGAL (Edge Add-ons 1.2.5 menolak)', () => {
+  for (const nama of ['vendor/tessdata/ind.traineddata.gz', 'data/x.zip', 'a/b.br']) {
+    assert.match(audit(paket({ [nama]: 'x' })).gagal.join('\n'), /berkas terkompresi di dalam paket/, nama);
+  }
+  assert.deepEqual(audit(paket({ 'vendor/tessdata/ind.traineddata': 'x' })).gagal, []);
+});
+
 test('CDN kode (jsDelivr/unpkg/esm.sh), URL .js/.wasm luar, dan nama host CDN tanpa skema → GAGAL', () => {
   for (const isi of [
     'w="https://cdn.jsdelivr.net/npm/tesseract.js@v7/dist/worker.min.js"',

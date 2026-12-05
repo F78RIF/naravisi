@@ -81,6 +81,9 @@ export const CDN_KODE = [
 const CDN_RE = new RegExp(CDN_KODE.map((h) => h.replace(/\./g, '\\.')).join('|'), 'i');
 const URL_RE = /https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:[/?#][^\s"'`<>()\\]*)?/g;
 const EKSTENSI_KODE = /\.(m?js|cjs|wasm)(?:[?#]|$)/i;
+/** Arsip/berkas terkompresi di dalam paket (Edge Add-ons menolak paket yang memuatnya). */
+const ARSIP_RE = /\.(gz|tgz|zip|crx|7z|rar|tar|bz2|xz|zst|br|lz4|cab|jar)$/i;
+
 /** Berkas model offline (PF-10/PF-12) yang tidak boleh ada di paket toko; sama dengan BERKAS_MODEL di paket_extension.py. */
 export const MODEL_OFFLINE = ['offscreen/florence.js', 'offscreen/model-offline.js', 'shared/paket-model.js', 'pages/pengaturan-model.js'];
 const HF_RE = /huggingface\.co|(^|[^\w.-])hf\.co\b/i;
@@ -181,6 +184,9 @@ export function audit(berkas, { toko = false } = {}) {
   if (m.manifest_version !== 3) temuan.manifest.push({ cek: 'manifest_version', nilai: m.manifest_version, ok: false, catatan: 'harus 3' });
   temuan.manifest.push({ cek: 'update_url', nilai: m.update_url ?? '-', ok: !m.update_url, catatan: 'toko yang memperbarui, bukan server sendiri' });
   if (toko) temuan.manifest.push({ cek: 'field "key" (paket toko)', nilai: 'key' in m ? 'ada' : 'tidak ada', ok: !('key' in m), catatan: 'toko memberi ID sendiri' });
+  // Edge Add-ons 1.2.5: "The uploaded package consists of a compressed file" → tidak boleh ada arsip/berkas terkompresi.
+  const terkompresi = [...berkas.keys()].filter((n) => ARSIP_RE.test(n));
+  temuan.manifest.push({ cek: 'berkas terkompresi di dalam paket', nilai: terkompresi.join(', ') || '-', ok: !terkompresi.length, catatan: terkompresi.length ? 'Edge Add-ons menolak → simpan tanpa kompresi' : 'tidak ada' });
   if (toko) {
     // Blue Argon 1.2.3: paket toko tanpa pustaka ML + pengunduh model dari huggingface.co.
     const modelOffline = [...berkas.keys()].filter((n) => n.startsWith('vendor/transformers/') || MODEL_OFFLINE.includes(n));

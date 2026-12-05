@@ -24,8 +24,10 @@ function muatOcr() {
       // corePath berakhiran .js → worker memuat berkas ini apa adanya dan TIDAK memilih varian lain (simd/lstm/biasa).
       // Jadi satu-satunya varian yang mungkin dipakai adalah simd-lstm (Chrome ≥ 116 selalu mendukung SIMD).
       corePath: `${VENDOR}tesseract/tesseract-core-simd-lstm.js`,
-      langPath: `${VENDOR}tessdata`, // ind.traineddata.gz, eng.traineddata.gz (tessdata_fast 4.1.0)
-      gzip: true,
+      // ind.traineddata, eng.traineddata (tessdata_fast 4.1.0) TANPA gzip: Edge Add-ons menolak paket yang berisi berkas
+      // terkompresi (.gz) — ZIP paket sudah mengompresinya.
+      langPath: `${VENDOR}tessdata`,
+      gzip: false,
       workerBlobURL: false, // worker dimuat langsung dari berkas extension (CSP MV3)
       cacheMethod: 'none', // data sudah lokal; tidak perlu disalin ke IndexedDB
       logger: () => {},
