@@ -4,10 +4,11 @@
 //            extension/vendor/, tidak ada yang diunduh dari internet: gratis, offline, tidak memakai kuota.
 //            Gambar kecil 64×64 yang sama dipakai untuk penyaring gambar polos (PF-05) dan warna dominan (PF-08).
 // Kebutuhan: PF-05, PF-08, PF-09
-// Terkait  : offscreen.js (penerima pesan), shared/deteksi.js, shared/label-id.json, shared/warna.js,
+// Terkait  : offscreen.js (penerima pesan), shared/deteksi.js, shared/label-id.json, shared/label-coco.json, shared/model-label.js, shared/warna.js,
 //            shared/warna-id.json, background.js (detectObjects)
 
 import { AMBANG_POLOS, gabungkanObjek, kalimatObjek, SKOR_MIN, variansiWarna } from '../shared/deteksi.js';
+import { modelDenganLabel } from '../shared/model-label.js';
 import { warnaDominan } from '../shared/warna.js';
 import { orientasi } from '../shared/orientasi.js';
 
@@ -32,15 +33,19 @@ function muatDetektor() {
       wasmLoaderPath: `${VENDOR}/wasm/vision_wasm_internal.js`,
       wasmBinaryPath: `${VENDOR}/wasm/vision_wasm_internal.wasm`,
     };
-    const [detector, kamus] = await Promise.all([
-      ObjectDetector.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
-        runningMode: 'IMAGE',
-        scoreThreshold: SKOR_MIN,
-        maxResults: MAKS_HASIL,
-      }),
+    // .tflite di paket tanpa ZIP labels.txt (Edge Add-ons menolak berkas terkompresi); ZIP itu disusun ulang di memori
+    // dari label-coco.json → model identik dengan aslinya, diberikan sebagai buffer.
+    const [model, labelModel, kamus] = await Promise.all([
+      fetch(MODEL_URL).then((r) => r.arrayBuffer()),
+      fetch(new URL('../shared/label-coco.json', import.meta.url)).then((r) => r.json()),
       fetch(new URL('../shared/label-id.json', import.meta.url)).then((r) => r.json()),
     ]);
+    const detector = await ObjectDetector.createFromOptions(fileset, {
+      baseOptions: { modelAssetBuffer: modelDenganLabel(new Uint8Array(model), labelModel), delegate: 'CPU' },
+      runningMode: 'IMAGE',
+      scoreThreshold: SKOR_MIN,
+      maxResults: MAKS_HASIL,
+    });
     return { detector, kamus, muatMs: Math.round(performance.now() - t0) };
   })().catch((err) => {
     siap = null; // gagal memuat → coba lagi pada permintaan berikutnya

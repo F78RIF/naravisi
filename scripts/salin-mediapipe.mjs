@@ -20,6 +20,9 @@ const VENDOR = path.join(ROOT, 'extension/vendor');
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite';
 const MODEL_FILE = path.join(VENDOR, 'models/efficientdet_lite0_int8.tflite');
 const MODEL_SHA256 = '0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb';
+// Model dari Google membawa ZIP metadata (labels.txt) di ujung berkas. Edge Add-ons menolak paket yang berisi berkas
+// terkompresi, jadi ZIP itu dipotong; label diambil dari extension/shared/label-coco.json (isi labels.txt yang sama).
+const MODEL_SHA256_POTONG = '2429e6b6fae8878e1cbad8029ed8dfe2d91e9c15c88db8f22803d26f0dacc728';
 
 // [PF-05] Deteksi objek lokal — hanya varian SIMD yang disalin (Chrome ≥ 116 mendukung WebAssembly SIMD)
 const SALIN = ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm'];
@@ -46,9 +49,15 @@ if (!existsSync(MODEL_FILE)) {
     process.exit(1);
   }
 }
-const sha = createHash('sha256').update(readFileSync(MODEL_FILE)).digest('hex');
-if (sha !== MODEL_SHA256) {
+const hash = (buf) => createHash('sha256').update(buf).digest('hex');
+let model = readFileSync(MODEL_FILE);
+if (hash(model) === MODEL_SHA256) {
+  const awalZip = model.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  if (awalZip > 0) writeFileSync(MODEL_FILE, (model = model.subarray(0, awalZip)));
+}
+const sha = hash(model);
+if (sha !== MODEL_SHA256_POTONG) {
   console.error(`SHA-256 model tidak cocok (${sha}). Hapus berkasnya lalu unduh ulang dari ${MODEL_URL}`);
   process.exit(1);
 }
-console.log('Model EfficientDet-Lite0 (int8) ada dan SHA-256 cocok.');
+console.log('Model EfficientDet-Lite0 (int8) ada, ZIP label tertanam dibuang, SHA-256 cocok.');

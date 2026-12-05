@@ -185,7 +185,11 @@ export function audit(berkas, { toko = false } = {}) {
   temuan.manifest.push({ cek: 'update_url', nilai: m.update_url ?? '-', ok: !m.update_url, catatan: 'toko yang memperbarui, bukan server sendiri' });
   if (toko) temuan.manifest.push({ cek: 'field "key" (paket toko)', nilai: 'key' in m ? 'ada' : 'tidak ada', ok: !('key' in m), catatan: 'toko memberi ID sendiri' });
   // Edge Add-ons 1.2.5: "The uploaded package consists of a compressed file" → tidak boleh ada arsip/berkas terkompresi.
-  const terkompresi = [...berkas.keys()].filter((n) => ARSIP_RE.test(n));
+  // Juga arsip yang tertanam di berkas biner (mis. ZIP labels.txt di ujung model .tflite MediaPipe): pembaca ZIP
+  // menganggap berkas seperti itu sebagai arsip.
+  const ZIP_SIG = [Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from([0x50, 0x4b, 0x05, 0x06])];
+  const terkompresi = [...berkas.keys()].filter((n) => ARSIP_RE.test(n)
+    || (!TEKS.test(n) && ZIP_SIG.some((sig) => berkas.get(n)().includes(sig))));
   temuan.manifest.push({ cek: 'berkas terkompresi di dalam paket', nilai: terkompresi.join(', ') || '-', ok: !terkompresi.length, catatan: terkompresi.length ? 'Edge Add-ons menolak → simpan tanpa kompresi' : 'tidak ada' });
   if (toko) {
     // Blue Argon 1.2.3: paket toko tanpa pustaka ML + pengunduh model dari huggingface.co.

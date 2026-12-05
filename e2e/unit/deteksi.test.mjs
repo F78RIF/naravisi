@@ -5,13 +5,15 @@
 // Pemakaian: cd e2e && npm run test:unit
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
   AMBANG_POLOS, gabungkanObjek, kalimatKilat, kalimatObjek, kalimatSederhana, layakDilewati, MAKS_JENIS, SKOR_MIN,
   terjemahkanLabel, variansiWarna,
 } from '../../extension/shared/deteksi.js';
+import { modelDenganLabel } from '../../extension/shared/model-label.js';
 
 const kamus = JSON.parse(readFileSync(new URL('../../extension/shared/label-id.json', import.meta.url), 'utf8'));
 
@@ -117,4 +119,19 @@ test('PF-05 kalimat kilat & cadangan', () => {
   assert.equal(kalimatSederhana({ kalimat: '', polos: true }), 'Deskripsi sederhana (tanpa AI): gambar hampir polos, tidak ada benda yang dikenali.');
   assert.equal(kalimatSederhana({ kalimat: '', polos: false }), 'Deskripsi sederhana (tanpa AI): tidak ada benda yang dikenali.');
   assert.equal(kalimatSederhana(null), null);
+});
+
+// [PF-05] Model tanpa ZIP labels.txt di paket (Edge Add-ons): ZIP disusun ulang di memori → identik dengan model Google
+const labelCoco = JSON.parse(readFileSync(new URL('../../extension/shared/label-coco.json', import.meta.url), 'utf8'));
+const MODEL = new URL('../../extension/vendor/models/efficientdet_lite0_int8.tflite', import.meta.url);
+test('PF-05 label-coco.json: 90 entri labels.txt model; tanpa "???" sama dengan 80 label model, berurutan', () => {
+  assert.equal(labelCoco.length, 90);
+  assert.deepEqual(labelCoco.filter((l) => l !== '???'), LABEL_MODEL);
+});
+
+test('PF-05 modelDenganLabel: .tflite paket tanpa ZIP; model + ZIP susunan ulang = model resmi Google (SHA-256)', { skip: !existsSync(MODEL) && 'model belum disalin' }, () => {
+  const model = new Uint8Array(readFileSync(MODEL));
+  assert.equal(Buffer.from(model).indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04])), -1, 'paket tidak boleh membawa ZIP');
+  const utuh = modelDenganLabel(model, labelCoco);
+  assert.equal(createHash('sha256').update(utuh).digest('hex'), '0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb');
 });

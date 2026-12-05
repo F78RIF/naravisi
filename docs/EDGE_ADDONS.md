@@ -28,6 +28,10 @@ Hasil: `dist/naravisi-extension-1.2.5-edge.zip`. **Build paket toko paling akhir
 - **Tanpa berkas terkompresi di dalam ZIP.** Unggahan pertama 1.2.5 ditolak Partner Center: *"The uploaded package
   consists of a compressed file"* — penyebabnya `vendor/tessdata/*.traineddata.gz`. Sejak itu data bahasa OCR disimpan
   tanpa gzip (`gzip: false` di `offscreen/baca-teks.js`) dan audit gagal bila ada `.gz/.zip/.br/...` di paket.
+  Unggahan kedua masih ditolak: model `vendor/models/efficientdet_lite0_int8.tflite` membawa ZIP `labels.txt` di
+  ujungnya. ZIP itu kini dipotong (`scripts/salin-mediapipe.mjs`) dan disusun ulang di memori saat runtime
+  (`shared/model-label.js` + `shared/label-coco.json`, hasilnya identik dengan model Google); audit juga memeriksa
+  ZIP yang tertanam di berkas biner.
 - Untuk ZIP GitHub Releases (dipasang manual di Chrome/Edge) pakai `--key` — lihat `docs/PASANG_EXTENSION.md`.
 
 ## 2. ID extension Edge berbeda — tambahkan ke ALLOWED_ORIGINS

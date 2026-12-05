@@ -66,6 +66,11 @@ test('berkas terkompresi di dalam paket (.gz/.zip/...) → GAGAL (Edge Add-ons 1
     assert.match(audit(paket({ [nama]: 'x' })).gagal.join('\n'), /berkas terkompresi di dalam paket/, nama);
   }
   assert.deepEqual(audit(paket({ 'vendor/tessdata/ind.traineddata': 'x' })).gagal, []);
+  // ZIP tertanam di berkas biner (ZIP labels.txt di ujung .tflite MediaPipe) → GAGAL
+  const tflite = Buffer.concat([Buffer.from('xxxxTFL3'), Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('labels.txt')]);
+  const isi = paket({});
+  isi.set('vendor/models/m.tflite', () => tflite);
+  assert.match(audit(isi).gagal.join('\n'), /berkas terkompresi di dalam paket/);
 });
 
 test('CDN kode (jsDelivr/unpkg/esm.sh), URL .js/.wasm luar, dan nama host CDN tanpa skema → GAGAL', () => {
