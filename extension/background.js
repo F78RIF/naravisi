@@ -4,7 +4,7 @@
 // Terkait  : content/content.js, offscreen/offscreen.js, offscreen/deteksi-objek.js, shared/config.js, shared/guide.js, backend/src/http/routes.js
 
 import {
-  ApiError, apiFetch, AUTO_DAILY_MAX, AUTO_MAX_PER_PAGE, AUTO_RESERVE, getSession, getSettings, getTts, MAX_IMAGE_BYTES, refreshProfile, serverHeaders,
+  ApiError, apiFetch, AUTO_DAILY_MAX, AUTO_MAX_PER_PAGE, AUTO_RESERVE, FITUR_MODEL_OFFLINE, getSession, getSettings, getTts, MAX_IMAGE_BYTES, refreshProfile, serverHeaders,
   setSession, setWakeNotifier, WAKE,
 } from './shared/config.js';
 import { layakDilewati } from './shared/deteksi.js';
@@ -546,6 +546,7 @@ async function simpanStatusModel(paket, patch) {
 
 // [PF-10] Florence-2 offline — aksi dari Pengaturan: unduh (HANYA setelah konfirmasi yang dibacakan), hapus, status
 async function modelOffline({ aksi, paket }) {
+  if (!FITUR_MODEL_OFFLINE) throw new NvError('MESSAGE_REJECTED', 'Model offline tidak tersedia di versi ini.');
   if (!['florence', 'whisper'].includes(paket)) throw new NvError('MESSAGE_REJECTED', 'Paket model tidak dikenal.');
   if (aksi === 'status') {
     const res = await offscreenKirim({ type: 'NV_MODEL_STATUS', paket }).catch(() => null);
@@ -576,7 +577,7 @@ async function deskripsiFlorence(image) {
     fake.calls = (fake.calls ?? 0) + 1;
     return new Promise((resolve) => setTimeout(resolve, fake.delayMs ?? 0, fake.hasil ?? null));
   }
-  if ((await statusModel('florence')).status !== 'siap') return null;
+  if (!FITUR_MODEL_OFFLINE || (await statusModel('florence')).status !== 'siap') return null;
   const res = await tanpaGalatLama(offscreenKirim({ type: 'NV_FLORENCE_DESKRIPSI', dataUrl: `data:${image.type};base64,${image.base64}` }), 65000);
   return res?.ok && res.data?.teks ? res.data : null;
 }

@@ -14,9 +14,12 @@ Opsi untuk server production:
   --key <berkas.pem>       kunci extension (dibuat scripts/kunci-extension.mjs, disimpan DI LUAR repo) → field "key"
                            di manifest sehingga ID extension tetap; ID dicetak untuk ALLOWED_ORIGINS.
                            Bisa juga lewat variabel NARAVISI_EXTENSION_KEY.
-  --tanpa-florence         (opsional) tanpa pustaka Transformers.js (PF-10 dimatikan; ZIP ±20 MB lebih kecil).
+  --tanpa-florence         (opsional) tanpa model offline: tanpa Transformers.js, tanpa pengunduh huggingface.co, dan
+                           FITUR_MODEL_OFFLINE = false (PF-10/PF-12 tidak tersedia; ZIP lebih kecil).
   --toko                   paket untuk Microsoft Edge Add-ons (atau Chrome Web Store): TANPA field "key" — toko memberi
                            ID sendiri (berbeda dari ID ZIP). Nama berkas: naravisi-extension-<versi>-edge.zip.
+                           Selalu --tanpa-florence: Chrome Web Store menolak 1.2.1–1.2.3 sebagai "kode yang dihosting
+                           dari jarak jauh" (Blue Argon); pustaka ML + unduhan model dari huggingface.co tidak ikut.
 
 Izin host tetap "<all_urls>": dibutuhkan untuk mengunduh byte gambar dari situs/CDN mana pun (RF-09) dan menyuntik
 pengumuman jumlah gambar & Baca berurutan saat halaman dibuka (PF-01, PF-02). Alamat API dan huggingface.co (unduhan
@@ -64,6 +67,10 @@ VENDOR_WAJIB = [
     "vendor/transformers/ort-wasm-simd-threaded.asyncify.wasm",
 ]
 API_DEFAULT = "apiBase: 'http://localhost:3000/api/v1',"
+FITUR_MODEL = "export const FITUR_MODEL_OFFLINE = true;"
+# Berkas model offline (PF-10/PF-12) yang tidak ikut paket --tanpa-florence / --toko. Semuanya dimuat dinamis
+# (offscreen.js, pengaturan.js) hanya bila FITUR_MODEL_OFFLINE = true, jadi aman bila tidak ada.
+BERKAS_MODEL = {"offscreen/florence.js", "offscreen/model-offline.js", "shared/paket-model.js", "pages/pengaturan-model.js"}
 
 
 def referenced_files(manifest):
@@ -103,17 +110,21 @@ def pilih_berkas(tanpa_florence):
         rel = p.relative_to(EXT).as_posix()
         if p.name in SKIP_NAMES:
             continue
+        if tanpa_florence and (rel.startswith("vendor/transformers/") or rel in BERKAS_MODEL):
+            continue  # termasuk lisensinya: pustakanya tidak ikut
         if KEEP_PATTERN.search(rel):
             yield p, rel
             continue
         if p.suffix in SKIP_SUFFIXES or SKIP_PATTERN.search(rel):
             continue
-        if tanpa_florence and rel.startswith("vendor/transformers/"):
-            continue
         yield p, rel
 
 
 def main(argv=None):
+    # Konsol Windows (cp1252) tidak bisa mencetak ✔/✘ dari audit → jangan sampai build gagal karena mencetak.
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="Membuat ZIP extension NaraVisi.")
     ap.add_argument("--api", help="alamat server production, mis. https://naravisi-saya.duckdns.org")
     ap.add_argument("--key", default=os.environ.get("NARAVISI_EXTENSION_KEY"), help="berkas kunci extension (.pem) di luar repo")
@@ -125,6 +136,7 @@ def main(argv=None):
         return 1
     if a.toko:
         a.key = None
+        a.tanpa_florence = True
 
     manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
     vendor = [v for v in VENDOR_WAJIB if not (a.tanpa_florence and v.startswith("vendor/transformers/"))]
@@ -143,6 +155,11 @@ def main(argv=None):
             print("GAGAL: alamat API bawaan di extension/shared/config.js tidak ditemukan tepat satu kali.")
             return 1
         config_js = config_js.replace(API_DEFAULT, f"apiBase: '{base}',")
+    if a.tanpa_florence:
+        if config_js.count(FITUR_MODEL) != 1:
+            print("GAGAL: penanda FITUR_MODEL_OFFLINE di extension/shared/config.js tidak ditemukan tepat satu kali.")
+            return 1
+        config_js = config_js.replace(FITUR_MODEL, "export const FITUR_MODEL_OFFLINE = false;")
 
     version = manifest["version"]
     DIST.mkdir(exist_ok=True)
@@ -178,6 +195,11 @@ def main(argv=None):
         if a.toko and "key" in packed:
             print('GAGAL: paket toko tidak boleh memuat field "key".')
             return 1
+        if a.tanpa_florence:
+            sisa = sorted(n for n in names if n.startswith("vendor/transformers/") or n in BERKAS_MODEL)
+            if sisa or "FITUR_MODEL_OFFLINE = false;" not in zf.read("shared/config.js").decode("utf-8"):
+                print(f"GAGAL: paket tanpa model offline masih membawa {sisa or 'FITUR_MODEL_OFFLINE = true'}.")
+                return 1
 
     # Kebijakan MV3: nol kode jarak jauh (TB-08). Dijalankan untuk SEMUA paket, bukan hanya --toko.
     audit = subprocess.run(["node", str(ROOT / "scripts" / "audit-remote-code.mjs"), str(out), *(["--toko"] if a.toko else [])],
@@ -194,6 +216,7 @@ def main(argv=None):
     print(f"Versi   : {packed['version']}")
     print(f"API     : {packed_api}")
     print(f"Berkas  : {len(names)}")
+    print(f"Model   : {'TANPA model offline (Florence-2/Whisper, Transformers.js)' if a.tanpa_florence else 'dengan model offline (Florence-2)'}")
     print(f"Ukuran  : {ukuran:.1f} MB")
     print(f"SHA-256 : {digest}")
     print("Audit   : kode jarak jauh BERSIH (scripts/audit-remote-code.mjs)")

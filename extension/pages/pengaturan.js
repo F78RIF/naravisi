@@ -2,10 +2,9 @@
 // Fungsi   : Halaman Pengaturan: bahasa, pintasan, suara, mode otomatis, server, privasi.
 // Kebutuhan: RF-17, RF-18, RF-19, PF-02, PF-05, PF-06, PF-07, PF-08, PF-09, PF-10, PF-11, RNF-13
 // Terkait  : pengaturan.html, common.js, backend settingsService.js
-import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, getSettings, normalisasiApiBase, setTts } from '../shared/config.js';
+import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, FITUR_MODEL_OFFLINE, getSettings, normalisasiApiBase, setTts } from '../shared/config.js';
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
-import { ukuranPaketMb } from '../shared/paket-model.js';
 import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
 
 shell('pengaturan', 'Pengaturan aksesibilitas');
@@ -119,7 +118,7 @@ async function privacyCard() {
     el('p', {}, 'Gambar yang Anda pilih dikirim ke server NaraVisi, lalu ke Google Gemini untuk dideskripsikan. File gambar tidak disimpan; yang disimpan hanya teks deskripsi, alamat gambar, dan alamat halaman di riwayat Anda.'),
     el('p', {}, 'Pada layanan Gemini tingkat gratis, Google dapat memakai data yang dikirim untuk meningkatkan produknya. Jangan mendeskripsikan gambar yang berisi data pribadi atau rahasia.'),
     // [PF-13] Cadangan AI cloud gratis — pihak ketiga lain yang mungkin menerima gambar bila diatur pengelola server
-    el('p', {}, 'Bila Gemini tidak dapat dipakai, server dapat memakai cadangan AI cloud OpenRouter atau Hugging Face; gambar yang Anda pilih lalu dikirim ke penyedia tersebut. Server yang dijalankan di komputer pengelola dapat memakai model cadangan BLIP di komputer itu sendiri. Deskripsi offline (AI bawaan Chrome, Florence-2, deskripsi sederhana) diproses di komputer Anda dan tidak dikirim ke mana pun.'),
+    el('p', {}, 'Bila Gemini tidak dapat dipakai, server dapat memakai cadangan AI cloud OpenRouter atau Hugging Face; gambar yang Anda pilih lalu dikirim ke penyedia tersebut. Server yang dijalankan di komputer pengelola dapat memakai model cadangan BLIP di komputer itu sendiri. Deskripsi offline (AI bawaan Chrome, model offline bila Anda unduh, deskripsi sederhana) diproses di komputer Anda dan tidak dikirim ke mana pun.'),
     el('p', {}, el('a', { href: 'https://f78rif.github.io/naravisi/privasi.html', target: '_blank', rel: 'noopener' }, 'Kebijakan privasi lengkap'), ' (terbuka di tab baru). Hapus riwayat di halaman Riwayat; hapus akun beserta seluruh datanya di halaman Profil.'),
   );
 }
@@ -280,58 +279,6 @@ async function autoSection() {
   );
 }
 
-// [PF-10] Florence-2 offline — "Deskripsi offline lengkap": unduh hanya setelah konfirmasi yang dibacakan (berisi ukuran)
-const UKURAN_FLORENCE_MB = ukuranPaketMb('florence');
-const TEKS_UNDUH_FLORENCE = `Model deskripsi offline Florence-2 beserta penerjemahnya, sekitar ${UKURAN_FLORENCE_MB} megabita, akan diunduh dari huggingface.co dan disimpan di komputer ini. Unduhan bisa memakan waktu beberapa menit dan memakai kuota internet. Gambar tetap tidak dikirim ke mana pun. Lanjutkan?`;
-
-function teksStatusModel(st) {
-  if (!st || !st.izin || st.status === 'mati') return 'Model offline: belum diunduh.';
-  if (st.status === 'mengunduh') return `Model offline: mengunduh… ${st.persen ?? 0}%`;
-  if (st.status === 'siap') return `Model offline: siap${st.perangkat ? ` (${st.perangkat === 'webgpu' ? 'WebGPU' : 'WASM'})` : ''}.`;
-  return 'Model offline: unduhan gagal. Coba lagi.';
-}
-
-async function florenceControls() {
-  const res = await chrome.runtime.sendMessage({ type: 'NV_MODEL_OFFLINE', aksi: 'status', paket: 'florence' }).catch(() => null);
-  const st = res?.data;
-  const input = el('input', { id: 'florence', type: 'checkbox', checked: Boolean(st?.izin), 'aria-describedby': 'florence-hint' });
-  const status = el('p', { id: 'status-florence', role: 'status' }, teksStatusModel(st));
-  const hapus = el('button', { type: 'button', id: 'hapus-florence' }, 'Hapus model offline');
-  hapus.hidden = !st?.izin;
-  const node = el('div', { class: 'stack' },
-    el('label', { for: 'florence', class: 'check' }, input, 'Deskripsi offline lengkap (Florence-2)'),
-    el('p', { class: 'hint', id: 'florence-hint' }, `Deskripsi gambar dan tulisannya tanpa internet, dipakai setelah AI bawaan Chrome. Perlu mengunduh model sekitar ${UKURAN_FLORENCE_MB} MB sekali saja; tidak diunduh sebelum Anda setuju.`),
-    status, hapus);
-  input.addEventListener('change', async () => {
-    if (!input.checked) {
-      input.checked = true; // mematikan = menghapus model; pakai tombol agar tidak terhapus tanpa sengaja
-      hapus.focus();
-      return say('Untuk mematikan, tekan "Hapus model offline".');
-    }
-    input.checked = false;
-    const agreed = await askConsent(TEKS_UNDUH_FLORENCE, 'Unduh model deskripsi offline?', 'Ya, unduh');
-    input.focus();
-    if (!agreed) return say('Model offline tidak diunduh.');
-    input.checked = true;
-    hapus.hidden = false;
-    say('Mengunduh model offline…');
-    const r = await chrome.runtime.sendMessage({ type: 'NV_MODEL_OFFLINE', aksi: 'unduh', paket: 'florence' }).catch(() => null);
-    say(r?.ok ? 'Model deskripsi offline siap dipakai.' : 'Unduhan model offline gagal.', r?.ok ? 'ok' : 'error');
-    return undefined;
-  });
-  hapus.addEventListener('click', async () => {
-    await chrome.runtime.sendMessage({ type: 'NV_MODEL_OFFLINE', aksi: 'hapus', paket: 'florence' }).catch(() => null);
-    input.checked = false;
-    hapus.hidden = true;
-    input.focus();
-    say('Model offline dihapus dari komputer ini.', 'ok');
-  });
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.modelOffline) status.textContent = teksStatusModel(changes.modelOffline.newValue?.florence);
-  });
-  return [node];
-}
-
 // [PF-11] Chrome Built-in AI — kartu "AI di perangkat": status AI bawaan Chrome (diperiksa, tidak pernah diunduh NaraVisi)
 async function perangkatSection() {
   const status = el('p', { id: 'status-ai-bawaan', role: 'status' }, 'AI bawaan Chrome: memeriksa…');
@@ -342,7 +289,11 @@ async function perangkatSection() {
     el('p', { class: 'hint' }, 'Dipakai hanya bila semua AI server gagal, sebelum deskripsi sederhana. Gambar tidak dikirim ke mana pun.'),
     status,
   );
-  card.append(...(await florenceControls()));
+  // Paket toko: FITUR_MODEL_OFFLINE = false dan pengaturan-model.js tidak ikut (Blue Argon, lihat shared/config.js).
+  if (FITUR_MODEL_OFFLINE) {
+    const { florenceControls } = await import('./pengaturan-model.js');
+    card.append(...(await florenceControls({ askConsent })));
+  }
   chrome.runtime.sendMessage({ type: 'NV_STATUS_AI_PERANGKAT' }).then((res) => {
     const a = res?.data?.aiBawaan;
     status.textContent = a?.tersedia ? 'AI bawaan Chrome: tersedia' : `AI bawaan Chrome: tidak tersedia${a?.alasan ? ` (${a.alasan})` : ''}`;

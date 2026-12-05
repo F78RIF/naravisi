@@ -4,6 +4,9 @@
 //            .js/.mjs/.cjs/.wasm di luar extension, import()/importScripts()/new Worker()/<script src> ke http(s),
 //            eval/new Function di kode NaraVisi sendiri, URL yang belum diklasifikasi, CSP manifest yang mengizinkan
 //            sumber skrip luar, atau (dengan --toko) field "key" di manifest.
+//            Paket toko (--toko) juga GAGAL bila masih membawa model offline: Transformers.js (vendor/transformers),
+//            pengunduh model, atau sebutan huggingface.co/hf.co. Chrome Web Store menolak 1.2.3 (5 Des 2026, Blue Argon)
+//            walau yang diunduh hanya bobot model (DATA) — maka paket toko dibuat tanpa model offline sama sekali.
 //            URL yang boleh ada dikelompokkan: DATA (bobot model huggingface.co, alamat API server), DOKUMEN (tautan di
 //            pesan galat/komentar pustaka), NAMESPACE (xmlns SVG), CONTOH (teks contoh/placeholder). Penolakan 1.2.1 →
 //            TB-08; hasil audit: docs/testing/LAMPIRAN/audit-remote-code-1.2.2.md.
@@ -78,6 +81,9 @@ export const CDN_KODE = [
 const CDN_RE = new RegExp(CDN_KODE.map((h) => h.replace(/\./g, '\\.')).join('|'), 'i');
 const URL_RE = /https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:[/?#][^\s"'`<>()\\]*)?/g;
 const EKSTENSI_KODE = /\.(m?js|cjs|wasm)(?:[?#]|$)/i;
+/** Berkas model offline (PF-10/PF-12) yang tidak boleh ada di paket toko; sama dengan BERKAS_MODEL di paket_extension.py. */
+export const MODEL_OFFLINE = ['offscreen/florence.js', 'offscreen/model-offline.js', 'shared/paket-model.js', 'pages/pengaturan-model.js'];
+const HF_RE = /huggingface\.co|(^|[^\w.-])hf\.co\b/i;
 
 /**
  * Aturan URL yang BOLEH ada: [kategori, uji(url, berkas), alasan]. Urutan penting (yang pertama cocok dipakai).
@@ -175,6 +181,13 @@ export function audit(berkas, { toko = false } = {}) {
   if (m.manifest_version !== 3) temuan.manifest.push({ cek: 'manifest_version', nilai: m.manifest_version, ok: false, catatan: 'harus 3' });
   temuan.manifest.push({ cek: 'update_url', nilai: m.update_url ?? '-', ok: !m.update_url, catatan: 'toko yang memperbarui, bukan server sendiri' });
   if (toko) temuan.manifest.push({ cek: 'field "key" (paket toko)', nilai: 'key' in m ? 'ada' : 'tidak ada', ok: !('key' in m), catatan: 'toko memberi ID sendiri' });
+  if (toko) {
+    // Blue Argon 1.2.3: paket toko tanpa pustaka ML + pengunduh model dari huggingface.co.
+    const modelOffline = [...berkas.keys()].filter((n) => n.startsWith('vendor/transformers/') || MODEL_OFFLINE.includes(n));
+    const sebutHf = [...berkas.keys()].filter((n) => TEKS.test(n) && HF_RE.test(teks(n)));
+    temuan.manifest.push({ cek: 'model offline (paket toko)', nilai: modelOffline.join(', ') || '-', ok: !modelOffline.length, catatan: modelOffline.length ? 'Transformers.js / pengunduh model masih ikut' : 'tanpa Transformers.js & pengunduh model' });
+    temuan.manifest.push({ cek: 'huggingface.co (paket toko)', nilai: sebutHf.join(', ') || '-', ok: !sebutHf.length, catatan: sebutHf.length ? `masih disebut di ${sebutHf.join(', ')}` : 'tidak disebut' });
+  }
   for (const sumber of [m.background?.service_worker, ...(m.content_scripts ?? []).flatMap((c) => c.js ?? [])].filter(Boolean)) {
     const ok = !/^(https?:)?\/\//.test(sumber) && berkas.has(sumber);
     temuan.manifest.push({ cek: `skrip manifest ${sumber}`, nilai: sumber, ok, catatan: ok ? 'ada di paket' : 'tidak ada di paket / jarak jauh' });

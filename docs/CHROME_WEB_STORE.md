@@ -1,4 +1,4 @@
-# Mengirim NaraVisi 1.2.2 ke Chrome Web Store
+# Mengirim NaraVisi 1.2.4 ke Chrome Web Store
 
 Panduan untuk **pemilik proyek**. Semua langkah di Chrome Web Store Developer Dashboard dikerjakan sendiri dengan akun
 Google Anda; tidak ada yang dikerjakan otomatis. Item toko: ID **`hnkmbjadckjfebebneacogbgeldiffkn`** (ID ZIP GitHub
@@ -15,6 +15,17 @@ Release: `lmiclmfijkhmammedbldehbpbbfmhhme`).
 | Perbaikan | (1) Semua pustaka diarahkan ke berkas lokal: ORT `wasmPaths` → `vendor/transformers/`, Tesseract `workerPath`/`corePath`/`langPath` → `vendor/tesseract*`, MediaPipe `FilesetResolver` → `vendor/mediapipe`. (2) Alamat CDN **dihapus dari bundel** oleh `scripts/tambal-vendor.mjs` (otomatis setelah `npm run vendor`, gagal bila pola berubah). (3) `npm run audit:remote-code` memeriksa setiap URL dan konstruksi dinamis; dijalankan otomatis pada setiap build dan **membatalkan build** bila ada kode jarak jauh. (4) Uji e2e `e2e/tanpa-cdn.mjs`: OCR, deteksi benda, dan Florence-2 berjalan dengan semua CDN diblokir; log jaringan Chromium membuktikan 0 permintaan CDN. |
 | Bukti | `docs/testing/LAMPIRAN/audit-remote-code-1.2.2.md` |
 
+### Penolakan 1.2.3 (Blue Argon) dan perbaikannya di 1.2.4
+
+| | |
+|---|---|
+| Tanggal | 5 Desember 2026 |
+| Versi | 1.2.3 (1.2.2 juga tidak lolos) |
+| Alasan | Kebijakan Konten — "Menyertakan kode yang dihosting dari jarak jauh dalam item Manifes V3" |
+| Penyebab (paling mungkin) | Audit 1.2.3 sudah bersih dari CDN kode. Yang tersisa: **Transformers.js + ONNX Runtime** yang mengunduh **model Florence-2 dari huggingface.co** saat berjalan (PF-10). Walau yang diunduh hanya bobot model (DATA), pustaka ML + unduhan model dari luar paket dinilai peninjau sebagai kode jarak jauh. |
+| Perbaikan | Paket toko (`--toko`) **tanpa model offline sama sekali**: tanpa `vendor/transformers/`, tanpa `offscreen/florence.js`, `offscreen/model-offline.js`, `shared/paket-model.js`, `pages/pengaturan-model.js`, dan `FITUR_MODEL_OFFLINE = false` (`shared/config.js`). Modul model dimuat dinamis hanya bila tanda itu `true`. Audit `--toko` GAGAL bila masih ada Transformers.js, berkas model, atau sebutan `huggingface.co`/`hf.co`. ZIP GitHub Releases (`--key`) tetap lengkap dengan Florence-2. Paket toko 16,3 → 9,8 MB. |
+| Uji | 126/126 tes unit, 142/142 skenario e2e, `e2e/tanpa-cdn.mjs --zip dist/naravisi-extension-1.2.4-edge.zip --tanpa-florence` 4/4 (OCR & deteksi benda jalan dengan semua host diblokir, 0 permintaan jaringan dari extension). |
+
 ## 2. Membuat paket toko
 
 ```powershell
@@ -22,14 +33,14 @@ npm install
 npm run build:extension -- --api https://<proyek>.vercel.app --toko
 ```
 
-Hasil: `dist/naravisi-extension-1.2.2-edge.zip` (satu paket `--toko` untuk Chrome Web Store dan Edge Add-ons; nama persis dicetak saat build). Build mencetak
+Hasil: `dist/naravisi-extension-1.2.4-edge.zip` (satu paket `--toko` untuk Chrome Web Store dan Edge Add-ons; nama persis dicetak saat build). Build mencetak
 `Audit   : kode jarak jauh BERSIH (scripts/audit-remote-code.mjs)`; bila tidak BERSIH, ZIP dihapus dan build gagal.
 Pemeriksaan ulang kapan saja: `npm run audit:remote-code -- --toko`.
 
 `--toko` tidak memasang field `key` (toko memberi ID sendiri). Paket: tanpa `.pem`/`.env`, tanpa berkas tes/dokumen
 internal; kode NaraVisi sendiri **tidak diobfuskasi** (bundel pihak ketiga tetap seperti diterbitkan pembuatnya, hanya
 alamat CDN-nya ditambal); CSP `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` (tanpa `unsafe-eval`, tanpa
-host luar); versi 1.2.2.
+host luar); **tanpa model offline** (Florence-2/Whisper, Transformers.js — lihat penolakan 1.2.3); versi 1.2.4.
 
 ## 3. Evaluasi izin minimal
 

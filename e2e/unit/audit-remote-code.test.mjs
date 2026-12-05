@@ -24,18 +24,31 @@ function paket(isi, manifest = MANIFEST) {
   return new Map(Object.entries(semua).map(([k, v]) => [k, () => Buffer.from(v)]));
 }
 
-test('paket bersih: DATA huggingface.co, alamat API, xmlns & tautan dokumen boleh', () => {
-  const h = audit(paket({
-    'shared/config.js': "export const D = { apiBase: 'https://naravisi.vercel.app/api/v1', };",
-    'offscreen/model-offline.js': "T.env.remoteHost = 'https://huggingface.co/';",
-    'shared/icons.js': "const NS = 'http://www.w3.org/2000/svg';",
-    'vendor/transformers/transformers.min.js': 'throw Error("lihat https://github.com/huggingface/transformers.js/issues/new/choose");new Function("a","return a")',
-  }), { toko: true });
+const DENGAN_MODEL = {
+  'shared/config.js': "export const D = { apiBase: 'https://naravisi.vercel.app/api/v1', };",
+  'offscreen/model-offline.js': "T.env.remoteHost = 'https://huggingface.co/';",
+  'shared/icons.js': "const NS = 'http://www.w3.org/2000/svg';",
+  'vendor/transformers/transformers.min.js': 'throw Error("lihat https://github.com/huggingface/transformers.js/issues/new/choose");new Function("a","return a")',
+};
+
+test('paket ZIP Releases bersih: DATA huggingface.co, alamat API, xmlns & tautan dokumen boleh', () => {
+  const h = audit(paket(DENGAN_MODEL), { toko: false });
   assert.deepEqual(h.gagal, []);
   assert.equal(h.api, 'https://naravisi.vercel.app/api/v1');
   assert.ok(h.url.some((u) => u.kategori === 'DATA' && u.url === 'https://huggingface.co/'));
   // new Function di pustaka pihak ketiga dicatat (emscripten/embind), tetapi bukan kode jarak jauh.
   assert.ok(h.dinamis.some((d) => d.pola === 'new Function(' && !d.gagal));
+});
+
+test('paket toko: Transformers.js, pengunduh model, atau sebutan huggingface.co → GAGAL (Blue Argon 1.2.3)', () => {
+  const g = audit(paket(DENGAN_MODEL), { toko: true }).gagal.join('\n');
+  assert.match(g, /model offline \(paket toko\)/);
+  assert.match(g, /huggingface\.co \(paket toko\): masih disebut di .*offscreen\/model-offline\.js/);
+  assert.match(audit(paket({ 'shared/x.js': '// unduh dari hf.co' }), { toko: true }).gagal.join('\n'), /huggingface\.co \(paket toko\)/);
+  // "Hugging Face" (nama penyedia cloud server, dengan spasi) bukan alamat unduhan → boleh.
+  const bersih = audit(paket({ 'shared/config.js': "export const D = { apiBase: 'https://naravisi.vercel.app/api/v1', };",
+    'pages/p.js': "'cadangan AI cloud OpenRouter atau Hugging Face'" }), { toko: true });
+  assert.deepEqual(bersih.gagal, []);
 });
 
 test('CDN kode (jsDelivr/unpkg/esm.sh), URL .js/.wasm luar, dan nama host CDN tanpa skema → GAGAL', () => {

@@ -11,8 +11,40 @@ import { deteksiObjek } from './deteksi-objek.js';
 import { bacaKode } from './kode-qr.js';
 import { bacaTeks, panaskanOcr } from './baca-teks.js';
 import { deskripsiAiBawaan, statusAiBawaan } from './ai-bawaan.js';
-import { deskripsiFlorence, lepasFlorence, unduhFlorence } from './florence.js';
-import { hapusPaket, isiCache, PAKET } from './model-offline.js';
+import { FITUR_MODEL_OFFLINE } from '../shared/config.js';
+
+// [PF-10] Florence-2 offline — modul model (Transformers.js + pengunduh bobot model) dimuat DINAMIS hanya bila
+// FITUR_MODEL_OFFLINE = true. Paket toko tidak membawa florence.js / model-offline.js (Blue Argon, shared/config.js).
+const PESAN_MODEL = new Set(['NV_MODEL_UNDUH', 'NV_MODEL_STATUS', 'NV_MODEL_HAPUS', 'NV_FLORENCE_DESKRIPSI']);
+let modulModel = null;
+function muatModulModel() {
+  modulModel ??= Promise.all([import('./florence.js'), import('./model-offline.js')])
+    .then(([florence, model]) => ({ ...florence, ...model }))
+    .catch((err) => {
+      modulModel = null;
+      throw err;
+    });
+  return modulModel;
+}
+
+async function pesanModel(message) {
+  const { deskripsiFlorence, lepasFlorence, unduhFlorence, hapusPaket, isiCache, PAKET } = await muatModulModel();
+  if (message.type === 'NV_MODEL_UNDUH' && message.paket === 'florence') {
+    const lapor = (persen) => chrome.runtime.sendMessage({ type: 'NV_MODEL_PROGRES', paket: 'florence', persen }).catch(() => {});
+    return { ok: true, data: await unduhFlorence(lapor) };
+  }
+  if (message.type === 'NV_MODEL_STATUS' && PAKET[message.paket]) {
+    return { ok: true, data: await isiCache(message.paket).catch(() => ({ berkas: 0, mb: 0 })) };
+  }
+  if (message.type === 'NV_MODEL_HAPUS' && PAKET[message.paket]) {
+    if (message.paket === 'florence') await lepasFlorence();
+    return { ok: true, data: { dihapus: await hapusPaket(message.paket) } };
+  }
+  if (message.type === 'NV_FLORENCE_DESKRIPSI' && typeof message.dataUrl === 'string' && message.dataUrl.startsWith('data:image/')) {
+    return { ok: true, data: await deskripsiFlorence(message.dataUrl) };
+  }
+  return { ok: false, message: 'Pesan model tidak dikenal.' };
+}
 
 const MAX_SIDE = 1280;
 const FALLBACK_SIDE = 512; // SVG tanpa width/height/viewBox
@@ -84,27 +116,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   // [PF-10] Florence-2 offline — unduh (setelah izin), status cache, hapus, dan deskripsi
-  if (message.type === 'NV_MODEL_UNDUH' && message.paket === 'florence') {
-    const lapor = (persen) => chrome.runtime.sendMessage({ type: 'NV_MODEL_PROGRES', paket: 'florence', persen }).catch(() => {});
-    unduhFlorence(lapor)
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((err) => sendResponse({ ok: false, message: String(err?.message || err) }));
-    return true;
-  }
-  if (message.type === 'NV_MODEL_STATUS' && PAKET[message.paket]) {
-    isiCache(message.paket).then((data) => sendResponse({ ok: true, data }), () => sendResponse({ ok: true, data: { berkas: 0, mb: 0 } }));
-    return true;
-  }
-  if (message.type === 'NV_MODEL_HAPUS' && PAKET[message.paket]) {
-    (message.paket === 'florence' ? lepasFlorence() : Promise.resolve())
-      .then(() => hapusPaket(message.paket))
-      .then((n) => sendResponse({ ok: true, data: { dihapus: n } }), (err) => sendResponse({ ok: false, message: String(err?.message || err) }));
-    return true;
-  }
-  if (message.type === 'NV_FLORENCE_DESKRIPSI' && typeof message.dataUrl === 'string' && message.dataUrl.startsWith('data:image/')) {
-    deskripsiFlorence(message.dataUrl)
-      .then((data) => sendResponse({ ok: true, data }))
-      .catch((err) => sendResponse({ ok: false, message: String(err?.message || err) }));
+  if (PESAN_MODEL.has(message.type)) {
+    if (!FITUR_MODEL_OFFLINE) {
+      sendResponse({ ok: false, message: 'Model offline tidak tersedia di versi ini.' });
+      return false;
+    }
+    pesanModel(message).then(sendResponse, (err) => sendResponse({ ok: false, message: String(err?.message || err) }));
     return true;
   }
   if (message.type !== 'NV_RASTERIZE_SVG' || typeof message.svg !== 'string') return false;

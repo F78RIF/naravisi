@@ -25,6 +25,11 @@ export const DEFAULTS = Object.freeze({
   sebutOrientasi: false, // [PF-09] Orientasi — "Sebutkan orientasi" (bawaan nonaktif agar ringkas)
 });
 
+// [PF-10] Florence-2 offline / [PF-12] Whisper — model offline yang bobotnya diunduh saat berjalan (Transformers.js).
+// Paket toko (paket_extension.py --toko) menulis `false` di sini dan TIDAK membawa Transformers.js maupun pengunduh
+// model: Chrome Web Store menolak 1.2.1–1.2.3 sebagai "kode yang dihosting dari jarak jauh" (Blue Argon).
+export const FITUR_MODEL_OFFLINE = true;
+
 export const AUTO_RESERVE = 2; // mode otomatis berhenti bila sisa kuota ≤ 2 (disisakan untuk pilihan manual)
 export const AUTO_DAILY_MAX = 30; // batas deskripsi otomatis per hari, apa pun kuotanya
 export const AUTO_MAX_PER_PAGE = 10; // batas atas pilihan "jumlah gambar per halaman"
