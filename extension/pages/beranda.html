@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  NaraVisi · extension/pages/beranda.html
+  Fungsi   : Halaman Tab Baru (New Tab Override) Beranda Suara & Navigasi Suara untuk pengguna tunanetra.
+  Kebutuhan: PF-12
+  Terkait  : beranda.js, pages.css, shared/perintah-suara.js
+-->
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beranda Suara — NaraVisi</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body>
+  <main id="main" tabindex="-1">
+    <section class="card stack" aria-labelledby="beranda-suara-title">
+      <h2 id="beranda-suara-title">Status perintah suara</h2>
+      <p id="status-suara" role="status" aria-live="polite">Memeriksa status perintah suara…</p>
+      <div class="row">
+        <button type="button" id="toggle-suara" class="primary">Aktifkan Perintah Suara</button>
+        <a class="btn" href="pengaturan.html">Buka Pengaturan</a>
+      </div>
+    </section>
+
+    <section class="card stack" aria-labelledby="cari-title">
+      <h2 id="cari-title">Cari di Google</h2>
+      <form id="form-cari" class="stack">
+        <label for="input-cari">Kata kunci pencarian</label>
+        <input id="input-cari" type="search" placeholder="Contoh: berita teknologi hari ini" autocomplete="off">
+        <div class="row">
+          <button type="submit" class="primary">Cari di Google</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card stack" aria-labelledby="panduan-title">
+      <h2 id="panduan-title">Daftar perintah suara</h2>
+      <ul class="stack">
+        <li><strong>"Buka [nama situs]"</strong> — membuka situs populer (YouTube, Wikipedia, Gmail, Google, Detik, Kompas) atau alamat domain (contoh: <em>buka kompas.com</em>).</li>
+        <li><strong>"Cari [topik]"</strong> — langsung mencari topik tersebut di Google (contoh: <em>cari resep nasi goreng</em>).</li>
+        <li><strong>"Kembali"</strong> — kembali ke halaman sebelumnya.</li>
+        <li><strong>"Deteksi"</strong> — memindai dan mendeskripsikan gambar di halaman (sama dengan <kbd>Alt+Shift+K</kbd>).</li>
+      </ul>
+    </section>
+
+    <section class="card stack" aria-labelledby="tautan-cepat-title">
+      <h2 id="tautan-cepat-title">Tautan cepat</h2>
+      <div class="row">
+        <a class="btn" href="https://www.google.com">Google</a>
+        <a class="btn" href="https://id.wikipedia.org">Wikipedia</a>
+        <a class="btn" href="https://www.youtube.com">YouTube</a>
+        <a class="btn" href="https://www.kompas.com">Kompas</a>
+        <a class="btn" href="https://www.detik.com">Detik</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="beranda.js"></script>
+</body>
+</html>

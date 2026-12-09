@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "NaraVisi",
   "short_name": "NaraVisi",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "Deskripsi gambar berbasis AI yang dibacakan dengan suara, untuk pengguna tunanetra.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "tts", "offscreen"],
@@ -11,6 +11,9 @@
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   },
   "options_page": "pages/pengaturan.html",
+  "chrome_url_overrides": {
+    "newtab": "pages/beranda.html"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"

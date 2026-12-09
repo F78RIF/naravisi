@@ -100,6 +100,7 @@ export const ATURAN = [
   ['DOKUMEN', (u) => /^https:\/\/(developer\.mozilla\.org|web\.dev)\//.test(u), 'tautan dokumentasi web di pesan galat pustaka'],
   ['DOKUMEN', (u) => /^http:\/\/en\.wikipedia\.org\/wiki\//.test(u), 'tautan Wikipedia di komentar jsQR'],
   ['DOKUMEN', (u) => u === 'https://f78rif.github.io/naravisi/privasi.html', 'tautan kebijakan privasi (dibuka pengguna di tab baru, bukan kode)'],
+  ['DOKUMEN', (_u, f) => ['pages/beranda.html', 'pages/beranda.js', 'shared/perintah-suara.js'].includes(f), 'tautan navigasi situs & pencarian Google untuk Beranda/Perintah Suara (PF-12, bukan kode)'],
   ['CONTOH', (u, f) => f === 'shared/qr.js' && /^https:\/\/bank\.co\.id$/.test(u), 'contoh di komentar: "https://bank.co.id@jahat.com" (tautan QR menipu)'],
   ['CONTOH', (u, f) => ['shared/config.js', 'pages/pengaturan.js'].includes(f) && /^https?:\/\/(localhost(:\d+)?|nama(-anda)?(\.b4a\.run|\.hf\.space)|nama-naravisi\.hf\.space)(\/|$)/.test(u) && !/apiBase/.test(u), 'contoh alamat server di komentar/pesan pengaturan'],
   ['CONTOH', (u, f) => ['shared/config.js', 'pages/pengaturan.js'].includes(f) && /^https?:\/\/(https?:)?\/?\/?$/.test(u), 'awalan "https://" di pesan validasi'],

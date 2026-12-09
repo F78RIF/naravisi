@@ -14,7 +14,7 @@ import { tautanAman } from './shared/qr.js';
 import { kompresKeBatas } from './shared/kompres-gambar.js';
 import { bacaPersetujuan, teksDibacakan } from './shared/persetujuan.js';
 import { punyaIzinSitus } from './shared/izin-situs.js';
-import { getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara } from './shared/perintah-suara.js';
+import { getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara, uraiPerintahSuara } from './shared/perintah-suara.js';
 
 const CONTENT_FILE = 'content/content.js';
 // Dikirim apa adanya bila kecil. GIF/BMP/AVIF/SVG selalu diubah ke JPEG (server Vercel/Gemini: JPEG, PNG, WebP).
@@ -156,6 +156,40 @@ export async function handleScanCommand(tab) {
     }
   }
   return tab?.id ? togglePanel(tab.id) : toggleActiveTab();
+}
+
+async function jalankanPerintahNavigasi(perintah) {
+  if (!perintah?.aksi) return { ok: false };
+  if (perintah.aksi === 'deteksi') return handleScanCommand();
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+  if (perintah.aksi === 'kembali') {
+    await speakGuide('Kembali ke halaman sebelumnya.');
+    if (tab?.id) {
+      try {
+        await chrome.tabs.goBack(tab.id);
+      } catch {
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.history.back() }).catch(() => {});
+      }
+    }
+    return { ok: true, aksi: 'kembali' };
+  }
+
+  if (perintah.aksi === 'buka' && perintah.url) {
+    await speakGuide(`Membuka ${perintah.label || perintah.tujuan || 'halaman'}.`);
+    if (tab?.id) await chrome.tabs.update(tab.id, { url: perintah.url });
+    else await chrome.tabs.create({ url: perintah.url });
+    return { ok: true, aksi: 'buka', url: perintah.url };
+  }
+
+  if (perintah.aksi === 'cari' && perintah.url) {
+    await speakGuide(`Mencari ${perintah.kueri}.`);
+    if (tab?.id) await chrome.tabs.update(tab.id, { url: perintah.url });
+    else await chrome.tabs.create({ url: perintah.url });
+    return { ok: true, aksi: 'cari', url: perintah.url };
+  }
+
+  return { ok: false };
 }
 
 // [RF-06] Memindai gambar — pintasan keyboard (chrome.commands) → handleScanCommand
@@ -1064,9 +1098,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         await kirimJedaSuara();
         return { ok: true };
-      case 'NV_SUARA_TERDETEKSI':
-        if (!(await getPerintahSuara()) || ttsSedangBicara()) return { ok: false, ignored: true };
-        return handleScanCommand();
+      case 'NV_SUARA_TERDETEKSI': {
+        const perintah = message.perintah?.aksi ? message.perintah : uraiPerintahSuara(message.teks);
+        if (!perintah || !(await getPerintahSuara()) || ttsSedangBicara()) return { ok: false, ignored: true };
+        return jalankanPerintahNavigasi(perintah);
+      }
       case 'NV_SUARA_STATUS':
         if (['izin_ditolak', 'tanpa_mikrofon', 'tidak_didukung'].includes(message.status)) {
           await setPerintahSuara(false);

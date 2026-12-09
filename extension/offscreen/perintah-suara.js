@@ -5,7 +5,7 @@
 // Kebutuhan: PF-12
 // Terkait  : shared/perintah-suara.js, offscreen/whisper.js, offscreen.js, background.js
 
-import { cocokPerintahDeteksi, COOLDOWN_PICU_MS, JEDA_SETELAH_TTS_MS } from '../shared/perintah-suara.js';
+import { COOLDOWN_PICU_MS, JEDA_SETELAH_TTS_MS, uraiPerintahSuara } from '../shared/perintah-suara.js';
 
 const SAMPLE_RATE = 16000;
 const VAD_RMS_THRESHOLD = 0.018;
@@ -38,13 +38,16 @@ function laporStatus(status, pesan = '') {
   chrome.runtime.sendMessage({ type: 'NV_SUARA_STATUS', status, pesan }).catch(() => {});
 }
 
-function picuJikaCocok(teks) {
+function picuJikaCocok(teks, { final = true } = {}) {
   if (!aktif || sedangJeda) return false;
-  if (!cocokPerintahDeteksi(teks)) return false;
+  const perintah = uraiPerintahSuara(teks);
+  if (!perintah) return false;
+  // Untuk "buka ..." dan "cari ...", tunggu hasil final agar kalimat tidak terpotong di tengah.
+  if (!final && (perintah.aksi === 'buka' || perintah.aksi === 'cari')) return false;
   const now = Date.now();
   if (now - terakhirDipicu < COOLDOWN_PICU_MS) return false;
   terakhirDipicu = now;
-  chrome.runtime.sendMessage({ type: 'NV_SUARA_TERDETEKSI', teks }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'NV_SUARA_TERDETEKSI', teks, perintah }).catch(() => {});
   return true;
 }
 
@@ -180,8 +183,9 @@ function mulaiWebSpeech() {
   rec.onresult = (event) => {
     if (!aktif || sedangJeda) return;
     for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const teks = event.results[i]?.[0]?.transcript || '';
-      if (picuJikaCocok(teks)) break;
+      const hasil = event.results[i];
+      const teks = hasil?.[0]?.transcript || '';
+      if (picuJikaCocok(teks, { final: Boolean(hasil?.isFinal) })) break;
     }
   };
 
