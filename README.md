@@ -533,7 +533,7 @@ Dokumen black box & white box, log, dan coverage: `docs/testing/`. Matriks RF/PF
 - [x] Tahap 70% — verifikasi RF-02..04, RF-18, RF-20, RF-23; uji privasi Baca berurutan; dataset evaluasi & few-shot (`docs/DATASET.md`)
 - [x] Tahap 100% — Langkah 0: uji ulang & evaluasi Gemini vs BLIP · Langkah 1: Premium aman (RF-24..26) · Langkah 2: Admin aman (RF-21, 22, 27..30) · Langkah 3: bukti RNF (axe-core, p50/p95, audit dependensi, pindai rahasia) · Langkah 4: dokumentasi final, versi 1.1.0, paket ZIP
 - [x] Tahap 100% lanjutan — lapis lokal & cadangan (PF-05..PF-11, PF-13), dokumen black/white box (`docs/testing/`), SRS & SDD v1.3, matriks keterlacakan
-- [x] PF-12 perintah suara ("deteksi") — diimplementasikan dengan Whisper tiny offline (opsional, unduh atas izin) & cadangan Web Speech API, serta jeda otomatis saat TTS berbicara
+- [x] PF-12 perintah suara ("deteksi") — diimplementasikan pada **v1.2.6** dengan Whisper tiny offline (opsional, unduh atas izin) & cadangan Web Speech API, serta jeda otomatis saat TTS berbicara
 - [ ] Uji manual oleh manusia: 9 kasus [UJI MANUAL] di `docs/testing/PANDUAN_UJI_MANUAL.md` dan M-02..M-07 di `docs/PENGUJIAN.md` bagian 4 (NVDA, Midtrans Sandbox, pengguna tunanetra, MySQL asli). Kolom hasilnya masih kosong.
 
 ## Batasan yang diketahui
