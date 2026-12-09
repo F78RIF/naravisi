@@ -57,6 +57,16 @@
       </button>
       <button type="button" id="set-shortcut" class="link" hidden>Atur pintasan di Chrome</button>
 
+      <!-- [PF-12] Kartu setup cepat perintah suara di popup agar mudah dilihat pendamping -->
+      <section class="quota" aria-labelledby="voice-title">
+        <p class="eyebrow" id="voice-title">Perintah suara</p>
+        <label class="check" for="perintah-suara" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:0.9rem;line-height:1.35;">
+          <input type="checkbox" id="perintah-suara" style="margin-top:2px;">
+          <span>Aktifkan Perintah Suara (Ucapkan 'deteksi' untuk memindai gambar)</span>
+        </label>
+        <p id="status-perintah-suara" class="plan" role="status" style="margin-top:6px;"></p>
+      </section>
+
       <nav aria-label="Menu NaraVisi">
         <ul class="menu-list">
           <li><button type="button" data-page="riwayat" data-icon="history"><span class="label">Riwayat</span></button></li>

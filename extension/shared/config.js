@@ -23,7 +23,6 @@ export const DEFAULTS = Object.freeze({
   bacaTulisan: true, // [PF-06] Teks di gambar (OCR) — "Baca tulisan di gambar (offline)"
   bacaQr: true, // [PF-07] Kode QR & barcode — "Baca kode QR"
   sebutOrientasi: false, // [PF-09] Orientasi — "Sebutkan orientasi" (bawaan nonaktif agar ringkas)
-  perintahSuara: false, // [PF-12] Perintah suara ("deteksi") sebagai alternatif Alt+Shift+K (wajib izin mikrofon)
 });
 
 // [PF-10] Florence-2 offline / [PF-12] Whisper — model offline yang bobotnya diunduh saat berjalan (Transformers.js).

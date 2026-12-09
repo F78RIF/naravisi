@@ -6,6 +6,7 @@
 import { mountAuthForms } from '../shared/auth-forms.js';
 import { getSession } from '../shared/config.js';
 import { currentShortcut, lokalText, openShortcutsPage, setujuText, speakGuide, spokenShortcut } from '../shared/guide.js';
+import { aktifkanPerintahSuara, getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara, TEKS_SUARA_MATI } from '../shared/perintah-suara.js';
 import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
 import { mintaIzinSitus, TEKS_IZIN_DITOLAK } from '../shared/izin-situs.js';
 import { $, say } from './common.js';
@@ -57,6 +58,40 @@ $('ubah-setuju').addEventListener('click', setuju);
 $('tolak').addEventListener('click', tolak);
 $('set-shortcut').addEventListener('click', () => openShortcutsPage());
 
+// [PF-12] Kartu setup cepat perintah suara tepat setelah masuk
+const suaraInput = $('perintah-suara');
+const suaraStatus = $('status-perintah-suara');
+function perbaruiSuara(aktif) {
+  suaraInput.checked = aktif;
+  suaraStatus.textContent = aktif
+    ? 'Status: aktif — ucapkan "deteksi" di halaman mana pun untuk memindai gambar.'
+    : 'Status: belum aktif.';
+}
+suaraInput.addEventListener('change', async () => {
+  if (!suaraInput.checked) {
+    await setPerintahSuara(false);
+    perbaruiSuara(false);
+    say(TEKS_SUARA_MATI, 'ok');
+    speakGuide(TEKS_SUARA_MATI);
+    return;
+  }
+  const res = await aktifkanPerintahSuara();
+  if (!res.ok) {
+    perbaruiSuara(false);
+    say(res.pesan, 'error');
+    speakGuide(res.pesan);
+    return;
+  }
+  perbaruiSuara(true);
+  say(res.pesan, 'ok');
+  speakGuide(res.pesan);
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[PERINTAH_SUARA_KEY]) {
+    perbaruiSuara(Boolean(changes[PERINTAH_SUARA_KEY].newValue));
+  }
+});
+
 mountAuthForms($('auth'), { say, headingLevel: 3, onSuccess: (_user, greeting) => showMember(greeting) });
 
 (async () => {
@@ -65,7 +100,8 @@ mountAuthForms($('auth'), { say, headingLevel: 3, onSuccess: (_user, greeting) =
   $('shortcut-missing').hidden = Boolean(shortcut);
   for (const kbd of document.querySelectorAll('.shortcut-kbd')) kbd.textContent = shortcut || 'pintasan NaraVisi (belum diatur)';
 
-  const [session, izin] = await Promise.all([getSession(), bacaPersetujuan()]);
+  const [session, izin, suaraAktif] = await Promise.all([getSession(), bacaPersetujuan(), getPerintahSuara()]);
+  perbaruiSuara(suaraAktif);
   if (!izin || location.hash === '#persetujuan') {
     // Belum memilih (baru dipasang / diperbarui dari versi lama): pemberitahuan lebih dulu. Teksnya sudah dibacakan
     // service worker; Tab berikutnya langsung ke tombol Setuju.

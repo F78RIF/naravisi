@@ -236,6 +236,10 @@ function hentikanWebSpeech() {
  * @param {{ pakaiWhisper?: boolean, transkripWhisper?: (pcm: Float32Array) => Promise<{teks: string}> }} opsi
  */
 export async function mulaiPerintahSuara({ pakaiWhisper = false, transkripWhisper = null } = {}) {
+  const targetMode = pakaiWhisper && typeof transkripWhisper === 'function' ? 'whisper' : 'webspeech';
+  if (aktif && modeSaatIni === targetMode && (targetMode === 'webspeech' ? recognition !== null : mediaStream !== null)) {
+    return { ok: true, mode: modeSaatIni, alreadyActive: true };
+  }
   berhentiPerintahSuara();
   aktif = true;
   sedangJeda = false;

@@ -5,7 +5,8 @@
 
 import { mountAuthForms } from '../shared/auth-forms.js';
 import { getSession, logout, refreshProfile } from '../shared/config.js';
-import { currentShortcut, openShortcutsPage } from '../shared/guide.js';
+import { currentShortcut, openShortcutsPage, speakGuide } from '../shared/guide.js';
+import { aktifkanPerintahSuara, getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara, TEKS_SUARA_MATI } from '../shared/perintah-suara.js';
 import { icon } from '../shared/icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -151,9 +152,44 @@ document.querySelectorAll('[data-page]').forEach((btn) =>
   }),
 );
 
+// [PF-12] Kartu setup cepat perintah suara di popup (termasuk tepat setelah login)
+const suaraInput = $('perintah-suara');
+const suaraStatus = $('status-perintah-suara');
+function perbaruiSuara(aktif) {
+  suaraInput.checked = aktif;
+  suaraStatus.textContent = aktif
+    ? 'Aktif · ucapkan "deteksi" kapan saja.'
+    : 'Belum aktif · centang untuk izin mikrofon permanen.';
+}
+suaraInput.addEventListener('change', async () => {
+  if (!suaraInput.checked) {
+    await setPerintahSuara(false);
+    perbaruiSuara(false);
+    say(TEKS_SUARA_MATI, 'ok');
+    speakGuide(TEKS_SUARA_MATI);
+    return;
+  }
+  const res = await aktifkanPerintahSuara();
+  if (!res.ok) {
+    perbaruiSuara(false);
+    say(res.pesan, 'error');
+    speakGuide(res.pesan);
+    return;
+  }
+  perbaruiSuara(true);
+  say(res.pesan, 'ok');
+  speakGuide(res.pesan);
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[PERINTAH_SUARA_KEY]) {
+    perbaruiSuara(Boolean(changes[PERINTAH_SUARA_KEY].newValue));
+  }
+});
+
 (async () => {
   showShortcut();
   checkHealth();
+  perbaruiSuara(await getPerintahSuara());
 
   const session = await getSession();
   render(session?.user ?? null);

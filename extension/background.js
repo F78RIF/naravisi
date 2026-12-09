@@ -14,6 +14,7 @@ import { tautanAman } from './shared/qr.js';
 import { kompresKeBatas } from './shared/kompres-gambar.js';
 import { bacaPersetujuan, teksDibacakan } from './shared/persetujuan.js';
 import { punyaIzinSitus } from './shared/izin-situs.js';
+import { getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara } from './shared/perintah-suara.js';
 
 const CONTENT_FILE = 'content/content.js';
 // Dikirim apa adanya bila kecil. GIF/BMP/AVIF/SVG selalu diubah ke JPEG (server Vercel/Gemini: JPEG, PNG, WebP).
@@ -623,10 +624,10 @@ async function modelOffline({ aksi, paket }) {
   return { ok: true, data: await statusModel(paket) };
 }
 
-// [PF-12] Perintah suara ("deteksi") — sinkronisasi pendengar di offscreen dengan pengaturan & status model Whisper
+// [PF-12] Perintah suara ("deteksi") — sinkronisasi pendengar di offscreen dengan status di chrome.storage.local & model Whisper
 export async function sinkronPerintahSuara() {
-  const { perintahSuara } = await getSettings();
-  if (!perintahSuara) {
+  const aktif = await getPerintahSuara();
+  if (!aktif) {
     if (await offscreenAda()) {
       await chrome.runtime.sendMessage({ target: 'offscreen', type: 'NV_SUARA_BERHENTI' }).catch(() => {});
     }
@@ -639,9 +640,24 @@ export async function sinkronPerintahSuara() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if ((area === 'sync' && changes.perintahSuara) || (area === 'local' && changes.modelOffline)) {
+  if (area === 'local' && (changes[PERINTAH_SUARA_KEY] || changes.modelOffline)) {
     sinkronPerintahSuara().catch(() => {});
   }
+});
+
+// Pastikan pendengar suara tetap hidup saat membuka tab baru atau berpindah tab tanpa perlu klik ulang.
+chrome.tabs.onActivated.addListener(() => {
+  getPerintahSuara().then((aktif) => {
+    if (aktif) return sinkronPerintahSuara();
+    return null;
+  }).catch(() => {});
+});
+chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
+  if (changeInfo.status !== 'complete') return;
+  getPerintahSuara().then((aktif) => {
+    if (aktif) return sinkronPerintahSuara();
+    return null;
+  }).catch(() => {});
 });
 
 // [PF-10] Florence-2 offline — cadangan kedua (setelah AI bawaan Chrome); hanya bila model sudah diunduh
@@ -1049,11 +1065,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await kirimJedaSuara();
         return { ok: true };
       case 'NV_SUARA_TERDETEKSI':
-        if (!(await getSettings()).perintahSuara || ttsSedangBicara()) return { ok: false, ignored: true };
+        if (!(await getPerintahSuara()) || ttsSedangBicara()) return { ok: false, ignored: true };
         return handleScanCommand();
       case 'NV_SUARA_STATUS':
         if (['izin_ditolak', 'tanpa_mikrofon', 'tidak_didukung'].includes(message.status)) {
-          await chrome.storage.sync.set({ perintahSuara: false });
+          await setPerintahSuara(false);
           const pesanStatus =
             message.status === 'izin_ditolak'
               ? 'Izin mikrofon untuk perintah suara ditolak. Periksa pengaturan mikrofon browser.'

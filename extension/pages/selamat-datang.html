@@ -54,7 +54,16 @@
     <section id="member" class="card" aria-labelledby="member-title" hidden>
       <h2 id="member-title" tabindex="-1">Anda sudah masuk</h2>
       <p id="member-text"></p>
-      <p>Buka halaman web mana pun, lalu tekan <kbd id="shortcut">Alt+Shift+K</kbd> untuk memilih gambar dan mendengar deskripsinya. Tab ini boleh ditutup.</p>
+      <div class="card stack" id="suara-cepat-card" aria-labelledby="suara-cepat-title">
+        <h3 id="suara-cepat-title">Setup cepat untuk pengguna tunanetra</h3>
+        <label class="check" for="perintah-suara">
+          <input type="checkbox" id="perintah-suara" aria-describedby="perintah-suara-hint">
+          <span>Aktifkan Perintah Suara (Ucapkan 'deteksi' untuk memindai gambar)</span>
+        </label>
+        <p id="perintah-suara-hint" class="hint">Aktifkan sekali di sini agar izin mikrofon tersimpan permanen dan perintah suara berjalan otomatis di semua tab.</p>
+        <p id="status-perintah-suara" class="hint" role="status"></p>
+      </div>
+      <p>Buka halaman web mana pun, lalu tekan <kbd id="shortcut">Alt+Shift+K</kbd> atau ucapkan <strong>deteksi</strong> untuk memilih gambar dan mendengar deskripsinya. Tab ini boleh ditutup.</p>
       <p id="shortcut-missing" hidden>Pintasan belum diatur. <button type="button" id="set-shortcut" class="link">Atur pintasan di Chrome</button></p>
       <p class="row"><a class="btn" href="pengaturan.html">Pengaturan</a> <a class="btn" href="riwayat.html">Riwayat</a></p>
     </section>

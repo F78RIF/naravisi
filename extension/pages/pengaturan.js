@@ -4,6 +4,7 @@
 // Terkait  : pengaturan.html, common.js, backend settingsService.js
 import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, FITUR_MODEL_OFFLINE, getSettings, normalisasiApiBase, setTts } from '../shared/config.js';
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
+import { aktifkanPerintahSuara, getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara, TEKS_SUARA_MATI } from '../shared/perintah-suara.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
 import { bacaPersetujuan, simpanPersetujuan, TEKS_PERSETUJUAN } from '../shared/persetujuan.js';
 import { izinSitusOpsional, mintaIzinSitus, punyaIzinSitus, TEKS_IZIN_DITOLAK } from '../shared/izin-situs.js';
@@ -231,9 +232,6 @@ async function autoSection() {
   // [PF-09] Orientasi — sakelar "Sebutkan orientasi" (bawaan nonaktif agar bacaan ringkas)
   const orientasi = check('sebut-orientasi', 'sebutOrientasi', 'Sebutkan orientasi',
     'Menambahkan bentuk gambar, mis. "Gambar mendatar.", "Gambar tegak.", atau "Gambar persegi." Dihitung di komputer Anda.');
-  // [PF-12] Perintah suara — ucapkan "deteksi" sebagai alternatif Alt+Shift+K
-  const suaraPerintah = check('perintah-suara', 'perintahSuara', 'Perintah suara (katakan "deteksi")',
-    'Ucapkan kata "deteksi" untuk memindai gambar tanpa menekan Alt+Shift+K. Membutuhkan izin mikrofon dan otomatis dijeda saat NaraVisi sedang berbicara.');
   const fokus = check('fokus', 'describeOnFocus', 'Deskripsikan saat gambar mendapat fokus keyboard',
     'Saat Tab berhenti di gambar, atau tautan yang isinya hanya gambar, tanpa teks alternatif.');
 
@@ -258,37 +256,6 @@ async function autoSection() {
   for (const [{ input }, key, name] of [[warna, 'sebutWarna', 'Sebutkan warna'], [tulisan, 'bacaTulisan', 'Baca tulisan di gambar'], [qr, 'bacaQr', 'Baca kode QR'], [orientasi, 'sebutOrientasi', 'Sebutkan orientasi']]) {
     input.addEventListener('change', () => save({ [key]: input.checked }, `${name} ${input.checked ? 'diaktifkan' : 'dimatikan'}.`));
   }
-
-  suaraPerintah.input.addEventListener('change', async () => {
-    if (!suaraPerintah.input.checked) {
-      await save({ perintahSuara: false }, 'Perintah suara dimatikan.');
-      speakGuide('Perintah suara dimatikan.');
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      suaraPerintah.input.checked = false;
-      const msg = 'Mikrofon tidak didukung pada perangkat ini.';
-      say(msg, 'error');
-      speakGuide(msg);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      for (const track of stream.getTracks()) track.stop();
-    } catch (err) {
-      suaraPerintah.input.checked = false;
-      const nama = err?.name || '';
-      const msg =
-        nama === 'NotFoundError' || nama === 'DevicesNotFoundError'
-          ? 'Mikrofon tidak ditemukan pada perangkat ini.'
-          : 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser untuk memakai perintah suara.';
-      say(msg, 'error');
-      speakGuide(msg);
-      return;
-    }
-    await save({ perintahSuara: true }, 'Perintah suara aktif. Katakan "deteksi" untuk memindai gambar.');
-    speakGuide('Perintah suara aktif. Katakan deteksi untuk memindai gambar.');
-  });
 
   // Mengirim gambar ke server → hanya aktif setelah persetujuan.
   for (const [{ input }, key, name] of [[otomatis, 'autoDescribe', 'Baca berurutan'], [fokus, 'describeOnFocus', 'Deskripsi saat fokus']]) {
@@ -330,7 +297,6 @@ async function autoSection() {
     sapa.node,
     umumkan.node,
     kilat.node,
-    suaraPerintah.node,
     el('div', { class: 'stack', role: 'group', 'aria-label': 'Lapis lokal (gratis, offline, tanpa kuota)' }, warna.node, tulisan.node, qr.node, orientasi.node),
     otomatis.node,
     field('otomatis-jumlah', 'Jumlah gambar per halaman (baca berurutan)', jumlah, `1 sampai ${AUTO_MAX_PER_PAGE} gambar. Diproses satu per satu setelah halaman tenang.`),
@@ -542,7 +508,77 @@ async function render(settings) {
   }
 }
 
+// [PF-12] Kartu setup cepat perintah suara di bagian paling atas Pengaturan (mudah dilihat pendamping)
+async function renderSuaraCepat() {
+  const input = el('input', {
+    id: 'perintah-suara',
+    type: 'checkbox',
+    checked: await getPerintahSuara(),
+    'aria-describedby': 'perintah-suara-hint',
+  });
+  const status = el(
+    'p',
+    { id: 'status-perintah-suara', role: 'status', class: 'hint' },
+    input.checked
+      ? 'Status: aktif — ucapkan "deteksi" di halaman mana pun untuk memindai gambar.'
+      : 'Status: belum aktif. Centang sekali saat setup; izin mikrofon tersimpan permanen untuk ekstensi.',
+  );
+  const perbaruiStatus = (aktif) => {
+    input.checked = aktif;
+    status.textContent = aktif
+      ? 'Status: aktif — ucapkan "deteksi" di halaman mana pun untuk memindai gambar.'
+      : 'Status: belum aktif. Centang sekali saat setup; izin mikrofon tersimpan permanen untuk ekstensi.';
+  };
+
+  input.addEventListener('change', async () => {
+    if (!input.checked) {
+      await setPerintahSuara(false);
+      perbaruiStatus(false);
+      say(TEKS_SUARA_MATI, 'ok');
+      speakGuide(TEKS_SUARA_MATI);
+      return;
+    }
+    const res = await aktifkanPerintahSuara();
+    if (!res.ok) {
+      perbaruiStatus(false);
+      say(res.pesan, 'error');
+      speakGuide(res.pesan);
+      return;
+    }
+    perbaruiStatus(true);
+    say(res.pesan, 'ok');
+    speakGuide(res.pesan);
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[PERINTAH_SUARA_KEY]) {
+      perbaruiStatus(Boolean(changes[PERINTAH_SUARA_KEY].newValue));
+    }
+  });
+
+  $('suara-cepat').replaceChildren(
+    el(
+      'section',
+      { class: 'card stack', 'aria-labelledby': 'sec-suara-cepat' },
+      el('h2', { id: 'sec-suara-cepat' }, 'Perintah suara (setup sekali)'),
+      el(
+        'label',
+        { for: 'perintah-suara', class: 'check' },
+        input,
+        "Aktifkan Perintah Suara (Ucapkan 'deteksi' untuk memindai gambar)",
+      ),
+      el(
+        'p',
+        { class: 'hint', id: 'perintah-suara-hint' },
+        'Alternatif tanpa keyboard untuk pengguna tunanetra. Berjalan otomatis di semua tab dan menjeda pendengaran saat NaraVisi berbicara.',
+      ),
+      status,
+    ),
+  );
+}
+
 (async () => {
+  renderSuaraCepat();
   renderServer();
   if (!(await requireSession())) return;
   try {
