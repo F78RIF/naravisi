@@ -163,10 +163,10 @@ def main(argv=None):
     base = api_base(a.api) if a.api else None
     config_js = (EXT / "shared" / "config.js").read_text(encoding="utf-8")
     if base:
-        if config_js.count(API_DEFAULT) != 1:
+        config_js, n_api = re.subn(r"apiBase: '[^']+',", f"apiBase: '{base}',", config_js)
+        if n_api != 1:
             print("GAGAL: alamat API bawaan di extension/shared/config.js tidak ditemukan tepat satu kali.")
             return 1
-        config_js = config_js.replace(API_DEFAULT, f"apiBase: '{base}',")
     if a.tanpa_florence:
         if config_js.count(FITUR_MODEL) != 1:
             print("GAGAL: penanda FITUR_MODEL_OFFLINE di extension/shared/config.js tidak ditemukan tepat satu kali.")

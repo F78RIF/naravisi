@@ -11,7 +11,7 @@ export const DEFAULT_AUTO_EXCLUDE = Object.freeze([
 ]);
 
 export const DEFAULTS = Object.freeze({
-  apiBase: 'http://localhost:3000/api/v1',
+  apiBase: 'https://naravisi.vercel.app/api/v1',
   announceImages: true, // umumkan jumlah gambar saat halaman dibuka (disimpan lokal, tidak ke server)
   greetOnStartup: true, // sapaan singkat saat Chrome dibuka
   autoDescribe: false, // "Baca berurutan": kirim gambar tanpa alt bermakna, satu per satu → wajib persetujuan
