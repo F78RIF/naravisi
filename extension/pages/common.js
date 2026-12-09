@@ -162,6 +162,37 @@ const PROVIDER_LABEL = {
 };
 export const providerLabel = (provider) => PROVIDER_LABEL[provider] ?? (provider || '-');
 
+function waitForVoices(synth, timeoutMs = 1500) {
+  const existing = synth.getVoices();
+  if (existing.length || !('onvoiceschanged' in synth)) return Promise.resolve(existing);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      synth.removeEventListener?.('voiceschanged', finish);
+      clearTimeout(timer);
+      resolve(synth.getVoices());
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    synth.addEventListener?.('voiceschanged', finish);
+  });
+}
+
+function findMatchingVoice(voices, tts, langTag) {
+  const targets = [tts?.voiceURI, tts?.voiceName, tts?.jenis_suara].filter(Boolean);
+  for (const target of targets) {
+    const found = voices.find((v) => v.voiceURI === target || v.name === target);
+    if (found) return found;
+  }
+  const base = langTag.split('-')[0].toLowerCase();
+  return (
+    voices.find((v) => v.lang?.toLowerCase() === langTag.toLowerCase()) ||
+    voices.find((v) => v.lang?.toLowerCase().startsWith(base)) ||
+    null
+  );
+}
+
 // [RF-12] Membacakan deskripsi — membacakan di halaman extension (Riwayat, Coba suara)
 /** Membacakan teks dengan pengaturan TTS pengguna (UC-GBR-07 / UC-RWY-03). */
 export async function speak(text, override) {
@@ -169,13 +200,10 @@ export async function speak(text, override) {
   const tts = { ...(await getTts()), ...(override ?? {}) };
   const synth = window.speechSynthesis;
   synth.cancel();
+  const voices = await waitForVoices(synth);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = tts.bahasa_deskripsi === 'en' ? 'en-US' : 'id-ID';
-  const voices = synth.getVoices();
-  const voice =
-    (tts.jenis_suara && voices.find((v) => v.name === tts.jenis_suara)) ||
-    voices.find((v) => v.lang === u.lang) ||
-    voices.find((v) => v.lang?.startsWith(u.lang.slice(0, 2)));
+  const voice = findMatchingVoice(voices, tts, u.lang);
   if (voice) u.voice = voice;
   u.rate = Number(tts.kecepatan_suara) || 1;
   u.pitch = Number(tts.nada_suara) || 1;

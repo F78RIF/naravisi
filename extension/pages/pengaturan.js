@@ -2,7 +2,7 @@
 // Fungsi   : Halaman Pengaturan: bahasa, pintasan, suara, mode otomatis, server, privasi.
 // Kebutuhan: RF-17, RF-18, RF-19, PF-02, PF-05, PF-06, PF-07, PF-08, PF-09, PF-10, PF-11, RNF-13
 // Terkait  : pengaturan.html, common.js, backend settingsService.js
-import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, FITUR_MODEL_OFFLINE, getSettings, normalisasiApiBase, setTts } from '../shared/config.js';
+import { apiFetch, apiHost, AUTO_MAX_PER_PAGE, AUTO_RESERVE, DEFAULT_AUTO_EXCLUDE, DEFAULTS, getSettings, getTts, normalisasiApiBase, setTts } from '../shared/config.js';
 import { currentShortcut, openShortcutsPage, SHORTCUTS_URL, speakGuide } from '../shared/guide.js';
 import { aktifkanPerintahSuara, getPerintahSuara, PERINTAH_SUARA_KEY, setPerintahSuara, TEKS_SUARA_MATI } from '../shared/perintah-suara.js';
 import { $, el, requireSession, say, sayError, shell, speak } from './common.js';
@@ -20,16 +20,26 @@ const SAMPLE = {
 };
 
 function voicesFor(lang) {
+  const synth = window.speechSynthesis;
+  if (!synth) return Promise.resolve([]);
   return new Promise((resolve) => {
     const pick = () =>
-      window.speechSynthesis
+      synth
         .getVoices()
         .filter((v) => v.lang?.toLowerCase().startsWith(lang))
         .sort((a, b) => a.name.localeCompare(b.name));
     const now = pick();
-    if (now.length || !('onvoiceschanged' in window.speechSynthesis)) return resolve(now);
-    window.speechSynthesis.onvoiceschanged = () => resolve(pick());
-    setTimeout(() => resolve(pick()), 1500);
+    if (now.length || !('onvoiceschanged' in synth)) return resolve(now);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      synth.removeEventListener?.('voiceschanged', finish);
+      clearTimeout(timer);
+      resolve(pick());
+    };
+    const timer = setTimeout(finish, 1500);
+    synth.addEventListener?.('voiceschanged', finish);
   });
 }
 
@@ -311,28 +321,6 @@ async function autoSection() {
   );
 }
 
-// [PF-11] Chrome Built-in AI — kartu "AI di perangkat": status AI bawaan Chrome (diperiksa, tidak pernah diunduh NaraVisi)
-async function perangkatSection() {
-  const status = el('p', { id: 'status-ai-bawaan', role: 'status' }, 'AI bawaan Chrome: memeriksa…');
-  const card = el(
-    'section',
-    { class: 'card stack', id: 'perangkat-section', 'aria-labelledby': 'sec-perangkat' },
-    el('h2', { id: 'sec-perangkat' }, 'AI di perangkat (cadangan offline)'),
-    el('p', { class: 'hint' }, 'Dipakai hanya bila semua AI server gagal, sebelum deskripsi sederhana. Gambar tidak dikirim ke mana pun.'),
-    status,
-  );
-  // Paket toko: FITUR_MODEL_OFFLINE = false dan pengaturan-model.js tidak ikut (Blue Argon, lihat shared/config.js).
-  if (FITUR_MODEL_OFFLINE) {
-    const { florenceControls, whisperControls } = await import('./pengaturan-model.js');
-    card.append(...(await florenceControls({ askConsent })), ...(await whisperControls({ askConsent })));
-  }
-  chrome.runtime.sendMessage({ type: 'NV_STATUS_AI_PERANGKAT' }).then((res) => {
-    const a = res?.data?.aiBawaan;
-    status.textContent = a?.tersedia ? 'AI bawaan Chrome: tersedia' : `AI bawaan Chrome: tidak tersedia${a?.alasan ? ` (${a.alasan})` : ''}`;
-  }, () => { status.textContent = 'AI bawaan Chrome: tidak tersedia'; });
-  return card;
-}
-
 function field(id, label, control, hint) {
   return el('div', { class: 'stack' }, el('label', { for: id }, label), control, hint ? el('p', { class: 'hint', id: `${id}-hint` }, hint) : null);
 }
@@ -379,11 +367,49 @@ async function render(settings) {
     nada.setAttribute('aria-valuetext', `nada ${decimal(nada.value)}`);
   });
 
-  const suara = el('select', { id: 'suara', disabled: !premium, 'aria-describedby': premium ? null : 'suara-hint' }, el('option', { value: '' }, 'Suara default perangkat'));
-  for (const v of await voicesFor(settings.bahasa_deskripsi)) {
-    suara.append(el('option', { value: v.name }, `${v.name} (${v.lang})`));
+  function populateVoices(select, voices, selected) {
+    select.replaceChildren(el('option', { value: '' }, 'Suara default perangkat'));
+    for (const v of voices) {
+      const value = v.name || v.voiceURI || '';
+      select.append(
+        el('option', { value, 'data-voice-uri': v.voiceURI || '', 'data-voice-name': v.name || '' }, `${v.name} (${v.lang})`),
+      );
+    }
+    if (!selected) {
+      select.value = '';
+      return;
+    }
+    const match = [...select.options].find(
+      (o) => o.value === selected || o.dataset.voiceUri === selected || o.dataset.voiceName === selected,
+    );
+    select.value = match ? match.value : '';
   }
-  suara.value = settings.jenis_suara ?? '';
+
+  const localTts = await getTts();
+  const suara = el('select', { id: 'suara', disabled: !premium, 'aria-describedby': premium ? null : 'suara-hint' });
+  populateVoices(suara, await voicesFor(settings.bahasa_deskripsi), settings.jenis_suara ?? localTts.voiceURI ?? localTts.voiceName ?? '');
+
+  function currentTtsPatch() {
+    const opt = suara.selectedOptions[0];
+    const hasVoice = Boolean(suara.value);
+    return {
+      bahasa_deskripsi: bahasa.value,
+      pintasan_keyboard: pintasan.value,
+      kecepatan_suara: Number(kecepatan.value),
+      nada_suara: premium ? Number(nada.value) : 1,
+      jenis_suara: premium && hasVoice ? suara.value : null,
+      voiceURI: premium && hasVoice ? (opt?.dataset.voiceUri || suara.value) : null,
+      voiceName: premium && hasVoice ? (opt?.dataset.voiceName || suara.value) : null,
+      fitur_premium: Boolean(premium),
+    };
+  }
+
+  async function syncLocalTts(extra = {}) {
+    const prev = await getTts();
+    const merged = { ...prev, ...currentTtsPatch(), ...extra };
+    await setTts(merged);
+    return merged;
+  }
 
   const premiumNote = premium
     ? null
@@ -429,13 +455,7 @@ async function render(settings) {
         el('button', {
           type: 'button',
           id: 'test-voice',
-          onclick: () =>
-            speak(SAMPLE[bahasa.value], {
-              bahasa_deskripsi: bahasa.value,
-              kecepatan_suara: Number(kecepatan.value),
-              nada_suara: Number(nada.value),
-              jenis_suara: suara.value || null,
-            }),
+          onclick: () => speak(SAMPLE[bahasa.value], currentTtsPatch()),
         }, 'Coba suara'),
       ),
     ),
@@ -457,7 +477,7 @@ async function render(settings) {
     }
     try {
       const saved = await apiFetch('/settings', { method: 'PUT', body });
-      await setTts(saved);
+      await syncLocalTts(saved);
       const reminder =
         saved.pintasan_keyboard !== activeShortcut
           ? ` Pintasan ${saved.pintasan_keyboard} tersimpan; terapkan di halaman pintasan Chrome agar aktif.`
@@ -470,21 +490,52 @@ async function render(settings) {
     }
   });
 
-  // [RF-19] Ubah kecepatan, nada & suara — jenis suara tersimpan otomatis saat dipilih (temuan TB-04)
-  // Dulu pilihan baru berlaku setelah klik "Simpan pengaturan"; banyak pengguna mengira sudah tersimpan.
-  // Sekarang hanya jenis_suara yang langsung dikirim (PUT sebagian); tombol Simpan tetap ada untuk kolom lain.
-  // Jeda singkat: panah atas/bawah pada <select> memicu "change" per langkah, jadi hanya pilihan terakhir yang dikirim.
+  // [RF-19] Ubah kecepatan, nada & suara — jenis suara, kecepatan, & nada tersimpan otomatis saat diubah (temuan TB-04)
+  // Setiap perubahan langsung disimpan ke chrome.storage.local (nvTts) agar langsung aktif saat Alt+Shift+K,
+  // lalu disinkronkan ke backend (PUT sebagian) setelah jeda singkat.
   let simpanSuaraTimer;
-  suara.addEventListener('change', () => {
+  suara.addEventListener('change', async () => {
     if (!premium) return;
+    const lokal = await syncLocalTts();
     clearTimeout(simpanSuaraTimer);
     simpanSuaraTimer = setTimeout(async () => {
       try {
         const saved = await apiFetch('/settings', { method: 'PUT', body: { jenis_suara: suara.value || null } });
-        await setTts(saved);
+        const merged = await syncLocalTts(saved);
         const pesan = saved.bahasa_deskripsi === 'en' ? 'Settings saved.' : 'Pengaturan disimpan.';
         say(`Pengaturan disimpan. Jenis suara: ${suara.value ? suara.selectedOptions[0].textContent : 'suara default perangkat'}.`, 'ok');
-        speak(pesan, saved); // dibacakan dengan suara yang baru dipilih, sekaligus contoh suaranya
+        speak(pesan, merged); // dibacakan dengan suara yang baru dipilih, sekaligus contoh suaranya
+      } catch (err) {
+        say(err.message, 'error');
+      }
+    }, AUTO_SIMPAN_MS);
+  });
+
+  let simpanKecepatanTimer;
+  kecepatan.addEventListener('change', async () => {
+    await syncLocalTts();
+    clearTimeout(simpanKecepatanTimer);
+    simpanKecepatanTimer = setTimeout(async () => {
+      try {
+        const saved = await apiFetch('/settings', { method: 'PUT', body: { kecepatan_suara: Number(kecepatan.value) } });
+        await syncLocalTts(saved);
+        say('Kecepatan suara disimpan.', 'ok');
+      } catch (err) {
+        say(err.message, 'error');
+      }
+    }, AUTO_SIMPAN_MS);
+  });
+
+  let simpanNadaTimer;
+  nada.addEventListener('change', async () => {
+    if (!premium) return;
+    await syncLocalTts();
+    clearTimeout(simpanNadaTimer);
+    simpanNadaTimer = setTimeout(async () => {
+      try {
+        const saved = await apiFetch('/settings', { method: 'PUT', body: { nada_suara: Number(nada.value) } });
+        await syncLocalTts(saved);
+        say('Nada suara disimpan.', 'ok');
       } catch (err) {
         say(err.message, 'error');
       }
@@ -494,12 +545,10 @@ async function render(settings) {
   bahasa.addEventListener('change', async () => {
     // Daftar suara mengikuti bahasa yang dipilih
     const keep = suara.value;
-    suara.replaceChildren(el('option', { value: '' }, 'Suara default perangkat'));
-    for (const v of await voicesFor(bahasa.value)) suara.append(el('option', { value: v.name }, `${v.name} (${v.lang})`));
-    suara.value = [...suara.options].some((o) => o.value === keep) ? keep : '';
+    populateVoices(suara, await voicesFor(bahasa.value), keep);
   });
 
-  $('content').replaceChildren(form, await autoSection(), await perangkatSection());
+  $('content').replaceChildren(form, await autoSection());
   if (noShortcut && location.hash !== '#pintasan') speakGuide(`Pintasan belum diatur. Atur di halaman pintasan Chrome, ${SHORTCUTS_URL}.`);
   if (location.hash === '#pintasan') {
     // Dibuka saat Chrome dimulai dan pintasan belum diatur.
@@ -583,7 +632,13 @@ async function renderSuaraCepat() {
   if (!(await requireSession())) return;
   try {
     const settings = await apiFetch('/settings');
-    await setTts(settings);
+    const prevTts = await getTts();
+    await setTts({
+      ...prevTts,
+      ...settings,
+      voiceURI: settings.jenis_suara ? (prevTts.voiceName === settings.jenis_suara ? prevTts.voiceURI : settings.jenis_suara) : null,
+      voiceName: settings.jenis_suara ?? null,
+    });
     await render(settings);
   } catch (err) {
     sayError(err);

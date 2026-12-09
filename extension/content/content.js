@@ -1221,12 +1221,60 @@
     }
   }
 
+  async function getLatestTts() {
+    try {
+      if (chrome.storage?.local) {
+        const { nvTts } = await chrome.storage.local.get('nvTts');
+        if (nvTts) {
+          state.tts = nvTts;
+          state.lang = nvTts.bahasa_deskripsi || state.lang;
+          return nvTts;
+        }
+      }
+    } catch {
+      // fallback ke message NV_GET_TTS di bawah
+    }
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'NV_GET_TTS' });
+      if (res?.ok && res.data) {
+        state.tts = res.data;
+        state.lang = res.data.bahasa_deskripsi || state.lang;
+        state.loggedIn = res.loggedIn;
+        return res.data;
+      }
+    } catch {
+      // pakai state.tts terakhir
+    }
+    return state.tts ?? {};
+  }
+
+  function waitForVoices(synth, timeoutMs = 1500) {
+    const existing = synth.getVoices();
+    if (existing.length || !('onvoiceschanged' in synth)) return Promise.resolve(existing);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        synth.removeEventListener?.('voiceschanged', finish);
+        clearTimeout(timer);
+        resolve(synth.getVoices());
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      synth.addEventListener?.('voiceschanged', finish);
+    });
+  }
+
   // [RF-19] Ubah kecepatan, nada & suara — memilih suara sesuai pengaturan (Premium) dan bahasa
-  function pickVoice(langTag) {
-    const voices = window.speechSynthesis.getVoices();
-    const base = langTag.split('-')[0];
+  function pickVoice(voices, langTag, tts) {
+    const targets = [tts?.voiceURI, tts?.voiceName, tts?.jenis_suara].filter(Boolean);
+    for (const target of targets) {
+      const found = voices.find((v) => v.voiceURI === target || v.name === target);
+      if (found) return found;
+    }
+    const base = langTag.split('-')[0].toLowerCase();
     return (
-      voices.find((v) => v.lang === langTag) ||
+      voices.find((v) => v.lang?.toLowerCase() === langTag.toLowerCase()) ||
       voices.find((v) => v.lang?.toLowerCase().startsWith(base)) ||
       null
     );
@@ -1234,7 +1282,8 @@
 
   // [RF-12] Membacakan deskripsi — membacakan dengan Web Speech API memakai kecepatan & nada pengaturan
   /** Mengembalikan Promise yang selesai saat kalimat selesai/dihentikan (dipakai antrean kilat PF-05). */
-  function speak(text) {
+  async function speak(text) {
+    const seq = (state.speechSeq = (state.speechSeq || 0) + 1);
     state.lastText = text;
     state.paused = false;
     if (state.host) {
@@ -1244,49 +1293,51 @@
     }
     if (!('speechSynthesis' in window)) {
       setTts('unsupported');
-      return Promise.resolve();
+      return;
     }
     const synth = window.speechSynthesis;
     synth.cancel();
+
+    const [tts, voices] = await Promise.all([getLatestTts(), waitForVoices(synth)]);
+    if (state.speechSeq !== seq) return; // dibatalkan atau digantikan kalimat baru saat menunggu
+
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = state.lang === 'en' ? 'en-US' : 'id-ID';
-    const chosen = state.tts?.jenis_suara
-      ? synth.getVoices().find((v) => v.name === state.tts.jenis_suara)
-      : null;
-    const voice = chosen || pickVoice(utter.lang);
+    const lang = tts?.bahasa_deskripsi || state.lang;
+    utter.lang = lang === 'en' ? 'en-US' : 'id-ID';
+    const voice = pickVoice(voices, utter.lang, tts);
     if (voice) utter.voice = voice;
-    utter.rate = Number(state.tts?.kecepatan_suara) || 1;
-    utter.pitch = Number(state.tts?.nada_suara) || 1;
-    let finish;
-    const done = new Promise((resolve) => { finish = resolve; });
-    // Mesin suara tidak pernah mulai (mis. perangkat audio Windows error) → onstart/onend tak pernah datang.
-    // Tanpa penjaga ini antrean (kilat PF-05 → deskripsi lengkap) tertahan sampai batas 10 detik.
-    const seq = (state.speechSeq = (state.speechSeq || 0) + 1);
-    const stuck = setTimeout(() => {
-      if (state.speechSeq === seq) setTts('error'); // kalimat yang lebih baru tidak ditimpa
-      finish();
-    }, SPEECH_START_TIMEOUT_MS);
-    utter.onstart = () => {
-      clearTimeout(stuck);
-      setTts('speaking');
-    };
-    utter.onend = () => {
-      clearTimeout(stuck);
-      setTts('idle');
-      finish();
-    };
-    utter.onerror = (e) => {
-      clearTimeout(stuck);
-      if (e.error !== 'interrupted' && e.error !== 'canceled') setTts('error');
-      finish();
-    };
-    setTts('queued');
-    synth.speak(utter);
-    return done;
+    utter.rate = Number(tts?.kecepatan_suara) || 1;
+    utter.pitch = Number(tts?.nada_suara) || 1;
+
+    await new Promise((resolve) => {
+      // Mesin suara tidak pernah mulai (mis. perangkat audio Windows error) → onstart/onend tak pernah datang.
+      // Tanpa penjaga ini antrean (kilat PF-05 → deskripsi lengkap) tertahan sampai batas 10 detik.
+      const stuck = setTimeout(() => {
+        if (state.speechSeq === seq) setTts('error'); // kalimat yang lebih baru tidak ditimpa
+        resolve();
+      }, SPEECH_START_TIMEOUT_MS);
+      utter.onstart = () => {
+        clearTimeout(stuck);
+        setTts('speaking');
+      };
+      utter.onend = () => {
+        clearTimeout(stuck);
+        setTts('idle');
+        resolve();
+      };
+      utter.onerror = (e) => {
+        clearTimeout(stuck);
+        if (e.error !== 'interrupted' && e.error !== 'canceled') setTts('error');
+        resolve();
+      };
+      setTts('queued');
+      synth.speak(utter);
+    });
   }
 
   // [RF-12] Membacakan deskripsi — tombol/tombol S: berhenti
   function stopSpeech() {
+    state.speechSeq = (state.speechSeq || 0) + 1;
     state.suaraGen += 1; // kalimat yang masih mengantre (lapis lokal) tidak dibacakan lagi
     state.antrean = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1445,6 +1496,14 @@
       event.stopPropagation();
     }
   }
+
+  // Sinkronkan pengaturan TTS terbaru jika pengguna mengubahnya di halaman Pengaturan.
+  chrome.storage?.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && changes.nvTts?.newValue) {
+      state.tts = changes.nvTts.newValue;
+      state.lang = state.tts.bahasa_deskripsi || state.lang;
+    }
+  });
 
   // Muat daftar suara lebih awal (Chrome memuatnya secara asinkron).
   if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
