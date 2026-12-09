@@ -85,7 +85,7 @@ const EKSTENSI_KODE = /\.(m?js|cjs|wasm)(?:[?#]|$)/i;
 const ARSIP_RE = /\.(gz|tgz|zip|crx|7z|rar|tar|bz2|xz|zst|br|lz4|cab|jar)$/i;
 
 /** Berkas model offline (PF-10/PF-12) yang tidak boleh ada di paket toko; sama dengan BERKAS_MODEL di paket_extension.py. */
-export const MODEL_OFFLINE = ['offscreen/florence.js', 'offscreen/model-offline.js', 'shared/paket-model.js', 'pages/pengaturan-model.js'];
+export const MODEL_OFFLINE = ['offscreen/florence.js', 'offscreen/whisper.js', 'offscreen/model-offline.js', 'shared/paket-model.js', 'pages/pengaturan-model.js'];
 const HF_RE = /huggingface\.co|(^|[^\w.-])hf\.co\b/i;
 
 /**

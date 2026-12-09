@@ -35,15 +35,61 @@ class NvError extends Error {
 // Pemandu suara (chrome.tts) — satu kalimat per kejadian, kalimat baru memotong yang lama
 // ---------------------------------------------------------------------------
 const spokenLog = []; // dipakai uji otomatis
+let chromeTtsAktif = false;
+let contentTtsAktif = false;
+let chromeTtsTimer = null;
+let contentTtsTimer = null;
+
+function ttsSedangBicara() {
+  return chromeTtsAktif || contentTtsAktif;
+}
+
+async function offscreenAda() {
+  const contexts = await chrome.runtime.getContexts({
+    contextTypes: ['OFFSCREEN_DOCUMENT'],
+    documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)],
+  });
+  return contexts.length > 0;
+}
+
+async function kirimJedaSuara() {
+  if (!(await offscreenAda())) return;
+  chrome.runtime.sendMessage({ target: 'offscreen', type: 'NV_SUARA_JEDA', jeda: ttsSedangBicara() }).catch(() => {});
+}
 
 // [PF-01] Pemandu suara — membacakan satu kalimat pemandu lewat chrome.tts
 export async function speakGuide(text) {
   spokenLog.push({ text, at: Date.now() });
   if (spokenLog.length > 50) spokenLog.shift();
+  chromeTtsAktif = true;
+  clearTimeout(chromeTtsTimer);
+  chromeTtsTimer = setTimeout(() => {
+    chromeTtsAktif = false;
+    void kirimJedaSuara();
+  }, Math.max(4000, String(text || '').length * 140));
+  void kirimJedaSuara();
+
+  const selesaiChromeTts = () => {
+    clearTimeout(chromeTtsTimer);
+    chromeTtsAktif = false;
+    void kirimJedaSuara();
+  };
+
   const tts = await getTts();
-  chrome.tts.speak(text, { lang: 'id-ID', rate: Number(tts.kecepatan_suara) || 1, enqueue: false }, () => {
-    void chrome.runtime.lastError; // perangkat tanpa mesin suara: abaikan, teks tetap ada di aria-live
-  });
+  chrome.tts.speak(
+    text,
+    {
+      lang: 'id-ID',
+      rate: Number(tts.kecepatan_suara) || 1,
+      enqueue: false,
+      onEvent: (ev) => {
+        if (['end', 'interrupted', 'cancelled', 'error'].includes(ev?.type)) selesaiChromeTts();
+      },
+    },
+    () => {
+      if (chrome.runtime.lastError) selesaiChromeTts(); // perangkat tanpa mesin suara: abaikan, teks tetap ada di aria-live
+    },
+  );
 }
 
 // Server online sedang tidur (Render / Hugging Face Spaces): pesan "Server sedang dinyalakan" dibacakan pemandu suara.
@@ -303,6 +349,7 @@ export async function enableFocusDescribe(tabId) {
 // ---------------------------------------------------------------------------
 chrome.runtime.onStartup.addListener(() => {
   startupGreeting().catch(() => {});
+  sinkronPerintahSuara().catch(() => {});
 });
 
 // [PF-01] Pemandu suara — sapaan saat browser dibuka (status sesi & sisa kuota)
@@ -369,13 +416,13 @@ const MAX_SVG_BYTES = 2 * 1024 * 1024;
 let offscreenReady = null;
 
 async function ensureOffscreen() {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)],
-  });
-  if (contexts.length) return;
+  if (await offscreenAda()) return;
   offscreenReady ??= chrome.offscreen
-    .createDocument({ url: OFFSCREEN_URL, reasons: ['BLOBS'], justification: 'Mengubah gambar SVG menjadi JPEG dan mendeteksi objek secara lokal sebelum dideskripsikan.' })
+    .createDocument({
+      url: OFFSCREEN_URL,
+      reasons: ['BLOBS', 'USER_MEDIA'],
+      justification: 'Mengubah gambar SVG menjadi JPEG, mendeteksi objek secara lokal, dan mendengarkan perintah suara PF-12.',
+    })
     .finally(() => { offscreenReady = null; });
   await offscreenReady;
 }
@@ -575,6 +622,27 @@ async function modelOffline({ aksi, paket }) {
   await speakGuide(paket === 'florence' ? 'Model deskripsi offline siap dipakai.' : 'Model perintah suara offline siap dipakai.');
   return { ok: true, data: await statusModel(paket) };
 }
+
+// [PF-12] Perintah suara ("deteksi") — sinkronisasi pendengar di offscreen dengan pengaturan & status model Whisper
+export async function sinkronPerintahSuara() {
+  const { perintahSuara } = await getSettings();
+  if (!perintahSuara) {
+    if (await offscreenAda()) {
+      await chrome.runtime.sendMessage({ target: 'offscreen', type: 'NV_SUARA_BERHENTI' }).catch(() => {});
+    }
+    return { aktif: false };
+  }
+  const whisperSiap = FITUR_MODEL_OFFLINE && (await statusModel('whisper')).status === 'siap';
+  const res = await offscreenKirim({ type: 'NV_SUARA_MULAI', pakaiWhisper: whisperSiap }).catch((err) => ({ ok: false, message: String(err) }));
+  if (ttsSedangBicara()) await kirimJedaSuara();
+  return { aktif: Boolean(res?.ok), mode: res?.data?.mode ?? null };
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if ((area === 'sync' && changes.perintahSuara) || (area === 'local' && changes.modelOffline)) {
+    sinkronPerintahSuara().catch(() => {});
+  }
+});
 
 // [PF-10] Florence-2 offline — cadangan kedua (setelah AI bawaan Chrome); hanya bila model sudah diunduh
 async function deskripsiFlorence(image) {
@@ -901,7 +969,7 @@ async function openPage(name) {
 // ---------------------------------------------------------------------------
 // Tipe pesan yang diterima, per jenis pengirim. Content script berjalan di dalam halaman web
 // (kurang tepercaya), jadi hanya boleh memakai yang dibutuhkan panel; token tidak pernah dikirim balik.
-const CONTENT_SCRIPT_TYPES = new Set(['NV_DESCRIBE', 'NV_REPORT', 'NV_GET_TTS', 'NV_OPEN_PAGE', 'NV_FONTS', 'NV_QR_LINK']);
+const CONTENT_SCRIPT_TYPES = new Set(['NV_DESCRIBE', 'NV_REPORT', 'NV_GET_TTS', 'NV_OPEN_PAGE', 'NV_FONTS', 'NV_QR_LINK', 'NV_TTS_STATE']);
 const EXTENSION_PAGE_TYPES = new Set([
   ...CONTENT_SCRIPT_TYPES,
   'NV_STATUS_AI_PERANGKAT',
@@ -911,6 +979,8 @@ const EXTENSION_PAGE_TYPES = new Set([
   'NV_HEALTH',
   'NV_REFRESH_PROFILE',
   'NV_SPEAK',
+  'NV_SUARA_TERDETEKSI',
+  'NV_SUARA_STATUS',
 ]);
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
 
@@ -967,6 +1037,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (typeof message.text !== 'string' || !message.text.trim()) return { ok: false };
         await speakGuide(message.text.slice(0, 500));
         return { ok: true };
+      case 'NV_TTS_STATE':
+        contentTtsAktif = Boolean(message.speaking);
+        clearTimeout(contentTtsTimer);
+        if (contentTtsAktif) {
+          contentTtsTimer = setTimeout(() => {
+            contentTtsAktif = false;
+            void kirimJedaSuara();
+          }, 30000);
+        }
+        await kirimJedaSuara();
+        return { ok: true };
+      case 'NV_SUARA_TERDETEKSI':
+        if (!(await getSettings()).perintahSuara || ttsSedangBicara()) return { ok: false, ignored: true };
+        return handleScanCommand();
+      case 'NV_SUARA_STATUS':
+        if (['izin_ditolak', 'tanpa_mikrofon', 'tidak_didukung'].includes(message.status)) {
+          await chrome.storage.sync.set({ perintahSuara: false });
+          const pesanStatus =
+            message.status === 'izin_ditolak'
+              ? 'Izin mikrofon untuk perintah suara ditolak. Periksa pengaturan mikrofon browser.'
+              : message.status === 'tanpa_mikrofon'
+                ? 'Mikrofon tidak ditemukan untuk perintah suara.'
+                : 'Pengenalan ucapan tidak didukung di browser ini.';
+          await speakGuide(pesanStatus);
+        }
+        return { ok: true };
       default:
         return { ok: false, code: 'MESSAGE_REJECTED', message: 'Pesan tidak dikenal.' };
     }
@@ -993,5 +1089,5 @@ globalThis.naraVisi = {
   togglePanel, toggleActiveTab, openPage, handleScanCommand, onCommand, announceImageCount, spokenLog, rejectReason,
   autoDescribePage, enableFocusDescribe, startupGreeting, isExcluded, autoLog, autoBlockedReason, detectObjects, detectImage,
   readCodes, readCodesImage, simpanTautanQr, qrLink, readText, readTextImage, warmOcr, statusAiBawaan, modelOffline, statusModel,
-  backendHealth, WAKE, normalizedImage,
+  backendHealth, WAKE, normalizedImage, sinkronPerintahSuara,
 };

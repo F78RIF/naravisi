@@ -231,6 +231,9 @@ async function autoSection() {
   // [PF-09] Orientasi — sakelar "Sebutkan orientasi" (bawaan nonaktif agar bacaan ringkas)
   const orientasi = check('sebut-orientasi', 'sebutOrientasi', 'Sebutkan orientasi',
     'Menambahkan bentuk gambar, mis. "Gambar mendatar.", "Gambar tegak.", atau "Gambar persegi." Dihitung di komputer Anda.');
+  // [PF-12] Perintah suara — ucapkan "deteksi" sebagai alternatif Alt+Shift+K
+  const suaraPerintah = check('perintah-suara', 'perintahSuara', 'Perintah suara (katakan "deteksi")',
+    'Ucapkan kata "deteksi" untuk memindai gambar tanpa menekan Alt+Shift+K. Membutuhkan izin mikrofon dan otomatis dijeda saat NaraVisi sedang berbicara.');
   const fokus = check('fokus', 'describeOnFocus', 'Deskripsikan saat gambar mendapat fokus keyboard',
     'Saat Tab berhenti di gambar, atau tautan yang isinya hanya gambar, tanpa teks alternatif.');
 
@@ -255,6 +258,37 @@ async function autoSection() {
   for (const [{ input }, key, name] of [[warna, 'sebutWarna', 'Sebutkan warna'], [tulisan, 'bacaTulisan', 'Baca tulisan di gambar'], [qr, 'bacaQr', 'Baca kode QR'], [orientasi, 'sebutOrientasi', 'Sebutkan orientasi']]) {
     input.addEventListener('change', () => save({ [key]: input.checked }, `${name} ${input.checked ? 'diaktifkan' : 'dimatikan'}.`));
   }
+
+  suaraPerintah.input.addEventListener('change', async () => {
+    if (!suaraPerintah.input.checked) {
+      await save({ perintahSuara: false }, 'Perintah suara dimatikan.');
+      speakGuide('Perintah suara dimatikan.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      suaraPerintah.input.checked = false;
+      const msg = 'Mikrofon tidak didukung pada perangkat ini.';
+      say(msg, 'error');
+      speakGuide(msg);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+    } catch (err) {
+      suaraPerintah.input.checked = false;
+      const nama = err?.name || '';
+      const msg =
+        nama === 'NotFoundError' || nama === 'DevicesNotFoundError'
+          ? 'Mikrofon tidak ditemukan pada perangkat ini.'
+          : 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser untuk memakai perintah suara.';
+      say(msg, 'error');
+      speakGuide(msg);
+      return;
+    }
+    await save({ perintahSuara: true }, 'Perintah suara aktif. Katakan "deteksi" untuk memindai gambar.');
+    speakGuide('Perintah suara aktif. Katakan deteksi untuk memindai gambar.');
+  });
 
   // Mengirim gambar ke server → hanya aktif setelah persetujuan.
   for (const [{ input }, key, name] of [[otomatis, 'autoDescribe', 'Baca berurutan'], [fokus, 'describeOnFocus', 'Deskripsi saat fokus']]) {
@@ -296,6 +330,7 @@ async function autoSection() {
     sapa.node,
     umumkan.node,
     kilat.node,
+    suaraPerintah.node,
     el('div', { class: 'stack', role: 'group', 'aria-label': 'Lapis lokal (gratis, offline, tanpa kuota)' }, warna.node, tulisan.node, qr.node, orientasi.node),
     otomatis.node,
     field('otomatis-jumlah', 'Jumlah gambar per halaman (baca berurutan)', jumlah, `1 sampai ${AUTO_MAX_PER_PAGE} gambar. Diproses satu per satu setelah halaman tenang.`),
@@ -322,8 +357,8 @@ async function perangkatSection() {
   );
   // Paket toko: FITUR_MODEL_OFFLINE = false dan pengaturan-model.js tidak ikut (Blue Argon, lihat shared/config.js).
   if (FITUR_MODEL_OFFLINE) {
-    const { florenceControls } = await import('./pengaturan-model.js');
-    card.append(...(await florenceControls({ askConsent })));
+    const { florenceControls, whisperControls } = await import('./pengaturan-model.js');
+    card.append(...(await florenceControls({ askConsent })), ...(await whisperControls({ askConsent })));
   }
   chrome.runtime.sendMessage({ type: 'NV_STATUS_AI_PERANGKAT' }).then((res) => {
     const a = res?.data?.aiBawaan;

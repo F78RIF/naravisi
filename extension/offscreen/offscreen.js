@@ -11,15 +11,16 @@ import { deteksiObjek } from './deteksi-objek.js';
 import { bacaKode } from './kode-qr.js';
 import { bacaTeks, panaskanOcr } from './baca-teks.js';
 import { deskripsiAiBawaan, statusAiBawaan } from './ai-bawaan.js';
+import { berhentiPerintahSuara, mulaiPerintahSuara, setJedaPerintahSuara } from './perintah-suara.js';
 import { FITUR_MODEL_OFFLINE } from '../shared/config.js';
 
-// [PF-10] Florence-2 offline — modul model (Transformers.js + pengunduh bobot model) dimuat DINAMIS hanya bila
-// FITUR_MODEL_OFFLINE = true. Paket toko tidak membawa florence.js / model-offline.js (Blue Argon, shared/config.js).
+// [PF-10] Florence-2 offline / [PF-12] Whisper — modul model (Transformers.js + pengunduh bobot model) dimuat DINAMIS hanya bila
+// FITUR_MODEL_OFFLINE = true. Paket toko tidak membawa florence.js / whisper.js / model-offline.js (Blue Argon, shared/config.js).
 const PESAN_MODEL = new Set(['NV_MODEL_UNDUH', 'NV_MODEL_STATUS', 'NV_MODEL_HAPUS', 'NV_FLORENCE_DESKRIPSI']);
 let modulModel = null;
 function muatModulModel() {
-  modulModel ??= Promise.all([import('./florence.js'), import('./model-offline.js')])
-    .then(([florence, model]) => ({ ...florence, ...model }))
+  modulModel ??= Promise.all([import('./florence.js'), import('./whisper.js'), import('./model-offline.js')])
+    .then(([florence, whisper, model]) => ({ ...florence, ...whisper, ...model }))
     .catch((err) => {
       modulModel = null;
       throw err;
@@ -28,16 +29,21 @@ function muatModulModel() {
 }
 
 async function pesanModel(message) {
-  const { deskripsiFlorence, lepasFlorence, unduhFlorence, hapusPaket, isiCache, PAKET } = await muatModulModel();
+  const { deskripsiFlorence, lepasFlorence, unduhFlorence, lepasWhisper, unduhWhisper, hapusPaket, isiCache, PAKET } = await muatModulModel();
   if (message.type === 'NV_MODEL_UNDUH' && message.paket === 'florence') {
     const lapor = (persen) => chrome.runtime.sendMessage({ type: 'NV_MODEL_PROGRES', paket: 'florence', persen }).catch(() => {});
     return { ok: true, data: await unduhFlorence(lapor) };
+  }
+  if (message.type === 'NV_MODEL_UNDUH' && message.paket === 'whisper') {
+    const lapor = (persen) => chrome.runtime.sendMessage({ type: 'NV_MODEL_PROGRES', paket: 'whisper', persen }).catch(() => {});
+    return { ok: true, data: await unduhWhisper(lapor) };
   }
   if (message.type === 'NV_MODEL_STATUS' && PAKET[message.paket]) {
     return { ok: true, data: await isiCache(message.paket).catch(() => ({ berkas: 0, mb: 0 })) };
   }
   if (message.type === 'NV_MODEL_HAPUS' && PAKET[message.paket]) {
     if (message.paket === 'florence') await lepasFlorence();
+    if (message.paket === 'whisper') await lepasWhisper();
     return { ok: true, data: { dihapus: await hapusPaket(message.paket) } };
   }
   if (message.type === 'NV_FLORENCE_DESKRIPSI' && typeof message.dataUrl === 'string' && message.dataUrl.startsWith('data:image/')) {
@@ -114,6 +120,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then((data) => sendResponse({ ok: true, data }))
       .catch((err) => sendResponse({ ok: false, message: String(err?.message || err) }));
     return true;
+  }
+  // [PF-12] Perintah suara — mulai/henti/jeda pendengaran kata kunci "deteksi"
+  if (message.type === 'NV_SUARA_MULAI') {
+    (async () => {
+      if (message.pakaiWhisper && FITUR_MODEL_OFFLINE) {
+        const { transkripWhisper } = await muatModulModel();
+        return mulaiPerintahSuara({ pakaiWhisper: true, transkripWhisper });
+      }
+      return mulaiPerintahSuara({ pakaiWhisper: false });
+    })()
+      .then((data) => sendResponse({ ok: Boolean(data?.ok), data }))
+      .catch((err) => sendResponse({ ok: false, message: String(err?.message || err) }));
+    return true;
+  }
+  if (message.type === 'NV_SUARA_BERHENTI') {
+    berhentiPerintahSuara();
+    sendResponse({ ok: true });
+    return false;
+  }
+  if (message.type === 'NV_SUARA_JEDA') {
+    setJedaPerintahSuara(Boolean(message.jeda));
+    sendResponse({ ok: true });
+    return false;
   }
   // [PF-10] Florence-2 offline — unduh (setelah izin), status cache, hapus, dan deskripsi
   if (PESAN_MODEL.has(message.type)) {

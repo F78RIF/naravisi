@@ -72,7 +72,7 @@ API_DEFAULT = "apiBase: 'http://localhost:3000/api/v1',"
 FITUR_MODEL = "export const FITUR_MODEL_OFFLINE = true;"
 # Berkas model offline (PF-10/PF-12) yang tidak ikut paket --tanpa-florence / --toko. Semuanya dimuat dinamis
 # (offscreen.js, pengaturan.js) hanya bila FITUR_MODEL_OFFLINE = true, jadi aman bila tidak ada.
-BERKAS_MODEL = {"offscreen/florence.js", "offscreen/model-offline.js", "shared/paket-model.js", "pages/pengaturan-model.js"}
+BERKAS_MODEL = {"offscreen/florence.js", "offscreen/whisper.js", "offscreen/model-offline.js", "shared/paket-model.js", "pages/pengaturan-model.js"}
 
 
 def referenced_files(manifest):

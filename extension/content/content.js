@@ -1211,8 +1211,14 @@
   // -------------------------------------------------------------------------
   // UC-GBR-07 Membacakan deskripsi (Web Speech API)
   // -------------------------------------------------------------------------
+  let lastTtsSpeaking = false;
   function setTts(value) {
     if (state.host) state.host.dataset.tts = value;
+    const speaking = value === 'speaking' || value === 'queued';
+    if (speaking !== lastTtsSpeaking) {
+      lastTtsSpeaking = speaking;
+      chrome.runtime.sendMessage({ type: 'NV_TTS_STATE', speaking }).catch(() => {});
+    }
   }
 
   // [RF-19] Ubah kecepatan, nada & suara — memilih suara sesuai pengaturan (Premium) dan bahasa

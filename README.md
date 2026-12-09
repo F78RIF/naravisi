@@ -19,7 +19,7 @@ Halaman web ──Alt+Shift+K──▶ Extension (pindai, pilih, panel, satu ant
           Hugging Face → BLIP
 ```
 
-**Versi 1.1.0** · Progres **30/30 RF (100%)** + fitur tambahan **PF-01..PF-13** (PF-12 belum dibuat) · SRS & SDD **v1.3**.
+**Versi 1.1.0** · Progres **30/30 RF (100%)** + fitur tambahan **PF-01..PF-13** · SRS & SDD **v1.3**.
 
 ### Tautan dokumen
 
@@ -61,7 +61,7 @@ Halaman web ──Alt+Shift+K──▶ Extension (pindai, pilih, panel, satu ant
 | PF-09 | Orientasi gambar (bawaan nonaktif) | ✅ |
 | PF-10 | Florence-2 offline (unduh ±384 MB hanya atas izin) | ✅ otomatis · ⏳ uji manual unduhan asli |
 | PF-11 | AI bawaan Chrome (Prompt API) sebagai cadangan offline pertama | ✅ otomatis · ⏳ uji manual Gemini Nano asli |
-| PF-12 | Perintah suara (Whisper) | ❌ **belum diimplementasikan** (hanya data paket model) |
+| PF-12 | Perintah suara ("deteksi" — Whisper tiny offline / Web Speech API) | ✅ otomatis · ⏳ uji manual mikrofon & unduhan Whisper asli |
 | PF-13 | Rantai AI cloud gratis (`CAPTION_CHAIN`: Gemini → OpenRouter → Hugging Face → BLIP) | ✅ |
 
 **Urutan cadangan deskripsi:** server mencoba Gemini → OpenRouter → Hugging Face → BLIP. Bila server/AI gagal, kuota
@@ -533,12 +533,12 @@ Dokumen black box & white box, log, dan coverage: `docs/testing/`. Matriks RF/PF
 - [x] Tahap 70% — verifikasi RF-02..04, RF-18, RF-20, RF-23; uji privasi Baca berurutan; dataset evaluasi & few-shot (`docs/DATASET.md`)
 - [x] Tahap 100% — Langkah 0: uji ulang & evaluasi Gemini vs BLIP · Langkah 1: Premium aman (RF-24..26) · Langkah 2: Admin aman (RF-21, 22, 27..30) · Langkah 3: bukti RNF (axe-core, p50/p95, audit dependensi, pindai rahasia) · Langkah 4: dokumentasi final, versi 1.1.0, paket ZIP
 - [x] Tahap 100% lanjutan — lapis lokal & cadangan (PF-05..PF-11, PF-13), dokumen black/white box (`docs/testing/`), SRS & SDD v1.3, matriks keterlacakan
-- [ ] PF-12 perintah suara — belum dibuat
+- [x] PF-12 perintah suara ("deteksi") — diimplementasikan dengan Whisper tiny offline (opsional, unduh atas izin) & cadangan Web Speech API, serta jeda otomatis saat TTS berbicara
 - [ ] Uji manual oleh manusia: 9 kasus [UJI MANUAL] di `docs/testing/PANDUAN_UJI_MANUAL.md` dan M-02..M-07 di `docs/PENGUJIAN.md` bagian 4 (NVDA, Midtrans Sandbox, pengguna tunanetra, MySQL asli). Kolom hasilnya masih kosong.
 
 ## Batasan yang diketahui
 
-- **PF-12 (perintah suara) belum dibuat.** Yang ada hanya data paket model Whisper di `extension/shared/paket-model.js`.
+- **PF-12 (perintah suara)** membutuhkan izin mikrofon yang diminta di halaman Pengaturan; mode offline penuh memakai model Whisper tiny (±41 MB, unduh atas izin), atau cadangan Web Speech API bila model belum diunduh.
 - **Uji manual belum dijalankan** (NVDA, suara nyata, Midtrans Sandbox, Gemini/Florence-2/Gemini Nano asli, pengguna
   tunanetra). Semua bukti di repo berasal dari tes otomatis; lihat `docs/testing/PANDUAN_UJI_MANUAL.md`.
 - AI bawaan Chrome (PF-11) hanya tersedia di Chrome/perangkat yang mendukung Prompt API dengan input gambar; Florence-2
