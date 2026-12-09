@@ -16,7 +16,7 @@ Log mentah: `docs/testing/LAMPIRAN/pemeriksaan-akhir/`.
 | Tes unit logika extension | **52/52 lulus** | `extension-unit.log` |
 | Coverage logika extension | statement **99,69%**, branch **91,76%**, function **100%** | `extension-unit.log` |
 | Tes end-to-end (extension asli, Chromium 156) | **131/131 lulus**, audit axe-core 15× (39 aturan WCAG 2.x A/AA) | `e2e.log` |
-| Penanda kode | 30/30 RF punya penanda & tes; PF-01..PF-11, PF-13 punya tes; PF-12 tanpa tes (belum dibuat) | `cek-penanda.log` |
+| Penanda kode | 30/30 RF punya penanda & tes; PF-01..PF-13 punya penanda & tes | `cek-penanda.log` |
 | `npm audit` (backend, e2e, akar repo) | **0 kerentanan** di ketiganya | `npm-audit.log` |
 | `pip-audit` (ai-service/.venv) | 10 temuan di 2 paket: `transformers` 4.57.6 (9 baris; risiko diterima, lihat `docs/PENGUJIAN.md` 3b) dan **baru:** `tornado` 6.6 CVE-2026-126347 (perbaikan 6.6.1). `tornado` hanya dependensi pengembangan lewat `ipykernel` (notebook), tidak dipakai layanan. `torch` +cpu tidak bisa diaudit | `pip-audit.log` |
 | Pindai rahasia (237 berkas + 79 commit) | Berkas saat ini: **0**. Riwayat: **1 pola** "Midtrans key" di commit `5ec5bd1` `backend/test/production.test.js` — nilai **palsu untuk tes** (9 karakter, berisi kata "uji"), sudah diganti di `8093c98`; bukan kunci asli. Riwayat tidak ditulis ulang | `pindai-rahasia.log` |
@@ -70,6 +70,6 @@ Log mentah: `docs/testing/LAMPIRAN/pemeriksaan-akhir/`.
 ## 3. Keterbatasan yang perlu disampaikan dengan jujur
 
 - RNF-04 (≤ 5 detik) belum tercapai dengan Gemini (p50 10,2 dtk); BLIP memenuhi (p50 2,8 dtk). Deskripsi kilat lokal menutup jeda.
-- PF-12 perintah suara belum dibuat.
+- PF-12 perintah suara ("deteksi") diimplementasikan pada v1.2.6; uji mikrofon nyata & unduhan Whisper asli menunggu uji manual.
 - 9 kasus black box dan uji pengguna tunanetra belum dijalankan manusia.
 - `pip-audit`: `transformers` < 5 (risiko diterima) dan `tornado` dev-only.

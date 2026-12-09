@@ -1,6 +1,6 @@
 # Contekan Demo NaraVisi (1 halaman)
 
-Versi 1.1.0 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DEMO.md`.
+Versi 1.2.6 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DEMO.md`.
 
 ## Sebelum mulai (15 menit)
 
@@ -17,7 +17,7 @@ Versi 1.1.0 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DE
 | # | Lakukan | Ucapkan (singkat) | Kebutuhan |
 |---|---|---|---|
 | 1 | Popup → **Daftar** | "Akun baru otomatis Gratis, 10 deskripsi per hari." | RF-01 |
-| 2 | Buka artikel berita → **Alt+Shift+K** | "Gambar dipindai sesuai urutan baca pembaca layar; ikon diabaikan." | RF-06..08 |
+| 2 | Buka artikel berita → **Alt+Shift+K** (atau ucapkan **"deteksi"** bila perintah suara aktif) | "Gambar dipindai sesuai urutan baca pembaca layar; ikon diabaikan; bisa juga dipicu dengan suara 'deteksi'." | RF-06..08, PF-12 |
 | 3 | **↓** lalu **Enter** | "Dalam 1 detik terdengar gambaran dari perangkat sendiri, lalu deskripsi lengkap dari AI." | RF-09..12, PF-05 |
 | 4 | **Spasi**, **R**, **S**, **Esc** | "Semua lewat keyboard; fokus kembali ke halaman." | RF-12, RNF-03 |
 | 5 | Halaman uji lapis lokal: poster & kode QR | "Tulisan dan QR dibaca offline; tautan QR hanya domainnya, dibuka setelah konfirmasi." | PF-06, PF-07, PF-08 |
@@ -45,4 +45,4 @@ Versi 1.1.0 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DE
 - **Ke mana gambar dikirim?** Server NaraVisi → Gemini (atau OpenRouter/Hugging Face bila Gemini gagal dan kuncinya diisi) → BLIP di server sendiri (RNF-15).
 - **AI gagal, kuota berkurang?** Tidak; kuota dipesan lalu dikembalikan.
 - **≤ 5 detik tercapai?** Dengan BLIP ya (p50 2,8 dtk); dengan Gemini belum (p50 10,2 dtk). Kilat lokal menutup jeda itu.
-- **Yang belum:** PF-12 perintah suara; uji manual NVDA, Sandbox, dan pengguna tunanetra.
+- **Yang belum:** uji manual NVDA, mikrofon nyata (PF-12), Sandbox, dan pengguna tunanetra.

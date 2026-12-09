@@ -3182,6 +3182,26 @@ Pada 29 November 2026 tidak ditemukan bug. Pada 30 November 2026 ditemukan dan d
 masing-masing dengan commit `fix(...)` terpisah dan tes yang mereproduksinya, ditambah satu celah desain (T-10) saat
 jalur utama pindah ke Render.
 
+## 6a. Analisis F19 — `cocokPerintahDeteksi` (PF-12 Perintah suara, v1.2.6)
+
+**Berkas:** `extension/shared/perintah-suara.js` · **Fungsi terkait jeda TTS:** `setJedaPerintahSuara` (`extension/offscreen/perintah-suara.js`) dan `kirimJedaSuara` (`extension/background.js`).
+
+**Node & predikat (`cocokPerintahDeteksi`):**
+1. **N1:** `typeof teks !== 'string'` → **Ya** → Selesai (`false`); **Tidak** → N2
+2. **N2:** normalisasi token `[...]` / `(...)`, tanda baca, spasi; `!bersih` → **Ya** → Selesai (`false`); **Tidak** → N3
+3. **N3:** `/\bdeteksi\b/.test(bersih)` → **Ya** → Selesai (`true`); **Tidak** → Selesai (`false`)
+
+Jumlah predikat P = 3 → **V(G) = P + 1 = 4** (E = 6, N = 4; E − N + 2 = 4).
+
+| Jalur | Urutan node | Kondisi | Hasil | Tes (`e2e/unit/perintah-suara.test.mjs`) |
+|---|---|---|---|---|
+| P1 | N1 → Selesai | `teks` bukan string (`null`) | `false` | `PF-12: cocokPerintahDeteksi menolak masukan kosong…` — **Lulus** |
+| P2 | N1 → N2 → Selesai | `""` atau `"[BLANK_AUDIO]"` (kosong setelah normalisasi) | `false` | `PF-12: cocokPerintahDeteksi menolak masukan kosong…` — **Lulus** |
+| P3 | N1 → N2 → N3 → Selesai | `"mendeteksi objek"` (tidak cocok `\bdeteksi\b`) | `false` | `PF-12: cocokPerintahDeteksi menolak masukan kosong…` — **Lulus** |
+| P4 | N1 → N2 → N3 → Selesai | `"deteksi"`, `"Deteksi!"`, `"tolong, deteksi gambar ini"` | `true` | `PF-12: cocokPerintahDeteksi mengenali kata kunci "deteksi"…` — **Lulus** |
+
+**Jeda mikrofon saat antrean suara berjalan:** `speakGuide` (`background.js`) dan `setTts` (`content.js` → `NV_TTS_STATE`) mengirim `NV_SUARA_JEDA` (`jeda: true`) ke `setJedaPerintahSuara(true)` untuk menghentikan `SpeechRecognition` / mengosongkan buffer VAD Whisper; saat TTS selesai, `setJedaPerintahSuara(false)` menunggu `JEDA_SETELAH_TTS_MS` (450 ms) sebelum melanjutkan pendengaran.
+
 ## 7. Ringkasan & kesimpulan
 
 | Fungsi | V(G) | Jalur dasar | Lulus | Infeasible |
@@ -3204,7 +3224,8 @@ jalur utama pindah ke Render.
 | F16 gerbang persetujuan data | 5 | 5 | 2 (3 [BELUM DIUJI], T-16) | 0 |
 | F17 `kompresKeBatas` | 5 | 5 | 5 | 0 |
 | F18 handler fungsi Vercel | 5 | 5 | 5 | 0 |
-| **Total** | **132** | **132** | **124** | **5** |
+| F19 `cocokPerintahDeteksi` (PF-12, v1.2.6) | 4 | 4 | 4 | 0 |
+| **Total** | **136** | **136** | **128** | **5** |
 
 0. **Pembaruan 5 Desember 2026 (1.2.2):** F15–F18 ditambahkan untuk kode Vercel dan persetujuan data. Dari 25 jalur
    dasar baru: 21 lulus, 1 infeasible (F15, rank jalur layak = 9 < V(G) = 10, dihitung dengan eliminasi Gauss), 3

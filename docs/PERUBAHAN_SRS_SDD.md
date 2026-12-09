@@ -3,7 +3,7 @@
 > **Status 29 November 2026:** semua perubahan di bawah sudah dimasukkan ke **SRS & SDD v1.3**
 > (`docs/srs-sdd/SRS_NaraVisi_v1.3.docx/.pdf`, `SDD_NaraVisi_v1.3.docx/.pdf`). Baris 1–14 = Lampiran B
 > ("v1.1 → v1.2", v1.2 tidak diterbitkan sebagai berkas terpisah), baris 15–20 + PF-10..PF-13 = Lampiran C ("v1.2 → v1.3").
-> PF-12 (perintah suara) tercatat sebagai **belum diimplementasikan**. Sumber diagram: `docs/srs-sdd/diagram/README.md`.
+> PF-12 (perintah suara `"deteksi"`) telah diimplementasikan pada **v1.2.6** (baris 21). Sumber diagram: `docs/srs-sdd/diagram/README.md`.
 
 SRS dan SDD v1.1 (`docs/srs-sdd/`, disetujui 9 Oktober 2026) adalah acuan terakhir. Dokumen ini mencatat semua
 yang **berbeda atau bertambah** di prototype versi **1.1.0** (2 November 2026), supaya SRS/SDD bisa direvisi ke v1.2 tanpa
@@ -38,6 +38,7 @@ pengujian.
 | 18 | **PF-11 Chrome Built-in AI** sebagai cadangan offline pertama setelah AI server (Prompt API + Translator bawaan Chrome, instruksi sama dengan Gemini; status di Pengaturan) | SRS 2.4, 3.1, RNF-12; SDD 2.4, sequence UC-GBR-04 | – | 15 Nov |
 | 19 | **PF-13 Cadangan AI cloud gratis** di ai-service: rantai `CAPTION_CHAIN` (gemini → OpenRouter → Hugging Face → BLIP), provider tanpa kunci dilewati, keluaran disamakan ke format Gemini, `/health` per provider | SRS 2.4, RNF-04/RNF-12; SDD 2.4, sequence UC-GBR-04, antarmuka `/health` | – | 15 Nov |
 | 20 | **PF-10 Florence-2 offline** (Transformers.js dibundel, bobot ±384 MB diunduh hanya setelah konfirmasi yang dibacakan, revisi dipatok, bisa dihapus) sebagai cadangan offline kedua setelah AI bawaan Chrome | SRS 2.4, 3.1, RNF-12/RNF-13; SDD 2.4, sequence UC-GBR-04 | – | 16 Nov |
+| 21 | **PF-12 Perintah suara ("deteksi")** sebagai alternatif pintasan `Alt+Shift+K`: kartu setup cepat di Selamat datang, Pengaturan (paling atas), dan Popup; izin mikrofon permanen di origin ekstensi, status aktif di `chrome.storage.local` (`nvPerintahSuara`), berjalan otomatis di semua tab; pengenalan ucapan Whisper tiny offline (`onnx-community/whisper-tiny`, opsional ±41 MB unduh atas izin) dengan cadangan Web Speech API (`id-ID`); jeda pendengaran otomatis saat `chrome.tts` / `window.speechSynthesis` berbicara (mencegah *feedback loop*) | SRS 3.1, fitur tambahan PF-12, RNF-03/RNF-14; SDD 2.4, 3.x arsitektur offscreen & antrean suara TTS | – | 9 Des (v1.2.6) |
 
 ## 2. Rincian per bagian SRS
 

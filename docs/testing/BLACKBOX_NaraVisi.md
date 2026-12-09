@@ -249,7 +249,9 @@ Fitur ini tidak ada di SRS v1.1; dicatat di `docs/PERUBAHAN_SRS_SDD.md`.
 | BB-PF10-02 | PF-10 | Unduh model asli & deskripsi offline | internet lalu offline | unduh, putus internet, Enter | deskripsi Florence-2 dibacakan | | [UJI MANUAL] |
 | BB-PF11-01 | PF-11 AI bawaan Chrome | Tersedia vs tidak tersedia | status tiruan | server gagal → Enter | tersedia → cadangan pertama; tidak → lapis lokal | Sesuai. E "PF-11: AI bawaan Chrome — status di Pengaturan; tersedia → cadangan pertama setelah server gagal; tidak tersedia → lapis lokal"; U "PF-11: jawaban JSON … diurai…" | Lulus |
 | BB-PF11-02 | PF-11 | Gemini Nano sungguhan | Chrome dengan Prompt API & model terunduh | server mati → Enter | deskripsi dari AI bawaan Chrome | | [UJI MANUAL] |
-| BB-PF12-01 | PF-12 Perintah suara | – | – | – | – | Fitur belum diimplementasikan (hanya entri paket model Whisper di `shared/paket-model.js`); tidak ada yang bisa diuji | Belum diuji |
+| BB-PF12-01 | PF-12 Perintah suara ("deteksi") | Pengenalan kata kunci "deteksi" & penolakan token non-ucapan (EP) | `"deteksi"`, `"Deteksi!"`, `"tolong, deteksi gambar ini"`, `"[BLANK_AUDIO]"`, `"mendeteksi objek"` | unit (`e2e/unit/perintah-suara.test.mjs`) | kata kunci "deteksi" mengembalikan `true`; masukan kosong, token Whisper `[BLANK_AUDIO]`, dan kata berbeda mengembalikan `false` | Sesuai. U "PF-12: cocokPerintahDeteksi mengenali kata kunci…", "PF-12: cocokPerintahDeteksi menolak masukan kosong…" | Lulus |
+| BB-PF12-02 | PF-12 | Aktivasi mikrofon & pemicu suara "deteksi" + jeda TTS | sakelar di Pengaturan / Selamat datang; izin mikrofon Allow; ucapan "deteksi" | browser + mikrofon | izin tersimpan permanen di origin ekstensi, TTS sambutan berbunyi, ucapan "deteksi" membuka panel gambar sama seperti `Alt+Shift+K`, pendengaran jeda saat TTS berbicara | | [UJI MANUAL] |
+| BB-PF12-03 | PF-12 | Penanganan izin mikrofon ditolak / tanpa mikrofon | izin mikrofon Block / tanpa mic | Pengaturan / latar belakang | sakelar tetap mati, `nvPerintahSuara` kembali `false`, pesan galat & umpan balik suara jelas dibacakan | | [UJI MANUAL] |
 | BB-PF13-01 | PF-13 Rantai AI cloud | 429 Gemini → OpenRouter → HF | galat HTTP palsu | `/caption` | pindah berurutan; provider berikutnya tidak dipanggil bila sudah berhasil | Sesuai. P "test_429_gemini_lanjut_ke_openrouter_lalu_hf_tidak_dipanggil", "test_429_openrouter_lanjut_ke_hf" | Lulus |
 | BB-PF13-02 | PF-13 | Provider tanpa kunci & semua gagal | kunci kosong; semua 5xx | start / `/caption` | dilewati otomatis; semua gagal → respons jelas bukan 500; kunci tidak tercetak | Sesuai. P "test_provider_tanpa_kunci_dilewati_otomatis", "test_semua_gagal_respons_jelas_bukan_500", "test_load_settings_rantai_dan_kunci_tidak_tercetak" | Lulus |
 
@@ -624,7 +626,7 @@ adalah batas layanan luar (Gemma).
   di kolom Hasil Aktual.
 - 8 kasus **[UJI MANUAL]** menunggu penguji (NVDA, suara nyata, Chrome biasa, transaksi Sandbox kedaluwarsa, model AI asli).
   Setelah dijalankan, isi kolom Hasil Aktual dan ubah Status menjadi Lulus/Gagal, lalu perbarui tabel ini.
-- 1 kasus (PF-12 perintah suara) tidak dapat diuji karena fiturnya belum dibuat.
+- **PF-12 (v1.2.6):** `BB-PF12-01` lulus otomatis (`e2e/unit/perintah-suara.test.mjs`); `BB-PF12-02` dan `BB-PF12-03` menunggu uji manual mikrofon nyata.
 - Tes nilai batas yang sebelumnya belum ada (BVA-01..BVA-10) ditambahkan di `backend/test/batasNilai.test.js` tanpa
   mengubah kode aplikasi; semuanya lulus pada percobaan pertama setelah perbaikan jalur field di tes itu sendiri
   (tes awalnya membaca `error.field`, padahal API menaruhnya di `error.details.field`).
