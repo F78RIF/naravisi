@@ -159,36 +159,7 @@ export async function handleScanCommand(tab) {
 }
 
 async function jalankanPerintahNavigasi(perintah) {
-  if (!perintah?.aksi) return { ok: false };
-  if (perintah.aksi === 'deteksi') return handleScanCommand();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-
-  if (perintah.aksi === 'kembali') {
-    await speakGuide('Kembali ke halaman sebelumnya.');
-    if (tab?.id) {
-      try {
-        await chrome.tabs.goBack(tab.id);
-      } catch {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.history.back() }).catch(() => {});
-      }
-    }
-    return { ok: true, aksi: 'kembali' };
-  }
-
-  if (perintah.aksi === 'buka' && perintah.url) {
-    await speakGuide(`Membuka ${perintah.label || perintah.tujuan || 'halaman'}.`);
-    if (tab?.id) await chrome.tabs.update(tab.id, { url: perintah.url });
-    else await chrome.tabs.create({ url: perintah.url });
-    return { ok: true, aksi: 'buka', url: perintah.url };
-  }
-
-  if (perintah.aksi === 'cari' && perintah.url) {
-    await speakGuide(`Mencari ${perintah.kueri}.`);
-    if (tab?.id) await chrome.tabs.update(tab.id, { url: perintah.url });
-    else await chrome.tabs.create({ url: perintah.url });
-    return { ok: true, aksi: 'cari', url: perintah.url };
-  }
-
+  if (perintah?.aksi === 'deteksi') return handleScanCommand();
   return { ok: false };
 }
 

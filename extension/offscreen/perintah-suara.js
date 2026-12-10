@@ -38,12 +38,10 @@ function laporStatus(status, pesan = '') {
   chrome.runtime.sendMessage({ type: 'NV_SUARA_STATUS', status, pesan }).catch(() => {});
 }
 
-function picuJikaCocok(teks, { final = true } = {}) {
+function picuJikaCocok(teks) {
   if (!aktif || sedangJeda) return false;
   const perintah = uraiPerintahSuara(teks);
   if (!perintah) return false;
-  // Untuk "buka ..." dan "cari ...", tunggu hasil final agar kalimat tidak terpotong di tengah.
-  if (!final && (perintah.aksi === 'buka' || perintah.aksi === 'cari')) return false;
   const now = Date.now();
   if (now - terakhirDipicu < COOLDOWN_PICU_MS) return false;
   terakhirDipicu = now;
