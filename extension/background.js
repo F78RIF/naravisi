@@ -58,6 +58,26 @@ async function kirimJedaSuara() {
   chrome.runtime.sendMessage({ target: 'offscreen', type: 'NV_SUARA_JEDA', jeda: ttsSedangBicara() }).catch(() => {});
 }
 
+function pilihSuaraChromeTts(tts) {
+  const target = String(tts?.voiceName || tts?.jenis_suara || tts?.voiceURI || '').trim();
+  if (!target || typeof chrome.tts?.getVoices !== 'function') return Promise.resolve(null);
+  const bersih = target.replace(/\s*\([^)]+\)\s*$/, '').trim().toLowerCase();
+  return new Promise((resolve) => {
+    chrome.tts.getVoices((voices = []) => {
+      const exact = voices.find((v) => v.voiceName === target);
+      if (exact) return resolve(exact);
+      if (bersih) {
+        const partial = voices.find((v) => {
+          const nama = (v.voiceName || '').toLowerCase();
+          return nama === bersih || nama.includes(bersih) || bersih.includes(nama);
+        });
+        if (partial) return resolve(partial);
+      }
+      resolve(null);
+    });
+  });
+}
+
 // [PF-01] Pemandu suara — membacakan satu kalimat pemandu lewat chrome.tts
 export async function speakGuide(text) {
   spokenLog.push({ text, at: Date.now() });
@@ -77,20 +97,21 @@ export async function speakGuide(text) {
   };
 
   const tts = await getTts();
-  chrome.tts.speak(
-    text,
-    {
-      lang: 'id-ID',
-      rate: Number(tts.kecepatan_suara) || 1,
-      enqueue: false,
-      onEvent: (ev) => {
-        if (['end', 'interrupted', 'cancelled', 'error'].includes(ev?.type)) selesaiChromeTts();
-      },
+  const suara = await pilihSuaraChromeTts(tts);
+  const defaultLang = tts.bahasa_deskripsi === 'en' ? 'en-US' : 'id-ID';
+  const opsi = {
+    lang: suara?.lang || defaultLang,
+    rate: Number(tts.kecepatan_suara) || 1,
+    pitch: Number(tts.nada_suara) || 1,
+    enqueue: false,
+    onEvent: (ev) => {
+      if (['end', 'interrupted', 'cancelled', 'error'].includes(ev?.type)) selesaiChromeTts();
     },
-    () => {
-      if (chrome.runtime.lastError) selesaiChromeTts(); // perangkat tanpa mesin suara: abaikan, teks tetap ada di aria-live
-    },
-  );
+  };
+  if (suara?.voiceName) opsi.voiceName = suara.voiceName;
+  chrome.tts.speak(text, opsi, () => {
+    if (chrome.runtime.lastError) selesaiChromeTts(); // perangkat tanpa mesin suara: abaikan, teks tetap ada di aria-live
+  });
 }
 
 // Server online sedang tidur (Render / Hugging Face Spaces): pesan "Server sedang dinyalakan" dibacakan pemandu suara.

@@ -162,7 +162,7 @@ const PROVIDER_LABEL = {
 };
 export const providerLabel = (provider) => PROVIDER_LABEL[provider] ?? (provider || '-');
 
-function waitForVoices(synth, timeoutMs = 1500) {
+function muatDaftarSuara(synth, timeoutMs = 800) {
   const existing = synth.getVoices();
   if (existing.length || !('onvoiceschanged' in synth)) return Promise.resolve(existing);
   return new Promise((resolve) => {
@@ -179,16 +179,26 @@ function waitForVoices(synth, timeoutMs = 1500) {
   });
 }
 
-function findMatchingVoice(voices, tts, langTag) {
-  const targets = [tts?.voiceURI, tts?.voiceName, tts?.jenis_suara].filter(Boolean);
-  for (const target of targets) {
-    const found = voices.find((v) => v.voiceURI === target || v.name === target);
-    if (found) return found;
+function cocokkanSuara(daftarSuara, pilihanList, langFallback) {
+  const kandidat = pilihanList.map((p) => String(p || '').trim()).filter(Boolean);
+  for (const pilihan of kandidat) {
+    const exact = daftarSuara.find((v) => v.voiceURI === pilihan || v.name === pilihan);
+    if (exact) return exact;
+
+    const bersih = pilihan.replace(/\s*\([^)]+\)\s*$/, '').trim().toLowerCase();
+    if (bersih) {
+      const partial = daftarSuara.find((v) => {
+        const nama = (v.name || '').toLowerCase();
+        const uri = (v.voiceURI || '').toLowerCase();
+        return nama === bersih || uri === bersih || nama.includes(bersih) || bersih.includes(nama);
+      });
+      if (partial) return partial;
+    }
   }
-  const base = langTag.split('-')[0].toLowerCase();
+  const base = langFallback.split('-')[0].toLowerCase();
   return (
-    voices.find((v) => v.lang?.toLowerCase() === langTag.toLowerCase()) ||
-    voices.find((v) => v.lang?.toLowerCase().startsWith(base)) ||
+    daftarSuara.find((v) => v.lang?.toLowerCase() === langFallback.toLowerCase()) ||
+    daftarSuara.find((v) => v.lang?.toLowerCase().startsWith(base)) ||
     null
   );
 }
@@ -200,11 +210,16 @@ export async function speak(text, override) {
   const tts = { ...(await getTts()), ...(override ?? {}) };
   const synth = window.speechSynthesis;
   synth.cancel();
-  const voices = await waitForVoices(synth);
+  const voices = await muatDaftarSuara(synth);
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = tts.bahasa_deskripsi === 'en' ? 'en-US' : 'id-ID';
-  const voice = findMatchingVoice(voices, tts, u.lang);
-  if (voice) u.voice = voice;
+  const defaultLang = tts.bahasa_deskripsi === 'en' ? 'en-US' : 'id-ID';
+  const voice = cocokkanSuara(voices, [tts?.voiceURI, tts?.voiceName, tts?.jenis_suara], defaultLang);
+  if (voice) {
+    u.voice = voice;
+    u.lang = voice.lang || defaultLang;
+  } else {
+    u.lang = defaultLang;
+  }
   u.rate = Number(tts.kecepatan_suara) || 1;
   u.pitch = Number(tts.nada_suara) || 1;
   document.body.dataset.lastSpoken = text; // dipakai uji otomatis
