@@ -3200,7 +3200,7 @@ Jumlah predikat P = 3 → **V(G) = P + 1 = 4** (E = 6, N = 4; E − N + 2 = 4).
 | P3 | N1 → N2 → N3 → Selesai | `"mendeteksi objek"` (tidak cocok `\bdeteksi\b`) | `false` | `PF-12: cocokPerintahDeteksi menolak masukan kosong…` — **Lulus** |
 | P4 | N1 → N2 → N3 → Selesai | `"deteksi"`, `"Deteksi!"`, `"tolong, deteksi gambar ini"` | `true` | `PF-12: cocokPerintahDeteksi mengenali kata kunci "deteksi"…` — **Lulus** |
 
-**Jeda mikrofon saat antrean suara berjalan:** `speakGuide` (`background.js`) dan `setTts` (`content.js` → `NV_TTS_STATE`) mengirim `NV_SUARA_JEDA` (`jeda: true`) ke `setJedaPerintahSuara(true)` untuk menghentikan `SpeechRecognition` / mengosongkan buffer VAD Whisper; saat TTS selesai, `setJedaPerintahSuara(false)` menunggu `JEDA_SETELAH_TTS_MS` (450 ms) sebelum melanjutkan pendengaran.
+**Jeda mikrofon & sinkronisasi suara TTS (v1.2.6):** `speakGuide` (`background.js`) dan `setTts` (`content.js` → `NV_TTS_STATE`) mengirim `NV_SUARA_JEDA` (`jeda: true`) ke `setJedaPerintahSuara(true)` untuk menghentikan sementara `SpeechRecognition` (Web Speech API `id-ID`); saat TTS selesai, `setJedaPerintahSuara(false)` menunggu `JEDA_SETELAH_TTS_MS` (450 ms) sebelum melanjutkan pendengaran. Seluruh modul antrean suara (`content.js`, `pages/common.js`, `pages/pengaturan.js`, `background.js`) juga menunggu pemuatan daftar suara browser (`voiceschanged`) dan menyinkronkan `voiceURI`/`voiceName`/`jenis_suara`, kecepatan, serta nada dari `chrome.storage.local` (`nvTts`), termasuk pada pengumuman awal saat `Alt+Shift+K` atau `"deteksi"` dipicu.
 
 ## 7. Ringkasan & kesimpulan
 

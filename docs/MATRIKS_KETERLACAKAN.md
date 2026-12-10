@@ -38,7 +38,7 @@ F5 `deleteUser` + `assertNotLastAdmin` · F6 `CaptionRouter.describe` · F7 `uru
 | RF-16 | Hapus riwayat | UC-RWY-04 | `ext/pages/riwayat.js` : `remove`, `removeAll` → `svc/historyService.js` : `remove`, `removeAll` | BB-16-01..03 | – | ✅ |
 | RF-17 | Halaman pengaturan | UC-AKS-01 | `ext/pages/pengaturan.js` : `render` → `svc/settingsService.js` : `get`, `ensureRow` | BB-17-01..02 | – | ✅ |
 | RF-18 | Ubah bahasa & pintasan | UC-AKS-02 | `ext/pages/pengaturan.js`; `ext/shared/guide.js` : `currentShortcut`; `svc/settingsService.js` : `update`, `normalizeShortcut` | BB-18-01..03 | – | ✅ |
-| RF-19 | Kecepatan, nada, jenis suara | UC-AKS-03 | `ext/pages/pengaturan.js`; `svc/settingsService.js` : `update` | BB-19-01..04 | – | ✅ |
+| RF-19 | Kecepatan, nada, jenis suara | UC-AKS-03 | `ext/pages/pengaturan.js` (`voicesFor`, `populateVoices`, `syncLocalTts`); `ext/pages/common.js` (`muatDaftarSuara`, `cocokkanSuara`); `ct` (`muatDaftarSuara`, `cocokkanSuara`, `speak`); `bg` (`pilihSuaraChromeTts`); `svc/settingsService.js` : `update` | BB-19-01..04, BB-SUA-01..02 | – | ✅ |
 | RF-20 | Melaporkan deskripsi | UC-LAP-01 | `ct` : `openReport`, `onReportSubmit`; `svc/reportService.js` : `create` | BB-20-01..04 | – | ✅ |
 | RF-21 | Admin: daftar laporan | UC-LAP-02 | `backend/public/admin/admin.js` : `loadReports` → `svc/reportService.js` : `list` | BB-21-01..02 | – | ✅ |
 | RF-22 | Admin: ubah status laporan | UC-LAP-03 | `admin.js` : `openReview` → `svc/reportService.js` : `updateStatus` | BB-22-01..02 | – | ✅ |
@@ -66,7 +66,7 @@ F5 `deleteUser` + `assertNotLastAdmin` · F6 `CaptionRouter.describe` · F7 `uru
 | PF-09 | Orientasi | UC-LOK-01 | `ext/shared/orientasi.js` : `orientasi`, `kalimatOrientasi` | BB-PF09-01 | – | ✅ |
 | PF-10 | Florence-2 offline | UC-LOK-02, UC-LOK-03 | `ext/offscreen/florence.js` : `unduhFlorence`, `deskripsiFlorence`; `ext/offscreen/model-offline.js`; `ext/shared/paket-model.js` : `PAKET` | BB-PF10-01..02 | – | ⏳ (BB-PF10-02 unduhan asli) |
 | PF-11 | AI bawaan Chrome | UC-LOK-02 | `ext/offscreen/ai-bawaan.js` : `statusAiBawaan`, `deskripsiAiBawaan`; `ext/shared/deskripsi-ai.js`; `bg` : `cadanganPerangkat` | BB-PF11-01..02 | – | ⏳ (BB-PF11-02 Gemini Nano asli) |
-| PF-12 | Perintah suara ("deteksi") | – | `ext/shared/perintah-suara.js` : `cocokPerintahDeteksi`, `aktifkanPerintahSuara`; `ext/offscreen/perintah-suara.js` : `mulaiPerintahSuara`, `setJedaPerintahSuara`; `ext/offscreen/whisper.js`; `bg` : `sinkronPerintahSuara`, `kirimJedaSuara`, `handleScanCommand`; `ct` : `setTts` | BB-PF12-01..03 | **F19** (V(G)=4) | ⏳ (BB-PF12-02..03 mikrofon nyata) |
+| PF-12 | Perintah suara ("deteksi") | – | `ext/shared/perintah-suara.js` : `cocokPerintahDeteksi`, `aktifkanPerintahSuara`; `ext/offscreen/perintah-suara.js` : `mulaiPerintahSuara` (Web Speech API `id-ID`), `setJedaPerintahSuara`; `bg` : `sinkronPerintahSuara`, `kirimJedaSuara`, `handleScanCommand`; `ct` : `setTts` | BB-PF12-01..03 | **F19** (V(G)=4) | ⏳ (BB-PF12-02..03 mikrofon nyata) |
 | PF-13 | Rantai AI cloud gratis | UC-GBR-05 | `ai/config.py` : `parse_chain`; `ai/cloud.py` : `OpenAICompatCaptioner`; `ai/service.py` : `CaptionRouter`; `ai/main.py` : `/health` | BB-PF13-01..02 | **F6** | ✅ |
 
 ## 3. Kebutuhan non-fungsional baru di v1.3

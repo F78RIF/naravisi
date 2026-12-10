@@ -53,7 +53,7 @@ Log mentah: `docs/testing/LAMPIRAN/pemeriksaan-akhir/`.
 - ☐ BB-25-11 & BB-25-12 — **Midtrans Sandbox** + simulator QRIS (bagian 3)
 - ☐ BB-PF01-04 — suara pemandu (bagian 4)
 - ☐ BB-PF04-04 — Gemini gagal → BLIP asli (bagian 5)
-- ☐ BB-PF10-02 — unduh Florence-2 asli & deskripsi offline (bagian 6)
+- ☐ BB-PF10-02 — uji modul Florence-2 offline (pemicu internal; opsi unduh dihapus dari UI Pengaturan pada v1.2.6)
 - ☐ BB-PF11-02 — Gemini Nano di Chrome, bila perangkat mendukung (bagian 7)
 - ☐ Simpan screenshot/rekaman ke `docs/testing/LAMPIRAN/manual/` dengan nama sesuai daftar periksa di panduan bagian 8
 - ☐ (Disarankan) M-05 uji bersama pengguna tunanetra dan M-06 MySQL sungguhan di `docs/PENGUJIAN.md` bagian 4
@@ -70,6 +70,6 @@ Log mentah: `docs/testing/LAMPIRAN/pemeriksaan-akhir/`.
 ## 3. Keterbatasan yang perlu disampaikan dengan jujur
 
 - RNF-04 (≤ 5 detik) belum tercapai dengan Gemini (p50 10,2 dtk); BLIP memenuhi (p50 2,8 dtk). Deskripsi kilat lokal menutup jeda.
-- PF-12 perintah suara ("deteksi") diimplementasikan pada v1.2.6; uji mikrofon nyata & unduhan Whisper asli menunggu uji manual.
+- PF-12 perintah suara ("deteksi") diimplementasikan pada v1.2.6 menggunakan Web Speech API (`id-ID`) dengan jeda otomatis saat TTS berbicara, tanpa kartu "AI di perangkat (cadangan offline)" di UI Pengaturan; uji mikrofon nyata & pemilihan suara `Google Bahasa Indonesia` / `Microsoft Andika` menunggu uji manual.
 - 9 kasus black box dan uji pengguna tunanetra belum dijalankan manusia.
 - `pip-audit`: `transformers` < 5 (risiko diterima) dan `tornado` dev-only.

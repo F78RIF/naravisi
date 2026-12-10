@@ -24,7 +24,7 @@ Versi 1.2.6 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DE
 | 6 | Matikan ai-service → Enter | "Tanpa AI tetap ada 'Deskripsi sederhana', kuota tidak berkurang." | RNF-12, cadangan |
 | 7 | **L** → pilih alasan → Kirim | "Deskripsi keliru bisa dilaporkan." | RF-20 |
 | 8 | Popup → **Riwayat** → Putar ulang | "Gratis menyimpan 7 hari." | RF-13..16 |
-| 9 | **Pengaturan** → kecepatan → Coba suara | "Nada & jenis suara khusus Premium." | RF-17..19 |
+| 9 | **Pengaturan** → kecepatan / jenis suara (`Google Bahasa Indonesia` / `Microsoft Andika`) → Coba suara | "Pengaturan hanya menampilkan layanan online & suara; nada & jenis suara khusus Premium dan langsung tersimpan ke `chrome.storage`." | RF-17..19 |
 | 10 | **Premium** → Beli → bayar **Sandbox/SIMULASI** → Cek status | "Pembayaran diverifikasi tiga lapis; ini Sandbox, tanpa uang sungguhan." | RF-23..26 |
 | 11 | `localhost:3000/admin/` → Pengguna → Laporan → Tinjau | "Admin terakhir tidak bisa dihapus; hapus pengguna wajib ketik email." | RF-21, 22, 27..30 |
 | 12 | Slide hasil | "30/30 RF; 150 kasus black box, 140 lulus otomatis, 9 menunggu uji manual; 7 fungsi white box." | – |
@@ -45,4 +45,4 @@ Versi 1.2.6 · SRS/SDD v1.3 · Naskah lengkap & checklist gladi: `docs/NASKAH_DE
 - **Ke mana gambar dikirim?** Server NaraVisi → Gemini (atau OpenRouter/Hugging Face bila Gemini gagal dan kuncinya diisi) → BLIP di server sendiri (RNF-15).
 - **AI gagal, kuota berkurang?** Tidak; kuota dipesan lalu dikembalikan.
 - **≤ 5 detik tercapai?** Dengan BLIP ya (p50 2,8 dtk); dengan Gemini belum (p50 10,2 dtk). Kilat lokal menutup jeda itu.
-- **Yang belum:** uji manual NVDA, mikrofon nyata (PF-12), Sandbox, dan pengguna tunanetra.
+- **Yang belum:** uji manual NVDA, mikrofon nyata (PF-12 Web Speech API), suara nyata (`Google Bahasa Indonesia` / `Microsoft Andika`), Sandbox, dan pengguna tunanetra.
