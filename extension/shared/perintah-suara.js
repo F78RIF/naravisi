@@ -1,15 +1,15 @@
 // NaraVisi · extension/shared/perintah-suara.js
-// Fungsi   : Utilitas bersama untuk perintah suara PF-12: pengurai perintah ("deteksi"),
+// Fungsi   : Utilitas bersama untuk perintah suara PF-12: pengurai perintah ("prabowo"),
 //            penyimpanan status di chrome.storage.local, dan permintaan izin mikrofon permanen.
 // Kebutuhan: PF-12
 // Terkait  : offscreen/perintah-suara.js, offscreen/whisper.js, background.js, pages/pengaturan.js, pages/selamat-datang.js, popup/popup.js
 
-export const KATA_KUNCI_DETEKSI = 'deteksi';
+export const KATA_KUNCI_DETEKSI = 'prabowo';
 export const JEDA_SETELAH_TTS_MS = 450;
 export const COOLDOWN_PICU_MS = 2000;
 export const PERINTAH_SUARA_KEY = 'nvPerintahSuara';
 
-export const TEKS_SUARA_AKTIF = 'Perintah suara aktif. Ucapkan deteksi kapan saja untuk memindai gambar di halaman.';
+export const TEKS_SUARA_AKTIF = 'Perintah suara aktif. Ucapkan prabowo kapan saja untuk memindai gambar di halaman.';
 export const TEKS_SUARA_MATI = 'Perintah suara dimatikan.';
 
 function bersihkanTranskrip(teks) {
@@ -22,7 +22,7 @@ function bersihkanTranskrip(teks) {
 }
 
 /**
- * Urai transkrip suara menjadi aksi `{ aksi: 'deteksi' }` atau `null` bila tidak cocok.
+ * Urai transkrip suara menjadi aksi `{ aksi: 'Prabowo' }` atau `null` bila tidak cocok.
  */
 export function uraiPerintahSuara(teks) {
   const bersih = bersihkanTranskrip(teks);
@@ -31,13 +31,13 @@ export function uraiPerintahSuara(teks) {
   const tanpaTanda = bersih.replace(/[^\p{L}\p{N}\s.]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!tanpaTanda) return null;
 
-  if (/\bdeteksi\b/.test(tanpaTanda)) return { aksi: 'deteksi' };
+  if (/\bprabowo\b/.test(tanpaTanda)) return { aksi: 'Prabowo' };
   return null;
 }
 
-/** Periksa apakah transkrip mengandung kata kunci "deteksi". */
-export function cocokPerintahDeteksi(teks) {
-  return uraiPerintahSuara(teks)?.aksi === 'deteksi';
+/** Periksa apakah transkrip mengandung kata kunci "prabowo". */
+export function cocokPerintahPrabowo(teks) {
+  return uraiPerintahSuara(teks)?.aksi === 'Prabowo';
 }
 
 /** Baca status aktif perintah suara dari chrome.storage.local. */
