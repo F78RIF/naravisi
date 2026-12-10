@@ -180,7 +180,7 @@ export async function handleScanCommand(tab) {
 }
 
 async function jalankanPerintahNavigasi(perintah) {
-  if (perintah?.aksi === 'deteksi') return handleScanCommand();
+  if (perintah?.aksi === 'Prabowo') return handleScanCommand();
   return { ok: false };
 }
 
